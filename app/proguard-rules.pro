@@ -1,0 +1,2 @@
+-keep class com.sauravultra.displaytuner.ShellUserService { *; }
+-keep class com.sauravultra.displaytuner.IShellService** { *; }

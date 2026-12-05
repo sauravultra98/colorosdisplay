@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ColorOS Display &amp; Font Tuner</string>
+    <string name="subtitle_non_root">Non-Root Display, DPI, Font Size &amp; Weight Controller</string>
+    <string name="font_preview_sample">ColorOS 17 • Oxygen Style 12:34\n0123456789 AaBbCcDdEeFfGg\nThe quick brown fox jumps over the lazy dog.</string>
+</resources>
