@@ -151,7 +151,9 @@ class MainActivity : AppCompatActivity() {
             val pending = pendingOtaApkFile ?: return@registerForActivityResult
             if (OtaUpdateManager.canRequestPackageInstalls(this)) {
                 pendingOtaApkFile = null
-                OtaUpdateManager.launchSystemInstaller(this, pending)
+                OtaUpdateManager.installViaPackageInstallerSession(this, pending) { msg ->
+                    toast(msg)
+                }
             }
         }
 
@@ -715,7 +717,9 @@ class MainActivity : AppCompatActivity() {
             ThemePaletteManager.applyDialogGlassBlur(dialog)
             return
         }
-        OtaUpdateManager.launchSystemInstaller(this, apkFile)
+        OtaUpdateManager.installViaPackageInstallerSession(this, apkFile) { msg ->
+            toast(msg)
+        }
     }
 
     private fun bindShizukuServiceIfReady() {

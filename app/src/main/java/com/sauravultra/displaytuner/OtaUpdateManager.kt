@@ -1,7 +1,10 @@
 package com.sauravultra.displaytuner
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -12,6 +15,7 @@ import androidx.core.content.FileProvider
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -126,6 +130,62 @@ object OtaUpdateManager {
         }
     }
 
+    fun installViaPackageInstallerSession(
+        context: Context,
+        apkFile: File,
+        onError: (String) -> Unit
+    ) {
+        executor.execute {
+            val res = runCatching {
+                val packageInstaller = context.packageManager.packageInstaller
+                val params = PackageInstaller.SessionParams(
+                    PackageInstaller.SessionParams.MODE_FULL_INSTALL
+                ).apply {
+                    setAppPackageName(BuildConfig.APPLICATION_ID)
+                    setInstallReason(PackageManager.INSTALL_REASON_USER)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                    }
+                }
+                val sessionId = packageInstaller.createSession(params)
+                val session = packageInstaller.openSession(sessionId)
+                try {
+                    val length = apkFile.length()
+                    session.openWrite("base.apk", 0L, length).use { out ->
+                        FileInputStream(apkFile).use { input ->
+                            input.copyTo(out)
+                            session.fsync(out)
+                        }
+                    }
+
+                    val callbackIntent = Intent(context, OtaInstallReceiver::class.java).apply {
+                        action = OtaInstallReceiver.ACTION_INSTALL_RESULT
+                    }
+                    val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+                    val pendingIntent = PendingIntent.getBroadcast(
+                        context,
+                        sessionId,
+                        callbackIntent,
+                        flags
+                    )
+                    session.commit(pendingIntent.intentSender)
+                } catch (t: Throwable) {
+                    session.abandon()
+                    throw t
+                } finally {
+                    session.close()
+                }
+            }
+            res.onFailure { err ->
+                mainHandler.post {
+                    runCatching { launchLegacySystemInstaller(context, apkFile) }
+                        .onFailure { onError(err.message ?: "PackageInstaller session failed") }
+                }
+            }
+        }
+    }
+
     fun canRequestPackageInstalls(context: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             context.packageManager.canRequestPackageInstalls()
@@ -141,7 +201,7 @@ object OtaUpdateManager {
         )
     }
 
-    fun launchSystemInstaller(context: Context, apkFile: File) {
+    private fun launchLegacySystemInstaller(context: Context, apkFile: File) {
         val uri = FileProvider.getUriForFile(
             context,
             "${BuildConfig.APPLICATION_ID}.fileprovider",

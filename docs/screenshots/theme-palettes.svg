@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="460" viewBox="0 0 380 460">
+  <defs>
+    <linearGradient id="bgP" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <radialGradient id="orbP" cx="0.8" cy="0.2" r="0.6">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="380" height="460" rx="28" fill="url(#bgP)"/>
+  <rect width="380" height="460" rx="28" fill="url(#orbP)"/>
+
+  <rect x="24" y="24" width="332" height="412" rx="26" fill="#172031" fill-opacity="0.88" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.2"/>
+  <text x="44" y="60" font-family="sans-serif" font-size="17" font-weight="700" fill="#F8FAFC">Theme &amp; Liquid Glass Palette</text>
+
+  <text x="44" y="92" font-family="sans-serif" font-size="12" font-weight="600" fill="#94A3B8">Appearance Mode</text>
+  <rect x="44" y="104" width="84" height="32" rx="16" fill="#38BDF8" fill-opacity="0.22" stroke="#38BDF8"/>
+  <text x="86" y="124" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="600" fill="#7DD3FC">System</text>
+  <rect x="138" y="104" width="80" height="32" rx="16" fill="#1E293B" stroke="#475569"/>
+  <text x="178" y="124" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#CBD5E1">Light</text>
+  <rect x="228" y="104" width="80" height="32" rx="16" fill="#1E293B" stroke="#475569"/>
+  <text x="268" y="124" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#CBD5E1">Dark</text>
+
+  <text x="44" y="164" font-family="sans-serif" font-size="12" font-weight="600" fill="#94A3B8">Theme Palette</text>
+
+  <circle cx="56" cy="192" r="8" fill="none" stroke="#94A3B8" stroke-width="2"/>
+  <text x="74" y="196" font-family="sans-serif" font-size="13" fill="#E2E8F0">Dynamic Monet (Wallpaper)</text>
+
+  <circle cx="56" cy="226" r="8" fill="#0284C7" stroke="#7DD3FC" stroke-width="2"/>
+  <text x="74" y="230" font-family="sans-serif" font-size="13" font-weight="700" fill="#7DD3FC">ColorOS Aqua</text>
+
+  <circle cx="56" cy="260" r="8" fill="#0D9488"/>
+  <text x="74" y="264" font-family="sans-serif" font-size="13" fill="#E2E8F0">Oxygen Emerald</text>
+
+  <circle cx="56" cy="294" r="8" fill="#D97706"/>
+  <text x="74" y="298" font-family="sans-serif" font-size="13" fill="#E2E8F0">Sunset Amber</text>
+
+  <circle cx="56" cy="328" r="8" fill="#7C3AED"/>
+  <text x="74" y="332" font-family="sans-serif" font-size="13" fill="#E2E8F0">Violet Nebula</text>
+
+  <circle cx="56" cy="362" r="8" fill="#475569"/>
+  <text x="74" y="366" font-family="sans-serif" font-size="13" fill="#E2E8F0">Monochrome Slate</text>
+
+  <text x="220" y="410" font-family="sans-serif" font-size="13" font-weight="600" fill="#94A3B8">Cancel</text>
+  <rect x="276" y="388" width="64" height="34" rx="17" fill="#0284C7"/>
+  <text x="308" y="409" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Apply</text>
+</svg>

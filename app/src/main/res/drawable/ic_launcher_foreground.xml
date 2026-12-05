@@ -1,13 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Soft ambient drop glow beneath glass tile -->
+    <path android:pathData="M54,56m-32,0a32,32 0,1 1,64 0a32,32 0,1 1,-64 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="58"
+                android:endColor="#00000000"
+                android:gradientRadius="32"
+                android:startColor="#48041226"
+                android:type="radial" />
+        </aapt:attr>
+    </path>
+
+    <!-- Frosted translucent glass squircle tile -->
+    <path
+        android:pathData="M34,26 L74,26 Q82,26 82,34 L82,74 Q82,82 74,82 L34,82 Q26,82 26,74 L26,34 Q26,26 34,26 Z"
+        android:strokeWidth="1.4">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endColor="#24FFFFFF"
+                android:endX="82"
+                android:endY="82"
+                android:startColor="#5CFFFFFF"
+                android:startX="26"
+                android:startY="26"
+                android:type="linear" />
+        </aapt:attr>
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endColor="#38FFFFFF"
+                android:endX="82"
+                android:endY="82"
+                android:startColor="#E6FFFFFF"
+                android:startX="26"
+                android:startY="26"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <!-- Modern Typography 'T' / Display Scale Bars -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M34,34h40v8h-15v32h-10v-32h-15z" />
+        android:pathData="M37,38 L71,38 Q73,38 73,40.2 L73,42.8 Q73,45 71,45 L57.5,45 L57.5,67 Q57.5,69.5 55,69.5 L53,69.5 Q50.5,69.5 50.5,67 L50.5,45 L37,45 Q35,45 35,42.8 L35,40.2 Q35,38 37,38 Z" />
+
+    <!-- Fine-grained DPI/Weight slider track + glowing thumb at bottom -->
     <path
-        android:fillColor="#D2E3FC"
-        android:pathData="M24,24h60v4h-60zM24,80h60v4h-60z" />
+        android:fillColor="#99FFFFFF"
+        android:pathData="M37,72.5 L71,72.5 A1.5,1.5 0,0 1,71 75.5 L37,75.5 A1.5,1.5 0,0 1,37 72.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M61,74m-3.6,0a3.6,3.6 0,1 1,7.2 0a3.6,3.6 0,1 1,-7.2 0" />
 </vector>

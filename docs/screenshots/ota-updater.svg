@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="460" viewBox="0 0 380 460">
+  <defs>
+    <linearGradient id="bgO" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#071936"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="380" height="460" rx="28" fill="url(#bgO)"/>
+  <rect x="24" y="32" width="332" height="396" rx="26" fill="#151C2B" fill-opacity="0.9" stroke="#FFFFFF" stroke-opacity="0.24" stroke-width="1.2"/>
+
+  <text x="44" y="70" font-family="sans-serif" font-size="16" font-weight="700" fill="#F8FAFC">OTA Update Available • v1.1.1</text>
+  <text x="44" y="94" font-family="sans-serif" font-size="12" fill="#94A3B8">Installed: v1.1.0  →  Latest: v1.1.1</text>
+
+  <rect x="44" y="110" width="292" height="148" rx="14" fill="#1F2A3D" stroke="#FFFFFF" stroke-opacity="0.12"/>
+  <text x="58" y="134" font-family="sans-serif" font-size="12" font-weight="700" fill="#7DD3FC">Changelog:</text>
+  <text x="58" y="156" font-family="sans-serif" font-size="11" fill="#E2E8F0">• Reliable PackageInstaller Session OTA install</text>
+  <text x="58" y="176" font-family="sans-serif" font-size="11" fill="#E2E8F0">• Persistent release signing key across builds</text>
+  <text x="58" y="196" font-family="sans-serif" font-size="11" fill="#E2E8F0">• Modern blurred Liquid Glass adaptive icon</text>
+  <text x="58" y="216" font-family="sans-serif" font-size="11" fill="#E2E8F0">• ColorOS 17 themed monochrome icon support</text>
+  <text x="58" y="236" font-family="sans-serif" font-size="11" fill="#E2E8F0">• Screenshots &amp; docs added to GitHub repo</text>
+
+  <text x="44" y="286" font-family="sans-serif" font-size="12" fill="#CBD5E1">Downloading v1.1.1... 84% (4.10 / 4.87 MB)</text>
+  <rect x="44" y="298" width="292" height="8" rx="4" fill="#334155"/>
+  <rect x="44" y="298" width="245" height="8" rx="4" fill="#38BDF8"/>
+
+  <rect x="44" y="330" width="292" height="38" rx="19" fill="#0284C7"/>
+  <text x="190" y="353" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">Shizuku 1-Tap Install</text>
+
+  <rect x="44" y="376" width="292" height="34" rx="17" fill="none" stroke="#475569"/>
+  <text x="190" y="397" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="600" fill="#CBD5E1">System Installer (PackageInstaller Session)</text>
+</svg>

@@ -37,6 +37,33 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Cache Persistent Release Keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/colorosdisplay-release.p12
+          key: colorosdisplay-release-keystore-v1
+
+      - name: Ensure Persistent Release Keystore Exists
+        run: |
+          mkdir -p "$HOME/.android"
+          KS_PATH="$HOME/.android/colorosdisplay-release.p12"
+          if [ ! -f "$KS_PATH" ]; then
+            keytool -genkeypair -v \
+              -keystore "$KS_PATH" \
+              -storetype PKCS12 \
+              -alias colorosdisplay \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass colorosdisplay123 \
+              -keypass colorosdisplay123 \
+              -dname "CN=ColorOS Display Tuner, O=sauravultra, C=IN"
+          fi
+          echo "RELEASE_KEYSTORE_PATH=$KS_PATH" >> "$GITHUB_ENV"
+          echo "RELEASE_STORE_PASSWORD=colorosdisplay123" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_ALIAS=colorosdisplay" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_PASSWORD=colorosdisplay123" >> "$GITHUB_ENV"
+
       - name: Extract Version & Prepare OTA Metadata
         id: meta
         env:

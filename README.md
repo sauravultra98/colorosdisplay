@@ -1,20 +1,48 @@
 # ColorOS Display & Font Tuner (Non-Root)
 
-A modern **ColorOS 17 Liquid Glass** Android utility (non-root) for fine-grained DPI, font size, font weight, theme palettes, and in-app OTA updates.
+A modern **ColorOS 17 Liquid Glass** Android utility (non-root) for fine-grained **DPI**, **multilevel font size**, **font weight**, **theme palettes**, and **in-app OTA updates** with changelogs.
 
-## Download APK (Direct `.apk`, No `.zip`)
-Download `ColorOSDisplayTuner-v1.1.0.apk` directly from the **[Releases](../../releases/latest)** page and tap to install. Future updates can be installed directly inside the app via **OTA**.
+---
+
+## Download & Install
+- **Direct APK (No `.zip`):** Download `ColorOSDisplayTuner-v1.1.1.apk` from **[Releases → Latest](../../releases/latest)** and tap to install.
+- **Upgrading from `v1.1.0` or earlier:** Because `v1.1.1` switches from an ephemeral debug certificate to a persistent release signing key, **uninstall any older version once** before installing `v1.1.1`. Future OTA updates from `v1.1.1` onward will upgrade in place.
+- **First-Time Sideload Tip on ColorOS 17:** If ColorOS's Package Installer pauses or fails on the first tap, ensure **Install unknown apps** is allowed for your browser/file manager (*Settings → Apps → Special app access → Install unknown apps*) and tap **Install anyway** if ColorOS Guard shows a scan prompt.
+
+---
+
+## UI Previews
+
+| Without Shizuku Tab | With Shizuku Tab | Theme Palettes | OTA Updater & Changelog |
+| :---: | :---: | :---: | :---: |
+| ![Without Shizuku UI Preview](docs/screenshots/tab-without-shizuku.svg) | ![With Shizuku UI Preview](docs/screenshots/tab-with-shizuku.svg) | ![Theme Palettes UI Preview](docs/screenshots/theme-palettes.svg) | ![OTA Updater UI Preview](docs/screenshots/ota-updater.svg) |
+
+---
 
 ## Features
-- **In-App OTA Updater & Changelogs:** Checks GitHub Releases (`update.json`), shows full release changelogs, downloads updates with a live progress bar, and installs via the Android Package Installer or one-tap Shizuku `pm install`.
-- **Liquid Glass UI & Theme Palettes:** Frosted translucent cards, ambient `RenderEffect` blurred backdrop & dialog blur on Android 12+, floating pill tabs, **Light / Dark / System** mode, and **6 Theme Palettes** (Dynamic Monet, ColorOS Aqua, Oxygen Emerald, Sunset Amber, Violet Nebula, Monochrome Slate).
-- **Two Dedicated Tabs:**
-  - **Without Shizuku:** Multilevel Font Size (`0.70x`–`1.50x` in `0.01x` steps via `WRITE_SETTINGS`) + Reset (`1.00x`), Custom `.ttf`/`.otf` Font Preview + Reset, and ColorOS Display Settings shortcut.
-  - **With Shizuku:** Exact Specific DPI (`200`–`800` with 15s safety auto-revert) + Reset Stock, Multilevel Font Weight (`-200` to `+400`) + Reset (`0`), and ColorOS 17 Settings Diagnostics.
-- **Master Reset All Changes:** One-tap reset button at the top to revert Font Size (`1.00x`), Font Weight (`0`), Display DPI (`Stock`), and Preview Font (`System Default`).
-- **Saved Profiles:** Save and apply `(DPI, Font Scale, Font Weight)` combinations in one tap.
 
-## Pushing an OTA Update
+### Without Shizuku Tab (Standard Android)
+- **Multilevel Font Size (`font_scale`):** Fine-grained scaling from `0.70x` to `1.50x` in `0.01x` increments using standard **Modify system settings** (`WRITE_SETTINGS`), plus quick chips and **Reset (1.00x)**.
+- **Custom Font Preview (`.ttf` / `.otf`):** Load local font files via Android's document picker to preview them at your exact scale and weight (`'wght'` axis for variable fonts), plus **Reset** and a shortcut to ColorOS Display Settings.
+
+### With Shizuku Tab (or ADB `WRITE_SECURE_SETTINGS`)
+- **Specific DPI (Display Density):** Set any exact DPI (`200`–`800`), adjust with `-10` / `-1` / `+1` / `+10` steppers, view live calculated smallest-width (`swXXXdp`), protect against unusable DPIs with a **15-second auto-revert safety dialog**, and **Reset Stock** anytime.
+- **Multilevel Font Weight / Thickness (`font_weight_adjustment`):** Fine steps from `-200` to `+400` (Thin → Heavy) with **Reset (0)**.
+- **ColorOS 17 Settings Diagnostics:** Inspect active `font`, `density`, and `oplus` keys on your ROM.
+
+### Shared Controls & Design
+- **Master Reset All Changes:** One-tap button at the top to revert **Font Size → `1.00x`**, **Font Weight → `0`**, **Display DPI → Stock**, and **Preview Font → System Default**.
+- **Saved Profiles:** Save and apply `(DPI, Font Scale, Font Weight)` combinations with one tap.
+- **Liquid Glass Blur UI & Theme Palettes:** Frosted translucent cards, `RenderEffect` blurred backdrop & dialog blur (Android 12+), floating pill tabs, **System / Light / Dark** appearance modes, **6 palettes** (*Dynamic Monet*, *ColorOS Aqua*, *Oxygen Emerald*, *Sunset Amber*, *Violet Nebula*, *Monochrome Slate*), and a blurred Liquid Glass adaptive + monochrome icon.
+- **In-App OTA Updater:** Automatically checks `update.json` on GitHub Releases, displays changelogs, downloads with a live progress bar, and installs via Android's `PackageInstaller.Session` API or **Shizuku 1-Tap Install**.
+
+---
+
+## Non-Root Limitations on ColorOS 17
+- **System-wide custom `.ttf` fonts:** Non-root Android apps (and Shizuku) cannot replace `/system/fonts/` globally across ColorOS 17; system-wide fonts require the OPPO Theme Store.
+- **Horizontal glyph width (`wdth`):** Android exposes system-wide `font_scale` (size) and `font_weight_adjustment` (thickness), not a separate character width axis.
+
+## Pushing OTA Updates (For Maintainers)
 1. Bump `versionCode` and `versionName` in `app/build.gradle.kts` and add release notes at the top of `CHANGELOG.md`.
-2. Push to `main` (or trigger **Run workflow** in the **Actions** tab with an optional changelog).
-3. GitHub Actions automatically builds the signed APK, generates `update.json`, and updates the `latest` release. Users will see the update inside the app immediately.
+2. Push to `main` (or run **Build & Push OTA Release** manually from the **Actions** tab).
+3. GitHub Actions compiles the signed release APK, generates `update.json`, and updates the `latest` release automatically.

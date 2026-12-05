@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Deep Liquid Glass base gradient -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerColor="#0369A1"
+                android:endColor="#0F172A"
+                android:endX="108"
+                android:endY="108"
+                android:startColor="#0C4A6E"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+
+    <!-- Soft top-right aqua blur orb -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="82"
+                android:centerY="24"
+                android:endColor="#0038BDF8"
+                android:gradientRadius="62"
+                android:startColor="#D938BDF8"
+                android:type="radial" />
+        </aapt:attr>
+    </path>
+
+    <!-- Soft bottom-left teal-violet blur orb -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="24"
+                android:centerY="84"
+                android:endColor="#002DD4BF"
+                android:gradientRadius="64"
+                android:startColor="#CC2DD4BF"
+                android:type="radial" />
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle center luminance bloom -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="50"
+                android:endColor="#00FFFFFF"
+                android:gradientRadius="44"
+                android:startColor="#44FFFFFF"
+                android:type="radial" />
+        </aapt:attr>
+    </path>
+</vector>
