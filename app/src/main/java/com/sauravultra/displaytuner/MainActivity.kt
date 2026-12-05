@@ -10,6 +10,7 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.IBinder
@@ -21,6 +22,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
@@ -31,10 +36,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
-import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.slider.Slider
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputEditText
@@ -51,6 +56,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tabWithoutShizuku: LinearLayout
     private lateinit var tabWithShizuku: LinearLayout
     private lateinit var btnMasterReset: MaterialButton
+
+    private lateinit var tvHeaderVersion: TextView
+    private lateinit var btnThemePalette: MaterialButton
+    private lateinit var btnCheckUpdate: MaterialButton
+    private lateinit var tvOtaStatus: TextView
+    private lateinit var btnCheckOtaCard: MaterialButton
+    private lateinit var btnViewChangelog: MaterialButton
 
     private lateinit var tvSnapshot: TextView
     private lateinit var tvPermWriteSettings: TextView
@@ -83,6 +95,7 @@ class MainActivity : AppCompatActivity() {
     private var lastSnapshot: DisplaySnapshot? = null
     private var suppressDpiTextWatcher = false
     private var previewFontFile: File? = null
+    private var pendingOtaApkFile: File? = null
 
     private val userServiceArgs by lazy {
         Shizuku.UserServiceArgs(
@@ -133,10 +146,27 @@ class MainActivity : AppCompatActivity() {
             if (uri != null) loadPreviewFont(uri)
         }
 
+    private val unknownAppsLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            val pending = pendingOtaApkFile ?: return@registerForActivityResult
+            if (OtaUpdateManager.canRequestPackageInstalls(this)) {
+                pendingOtaApkFile = null
+                OtaUpdateManager.launchSystemInstaller(this, pending)
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemePaletteManager.applyThemeBeforeSuper(this)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        ThemePaletteManager.applyLiquidGlassBackdrop(
+            this,
+            findViewById(R.id.backdropLayer),
+            findViewById(R.id.orbTop),
+            findViewById(R.id.orbBottom)
+        )
 
         setupInsets()
         bindViews()
@@ -149,6 +179,7 @@ class MainActivity : AppCompatActivity() {
 
         syncUiFromSystem()
         renderProfiles()
+        checkOtaSilently()
     }
 
     override fun onResume() {
@@ -168,17 +199,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupInsets() {
-        val appBar = findViewById<AppBarLayout>(R.id.appBar)
+        val headerBar = findViewById<LinearLayout>(R.id.headerBar)
         val contentContainer = findViewById<LinearLayout>(R.id.contentContainer)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootCoordinator)) { _, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootContainer)) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            appBar.updatePadding(top = bars.top)
+            headerBar.updatePadding(top = bars.top + dpToPx(10))
             contentContainer.updatePadding(bottom = bars.bottom + dpToPx(24))
             insets
         }
     }
 
     private fun bindViews() {
+        tvHeaderVersion = findViewById(R.id.tvHeaderVersion)
+        btnThemePalette = findViewById(R.id.btnThemePalette)
+        btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
+        tvOtaStatus = findViewById(R.id.tvOtaStatus)
+        btnCheckOtaCard = findViewById(R.id.btnCheckOtaCard)
+        btnViewChangelog = findViewById(R.id.btnViewChangelog)
+
+        tvHeaderVersion.text = "v${BuildConfig.VERSION_NAME} • ColorOS 17 Non-Root"
+        tvOtaStatus.text = "Installed: v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})"
+
         tabLayout = findViewById(R.id.tabLayout)
         scrollView = findViewById(R.id.scrollView)
         tabWithoutShizuku = findViewById(R.id.tabWithoutShizuku)
@@ -252,6 +293,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
+        btnThemePalette.setOnClickListener { showThemePaletteDialog() }
+        btnCheckUpdate.setOnClickListener { checkOtaInteractive() }
+        btnCheckOtaCard.setOnClickListener { checkOtaInteractive() }
+        btnViewChangelog.setOnClickListener { showLatestChangelogDialog() }
+
         tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
                 val showShizuku = tab.position == 1
@@ -435,6 +481,243 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showThemePaletteDialog() {
+        val currentPalette = ThemePaletteManager.getSelectedPalette(this)
+        val currentAppearance = ThemePaletteManager.getSelectedAppearance(this)
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpToPx(22), dpToPx(12), dpToPx(22), dpToPx(8))
+        }
+
+        val appearanceLabel = TextView(this).apply {
+            text = "Appearance Mode"
+            setPadding(0, 0, 0, dpToPx(6))
+        }
+        container.addView(appearanceLabel)
+
+        val appearanceChips = ChipGroup(this).apply { isSingleSelection = true }
+        var selectedAppearance = currentAppearance
+        NightAppearance.entries.forEach { mode ->
+            val chip = Chip(this).apply {
+                text = mode.label
+                isCheckable = true
+                isChecked = mode == currentAppearance
+                setOnClickListener { selectedAppearance = mode }
+            }
+            appearanceChips.addView(chip)
+        }
+        container.addView(appearanceChips)
+
+        val paletteLabel = TextView(this).apply {
+            text = "Theme Palette"
+            setPadding(0, dpToPx(14), 0, dpToPx(6))
+        }
+        container.addView(paletteLabel)
+
+        val paletteGroup = RadioGroup(this)
+        var selectedPalette = currentPalette
+        val availablePalettes = AppPalette.entries.filter {
+            it != AppPalette.MONET || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        }
+        availablePalettes.forEach { palette ->
+            val rb = RadioButton(this).apply {
+                id = View.generateViewId()
+                text = palette.label
+                isChecked = palette == currentPalette
+                setOnClickListener { selectedPalette = palette }
+            }
+            paletteGroup.addView(rb)
+        }
+        container.addView(paletteGroup)
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Theme & Liquid Glass Palette")
+            .setView(ScrollView(this).apply { addView(container) })
+            .setPositiveButton("Apply") { _, _ ->
+                ThemePaletteManager.setSelectedAppearance(this, selectedAppearance)
+                ThemePaletteManager.setSelectedPalette(this, selectedPalette)
+                recreate()
+            }
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.show()
+        ThemePaletteManager.applyDialogGlassBlur(dialog)
+    }
+
+    private fun checkOtaSilently() {
+        OtaUpdateManager.checkForUpdate { result ->
+            result.onSuccess { info ->
+                if (info != null) {
+                    btnCheckUpdate.text = "v${info.versionName}!"
+                    tvOtaStatus.text =
+                        "Update available: v${info.versionName} (Installed: v${BuildConfig.VERSION_NAME})"
+                }
+            }
+        }
+    }
+
+    private fun checkOtaInteractive() {
+        tvOtaStatus.text = "Checking GitHub Releases..."
+        OtaUpdateManager.checkForUpdate { result ->
+            result.onSuccess { info ->
+                if (info == null) {
+                    tvOtaStatus.text =
+                        "Up to date: v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})"
+                    toast("You are on the latest version (v${BuildConfig.VERSION_NAME}).")
+                } else {
+                    btnCheckUpdate.text = "v${info.versionName}!"
+                    tvOtaStatus.text =
+                        "Update available: v${info.versionName} (Installed: v${BuildConfig.VERSION_NAME})"
+                    showOtaUpdateDialog(info)
+                }
+            }.onFailure { err ->
+                tvOtaStatus.text = "Update check failed: ${err.message}"
+                toast("OTA check failed: ${err.message}")
+            }
+        }
+    }
+
+    private fun showLatestChangelogDialog() {
+        tvOtaStatus.text = "Fetching changelog..."
+        OtaUpdateManager.fetchLatestReleaseInfo { result ->
+            result.onSuccess { info ->
+                tvOtaStatus.text =
+                    "Latest: v${info.versionName} | Installed: v${BuildConfig.VERSION_NAME}"
+                val isNewer = info.versionCode > BuildConfig.VERSION_CODE
+                val builder = MaterialAlertDialogBuilder(this)
+                    .setTitle("Changelog • v${info.versionName}")
+                    .setMessage(info.changelog)
+                    .setNegativeButton("Close", null)
+                if (isNewer) {
+                    builder.setPositiveButton("Download & Install") { _, _ ->
+                        startOtaDownload(info)
+                    }
+                }
+                val dialog = builder.create()
+                dialog.show()
+                ThemePaletteManager.applyDialogGlassBlur(dialog)
+            }.onFailure { err ->
+                tvOtaStatus.text = "Installed: v${BuildConfig.VERSION_NAME}"
+                toast("Could not load changelog: ${err.message}")
+            }
+        }
+    }
+
+    private fun showOtaUpdateDialog(info: OtaReleaseInfo) {
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("OTA Update Available • v${info.versionName}")
+            .setMessage(
+                "Installed: v${BuildConfig.VERSION_NAME}\n" +
+                    "Latest: v${info.versionName}\n\n" +
+                    "Changelog:\n${info.changelog}"
+            )
+            .setPositiveButton("Download & Install") { _, _ ->
+                startOtaDownload(info)
+            }
+            .setNegativeButton("Later", null)
+            .create()
+        dialog.show()
+        ThemePaletteManager.applyDialogGlassBlur(dialog)
+    }
+
+    private fun startOtaDownload(info: OtaReleaseInfo) {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpToPx(22), dpToPx(16), dpToPx(22), dpToPx(12))
+        }
+        val statusText = TextView(this).apply {
+            text = "Connecting to GitHub..."
+        }
+        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = false
+            max = 100
+            progress = 0
+            setPadding(0, dpToPx(10), 0, 0)
+        }
+        box.addView(statusText)
+        box.addView(progressBar)
+
+        val progressDialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Downloading v${info.versionName}")
+            .setView(box)
+            .setCancelable(false)
+            .create()
+        progressDialog.show()
+        ThemePaletteManager.applyDialogGlassBlur(progressDialog)
+
+        OtaUpdateManager.downloadApk(
+            context = this,
+            apkUrl = info.apkUrl,
+            onProgress = { pct, down, total ->
+                if (pct >= 0) {
+                    progressBar.isIndeterminate = false
+                    progressBar.progress = pct
+                    val downMb = down / (1024f * 1024f)
+                    val totalMb = total / (1024f * 1024f)
+                    statusText.text = String.format(Locale.US, "%d%% (%.2f / %.2f MB)", pct, downMb, totalMb)
+                } else {
+                    progressBar.isIndeterminate = true
+                    statusText.text = String.format(Locale.US, "Downloaded %.2f MB...", down / (1024f * 1024f))
+                }
+            },
+            onComplete = { result ->
+                if (progressDialog.isShowing) progressDialog.dismiss()
+                result.onSuccess { apkFile ->
+                    promptInstallDownloadedApk(apkFile, info.versionName)
+                }.onFailure { err ->
+                    toast("Download failed: ${err.message}")
+                }
+            }
+        )
+    }
+
+    private fun promptInstallDownloadedApk(apkFile: File, versionName: String) {
+        val service = shellService
+        if (service != null) {
+            val dialog = MaterialAlertDialogBuilder(this)
+                .setTitle("Ready to Install v$versionName")
+                .setMessage("Choose how to install the downloaded OTA update:")
+                .setPositiveButton("Shizuku 1-Tap Install") { _, _ ->
+                    toast("Installing v$versionName via Shizuku...")
+                    OtaUpdateManager.installViaShizuku(apkFile, service) { res ->
+                        res.onSuccess { toast("Updated to v$versionName.") }
+                            .onFailure { err ->
+                                toast("Shizuku install failed (${err.message}); opening system installer...")
+                                launchPackageInstallerWithPermissionCheck(apkFile)
+                            }
+                    }
+                }
+                .setNeutralButton("System Installer") { _, _ ->
+                    launchPackageInstallerWithPermissionCheck(apkFile)
+                }
+                .setNegativeButton("Cancel", null)
+                .create()
+            dialog.show()
+            ThemePaletteManager.applyDialogGlassBlur(dialog)
+        } else {
+            launchPackageInstallerWithPermissionCheck(apkFile)
+        }
+    }
+
+    private fun launchPackageInstallerWithPermissionCheck(apkFile: File) {
+        if (!OtaUpdateManager.canRequestPackageInstalls(this)) {
+            pendingOtaApkFile = apkFile
+            val dialog = MaterialAlertDialogBuilder(this)
+                .setTitle("Allow App Installs")
+                .setMessage("Enable 'Install unknown apps' for this app so OTA updates can install automatically.")
+                .setPositiveButton("Open Settings") { _, _ ->
+                    unknownAppsLauncher.launch(OtaUpdateManager.buildInstallUnknownAppsIntent(this))
+                }
+                .setNegativeButton("Cancel", null)
+                .create()
+            dialog.show()
+            ThemePaletteManager.applyDialogGlassBlur(dialog)
+            return
+        }
+        OtaUpdateManager.launchSystemInstaller(this, apkFile)
+    }
+
     private fun bindShizukuServiceIfReady() {
         if (shizukuBound) return
         if (!Shizuku.pingBinder()) return
@@ -595,7 +878,7 @@ class MainActivity : AppCompatActivity() {
         refreshStatusUi()
 
         var timer: CountDownTimer? = null
-        val dialog = AlertDialog.Builder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("Keep $targetDpi DPI?")
             .setMessage("Reverting to previous DPI in 15s...")
             .setCancelable(false)
@@ -612,6 +895,7 @@ class MainActivity : AppCompatActivity() {
             .create()
 
         dialog.show()
+        ThemePaletteManager.applyDialogGlassBlur(dialog)
         timer = object : CountDownTimer(15_000L, 1_000L) {
             override fun onTick(millisUntilFinished: Long) {
                 val secs = (millisUntilFinished / 1000L) + 1L
@@ -645,7 +929,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dpToPx(20), dpToPx(8), dpToPx(20), 0)
             addView(input)
         }
-        AlertDialog.Builder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("Save Display Profile")
             .setView(container)
             .setPositiveButton("Save") { _, _ ->
@@ -666,7 +950,9 @@ class MainActivity : AppCompatActivity() {
                 toast("Saved '$name'.")
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+        dialog.show()
+        ThemePaletteManager.applyDialogGlassBlur(dialog)
     }
 
     private fun renderProfiles() {
@@ -719,7 +1005,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun confirmMasterReset() {
-        AlertDialog.Builder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("Master Reset All Changes?")
             .setMessage(
                 "This will revert:\n" +
@@ -733,14 +1019,18 @@ class MainActivity : AppCompatActivity() {
                 val report = DisplayTunerHelper.resetAll(this, shellService) +
                     "Preview Font: Reset to System Default"
                 syncUiFromSystem()
-                AlertDialog.Builder(this)
+                val resultDialog = MaterialAlertDialogBuilder(this)
                     .setTitle("Master Reset Result")
                     .setMessage(report.joinToString("\n• ", prefix = "• "))
                     .setPositiveButton("OK", null)
-                    .show()
+                    .create()
+                resultDialog.show()
+                ThemePaletteManager.applyDialogGlassBlur(resultDialog)
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+        dialog.show()
+        ThemePaletteManager.applyDialogGlassBlur(dialog)
     }
 
     private fun inspectColorOsSettings() {
@@ -775,7 +1065,7 @@ class MainActivity : AppCompatActivity() {
             appendLine(sec.ifBlank { "(no matching keys)" })
         }
 
-        AlertDialog.Builder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("ColorOS 17 Keys")
             .setMessage(report)
             .setPositiveButton("Copy") { _, _ ->
@@ -784,7 +1074,9 @@ class MainActivity : AppCompatActivity() {
                 toast("Copied diagnostics.")
             }
             .setNegativeButton("Close", null)
-            .show()
+            .create()
+        dialog.show()
+        ThemePaletteManager.applyDialogGlassBlur(dialog)
     }
 
     private fun dpToPx(dp: Int): Int =

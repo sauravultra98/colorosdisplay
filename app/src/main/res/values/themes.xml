@@ -1,9 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.ColorOSDisplayTuner" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/seed_primary</item>
+        <item name="colorPrimary">@color/aqua_primary</item>
         <item name="colorOnPrimary">@color/seed_on_primary</item>
-        <item name="colorPrimaryContainer">@color/seed_primary_container</item>
+        <item name="colorPrimaryContainer">@color/aqua_container</item>
         <item name="colorOnPrimaryContainer">@color/seed_on_primary_container</item>
+        <item name="android:windowBackground">@color/backdrop_base</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.ColorOSDisplayTuner.Aqua" parent="Theme.ColorOSDisplayTuner">
+        <item name="colorPrimary">@color/aqua_primary</item>
+        <item name="colorPrimaryContainer">@color/aqua_container</item>
+    </style>
+
+    <style name="Theme.ColorOSDisplayTuner.Emerald" parent="Theme.ColorOSDisplayTuner">
+        <item name="colorPrimary">@color/emerald_primary</item>
+        <item name="colorPrimaryContainer">@color/emerald_container</item>
+    </style>
+
+    <style name="Theme.ColorOSDisplayTuner.Amber" parent="Theme.ColorOSDisplayTuner">
+        <item name="colorPrimary">@color/amber_primary</item>
+        <item name="colorPrimaryContainer">@color/amber_container</item>
+    </style>
+
+    <style name="Theme.ColorOSDisplayTuner.Violet" parent="Theme.ColorOSDisplayTuner">
+        <item name="colorPrimary">@color/violet_primary</item>
+        <item name="colorPrimaryContainer">@color/violet_container</item>
+    </style>
+
+    <style name="Theme.ColorOSDisplayTuner.Slate" parent="Theme.ColorOSDisplayTuner">
+        <item name="colorPrimary">@color/slate_primary</item>
+        <item name="colorPrimaryContainer">@color/slate_container</item>
     </style>
 </resources>

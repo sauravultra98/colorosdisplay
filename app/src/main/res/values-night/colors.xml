@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Liquid Glass Dark Surface Tokens -->
+    <color name="backdrop_base">#090D16</color>
+    <color name="glass_surface">#9E151C2B</color>
+    <color name="glass_stroke">#30FFFFFF</color>
+    <color name="glass_pill_bg">#8C172031</color>
+    <color name="glass_inner_surface">#751F2A3D</color>
+    <color name="glass_tab_indicator">#2EFFFFFF</color>
+
+    <color name="aqua_orb_top">#660EA5E9</color>
+    <color name="aqua_orb_bottom">#5514B8A6</color>
+
+    <color name="emerald_orb_top">#6610B981</color>
+    <color name="emerald_orb_bottom">#5506B6D4</color>
+
+    <color name="amber_orb_top">#66F59E0B</color>
+    <color name="amber_orb_bottom">#55E11D48</color>
+
+    <color name="violet_orb_top">#667C3AED</color>
+    <color name="violet_orb_bottom">#55DB2777</color>
+
+    <color name="slate_orb_top">#55475569</color>
+    <color name="slate_orb_bottom">#44334155</color>
+</resources>

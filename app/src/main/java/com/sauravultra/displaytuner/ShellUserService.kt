@@ -1,6 +1,7 @@
 package com.sauravultra.displaytuner
 
 import android.content.Context
+import android.os.ParcelFileDescriptor
 import androidx.annotation.Keep
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -29,6 +30,32 @@ class ShellUserService : IShellService.Stub {
             }
             val exitCode = process.waitFor()
             if (exitCode == 0) output.trim() else "EXIT:$exitCode\n${output.trim()}"
+        } catch (t: Throwable) {
+            "ERROR: ${t.message ?: t.javaClass.simpleName}"
+        }
+    }
+
+    override fun installApk(pfd: ParcelFileDescriptor?, sizeBytes: Long): String {
+        if (pfd == null || sizeBytes <= 0L) return "ERROR: Invalid APK stream"
+        return try {
+            val process = ProcessBuilder("pm", "install", "-r", "-S", sizeBytes.toString())
+                .redirectErrorStream(true)
+                .start()
+            ParcelFileDescriptor.AutoCloseInputStream(pfd).use { input ->
+                process.outputStream.use { out ->
+                    input.copyTo(out)
+                    out.flush()
+                }
+            }
+            val output = BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
+                reader.readText()
+            }
+            val exitCode = process.waitFor()
+            if (exitCode == 0 && output.contains("Success", ignoreCase = true)) {
+                "SUCCESS"
+            } else {
+                "EXIT:$exitCode\n${output.trim()}"
+            }
         } catch (t: Throwable) {
             "ERROR: ${t.message ?: t.javaClass.simpleName}"
         }
