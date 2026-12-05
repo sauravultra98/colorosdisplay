@@ -106,20 +106,39 @@ object DisplayTunerHelper {
         return ((min(widthPx, heightPx) * 160f) / dpi).roundToInt()
     }
 
-    fun applyFontScale(context: Context, scale: Float): Result<Unit> {
-        if (!hasWriteSettings(context)) {
-            return Result.failure(SecurityException("Grant 'Modify system settings' permission first."))
-        }
+    fun applyFontScale(
+        context: Context,
+        scale: Float,
+        shellService: IShellService? = null
+    ): Result<Unit> {
         val clamped = ((scale.coerceIn(0.65f, 1.60f)) * 100f).roundToInt() / 100f
-        return runCatching {
-            val ok = Settings.System.putFloat(
-                context.contentResolver,
-                Settings.System.FONT_SCALE,
-                clamped
-            )
-            if (!ok) error("System rejected font_scale update.")
+        if (hasWriteSettings(context)) {
+            return runCatching {
+                val ok = Settings.System.putFloat(
+                    context.contentResolver,
+                    Settings.System.FONT_SCALE,
+                    clamped
+                )
+                if (!ok) error("System rejected font_scale update.")
+            }
         }
+        if (shellService != null) {
+            return runCatching {
+                val res = shellService.runCommand(
+                    arrayOf("settings", "put", "system", Settings.System.FONT_SCALE, clamped.toString())
+                )
+                if (res.startsWith("ERROR:") || res.startsWith("EXIT:")) {
+                    error(res)
+                }
+            }
+        }
+        return Result.failure(SecurityException("Grant 'Modify system settings' permission first."))
     }
+
+    fun resetFontScale(
+        context: Context,
+        shellService: IShellService? = null
+    ): Result<Unit> = applyFontScale(context, 1.0f, shellService)
 
     fun applyFontWeight(
         context: Context,
@@ -211,6 +230,52 @@ object DisplayTunerHelper {
         return Result.failure(
             SecurityException("Needs Shizuku or ADB WRITE_SECURE_SETTINGS to reset DPI.")
         )
+    }
+
+    fun resetAll(
+        context: Context,
+        shellService: IShellService?
+    ): List<String> {
+        val snap = readSnapshot(context)
+        val notes = mutableListOf<String>()
+
+        val scaleResult = if (snap.fontScale == 1.0f && !snap.canWriteSettings && shellService == null) {
+            Result.success(Unit)
+        } else {
+            resetFontScale(context, shellService)
+        }
+        notes += if (scaleResult.isSuccess) {
+            "Font Size: Reset to 1.00x"
+        } else {
+            "Font Size: Skipped (${scaleResult.exceptionOrNull()?.message})"
+        }
+
+        val weightResult = if (snap.fontWeightAdjustment == 0 && !snap.hasWriteSecureSettings && shellService == null) {
+            Result.success(Unit)
+        } else {
+            applyFontWeight(context, 0, shellService)
+        }
+        notes += if (weightResult.isSuccess) {
+            "Font Weight: Reset to 0"
+        } else {
+            "Font Weight: Skipped (${weightResult.exceptionOrNull()?.message})"
+        }
+
+        val forcedDpi = runCatching {
+            Settings.Secure.getString(context.contentResolver, KEY_DISPLAY_DENSITY_FORCED)
+        }.getOrNull()
+        val dpiResult = if (forcedDpi.isNullOrBlank() && !snap.hasWriteSecureSettings && shellService == null) {
+            Result.success(Unit)
+        } else {
+            resetDpi(context, shellService)
+        }
+        notes += if (dpiResult.isSuccess) {
+            "DPI: Reset to stock"
+        } else {
+            "DPI: Skipped (${dpiResult.exceptionOrNull()?.message})"
+        }
+
+        return notes
     }
 
     fun loadProfiles(context: Context): List<TunerProfile> {

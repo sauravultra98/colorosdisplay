@@ -33,7 +33,7 @@ jobs:
       - name: Build Signed Release APK
         run: |
           gradle assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk ColorOSDisplayTuner-v1.0.1.apk
+          cp app/build/outputs/apk/release/app-release.apk ColorOSDisplayTuner-v1.0.2.apk
 
       - name: Publish APK to GitHub Release (direct .apk, no .zip)
         if: github.event_name != 'pull_request'
@@ -43,8 +43,8 @@ jobs:
           name: ColorOS Display & Font Tuner (Latest APK)
           body: |
             Direct APK download (no `.zip` wrapper).
-            Tap `ColorOSDisplayTuner-v1.0.1.apk` below to download and install directly on ColorOS 17.
-          files: ColorOSDisplayTuner-v1.0.1.apk
+            Tap `ColorOSDisplayTuner-v1.0.2.apk` below to download and install directly on ColorOS 17.
+          files: ColorOSDisplayTuner-v1.0.2.apk
           prerelease: false
           make_latest: true
 
@@ -52,4 +52,4 @@ jobs:
         if: github.event_name != 'pull_request'
         run: |
           echo "### Direct APK Download (No ZIP)" >> "$GITHUB_STEP_SUMMARY"
-          echo "Download directly from Releases: https://github.com/${{ github.repository }}/releases/download/latest/ColorOSDisplayTuner-v1.0.1.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "Download directly from Releases: https://github.com/${{ github.repository }}/releases/download/latest/ColorOSDisplayTuner-v1.0.2.apk" >> "$GITHUB_STEP_SUMMARY"

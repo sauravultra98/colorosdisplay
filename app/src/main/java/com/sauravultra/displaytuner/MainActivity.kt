@@ -30,11 +30,13 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.core.widget.NestedScrollView
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.slider.Slider
+import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputEditText
 import rikka.shizuku.Shizuku
 import java.io.File
@@ -43,6 +45,12 @@ import java.util.UUID
 import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
+
+    private lateinit var tabLayout: TabLayout
+    private lateinit var scrollView: NestedScrollView
+    private lateinit var tabWithoutShizuku: LinearLayout
+    private lateinit var tabWithShizuku: LinearLayout
+    private lateinit var btnMasterReset: MaterialButton
 
     private lateinit var tvSnapshot: TextView
     private lateinit var tvPermWriteSettings: TextView
@@ -171,6 +179,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindViews() {
+        tabLayout = findViewById(R.id.tabLayout)
+        scrollView = findViewById(R.id.scrollView)
+        tabWithoutShizuku = findViewById(R.id.tabWithoutShizuku)
+        tabWithShizuku = findViewById(R.id.tabWithShizuku)
+        btnMasterReset = findViewById(R.id.btnMasterReset)
+
         tvSnapshot = findViewById(R.id.tvSnapshot)
         tvPermWriteSettings = findViewById(R.id.tvPermWriteSettings)
         tvPermShizuku = findViewById(R.id.tvPermShizuku)
@@ -238,6 +252,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
+        tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                val showShizuku = tab.position == 1
+                tabWithoutShizuku.visibility = if (showShizuku) View.GONE else View.VISIBLE
+                tabWithShizuku.visibility = if (showShizuku) View.VISIBLE else View.GONE
+                scrollView.smoothScrollTo(0, 0)
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
+
+        btnMasterReset.setOnClickListener {
+            confirmMasterReset()
+        }
+
         btnGrantWriteSettings.setOnClickListener {
             val intent = Intent(
                 Settings.ACTION_MANAGE_WRITE_SETTINGS,
@@ -341,12 +371,22 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<MaterialButton>(R.id.btnApplyFontScale).setOnClickListener {
             val scale = sliderFontScale.value.roundToInt() / 100f
-            DisplayTunerHelper.applyFontScale(this, scale)
+            DisplayTunerHelper.applyFontScale(this, scale, shellService)
                 .onSuccess {
                     toast(String.format(Locale.US, "Applied font scale %.2fx", scale))
                     refreshStatusUi()
                 }
                 .onFailure { toast(it.message ?: "Failed to apply font scale.") }
+        }
+        findViewById<MaterialButton>(R.id.btnResetFontScale).setOnClickListener {
+            sliderFontScale.value = 100f
+            updateFontScaleLabel(100)
+            DisplayTunerHelper.resetFontScale(this, shellService)
+                .onSuccess {
+                    toast("Reset font size to 1.00x.")
+                    refreshStatusUi()
+                }
+                .onFailure { toast(it.message ?: "Failed to reset font size.") }
         }
 
         sliderFontWeight.addOnChangeListener { _, value, _ ->
@@ -378,9 +418,8 @@ class MainActivity : AppCompatActivity() {
             )
         }
         findViewById<MaterialButton>(R.id.btnResetPreviewFont).setOnClickListener {
-            previewFontFile = null
-            tvFontPreviewName.text = "Preview font: System Default"
-            tvFontPreviewSample.typeface = Typeface.DEFAULT
+            resetPreviewFont()
+            toast("Reset preview font.")
         }
         findViewById<MaterialButton>(R.id.btnOpenColorOsDisplay).setOnClickListener {
             runCatching { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
@@ -657,7 +696,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyProfile(profile: TunerProfile) {
         val errors = mutableListOf<String>()
-        DisplayTunerHelper.applyFontScale(this, profile.fontScale)
+        DisplayTunerHelper.applyFontScale(this, profile.fontScale, shellService)
             .onFailure { errors += (it.message ?: "Font scale failed") }
         DisplayTunerHelper.applyFontWeight(this, profile.fontWeight, shellService)
             .onFailure { errors += (it.message ?: "Font weight failed") }
@@ -671,6 +710,37 @@ class MainActivity : AppCompatActivity() {
         } else {
             toast(errors.joinToString(" | "))
         }
+    }
+
+    private fun resetPreviewFont() {
+        previewFontFile = null
+        tvFontPreviewName.text = "Preview font: System Default"
+        tvFontPreviewSample.typeface = Typeface.DEFAULT
+    }
+
+    private fun confirmMasterReset() {
+        AlertDialog.Builder(this)
+            .setTitle("Master Reset All Changes?")
+            .setMessage(
+                "This will revert:\n" +
+                    "• Font Size → 1.00x\n" +
+                    "• Font Weight → 0 (Default)\n" +
+                    "• Display DPI → Stock\n" +
+                    "• Preview Font → System Default"
+            )
+            .setPositiveButton("Reset All") { _, _ ->
+                resetPreviewFont()
+                val report = DisplayTunerHelper.resetAll(this, shellService) +
+                    "Preview Font: Reset to System Default"
+                syncUiFromSystem()
+                AlertDialog.Builder(this)
+                    .setTitle("Master Reset Result")
+                    .setMessage(report.joinToString("\n• ", prefix = "• "))
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun inspectColorOsSettings() {

@@ -3,15 +3,14 @@
 A lightweight Material 3 Android utility built for **ColorOS 17 (non-root)** that gives finer control over display density and typography than the built-in system sliders.
 
 ## Download APK (Direct `.apk`, No `.zip`)
-Download `ColorOSDisplayTuner-v1.0.1.apk` directly from the **[Releases](../../releases/latest)** page and tap to install.
+Download `ColorOSDisplayTuner-v1.0.2.apk` directly from the **[Releases](../../releases/latest)** page and tap to install.
 
 ## Features
-- **Exact DPI Selector:** Set any specific DPI (`200`–`800`), view live calculated smallest-width (`swXXXdp`), adjust with `+/-1` and `+/-10` steppers, and protect against unusable DPIs with a **15-second safety auto-revert** dialog.
-- **Multilevel Font Size (`font_scale`):** Fine-grained scaling from `0.70x` to `1.50x` in `0.01x` increments using Android's standard **Modify system settings** (`WRITE_SETTINGS`) permission (no root or ADB required).
-- **Multilevel Font Weight / Thickness (`font_weight_adjustment`):** Adjust system font weight from `-200` to `+400` in steps of `25` via **Shizuku** or `WRITE_SECURE_SETTINGS`.
-- **Custom `.ttf` / `.otf` Previewer:** Pick any font file to preview how it looks at your selected size and weight (`'wght'` axis for variable fonts).
+- **Two Dedicated Tabs:**
+  - **Without Shizuku:** Multilevel Font Size (`0.70x`–`1.50x` in `0.01x` steps via standard `WRITE_SETTINGS`) + Reset (`1.00x`), Custom `.ttf`/`.otf` Font Preview + Reset, and ColorOS Display Settings shortcut.
+  - **With Shizuku:** Exact Specific DPI (`200`–`800` with 15s safety auto-revert) + Reset Stock, Multilevel Font Weight (`-200` to `+400`) + Reset (`0`), and ColorOS 17 Settings Diagnostics.
+- **Master Reset All Changes:** One-tap reset button at the top to revert Font Size (`1.00x`), Font Weight (`0`), Display DPI (`Stock`), and Preview Font (`System Default`).
 - **Saved Profiles:** Save and apply `(DPI, Font Scale, Font Weight)` combinations in one tap.
-- **ColorOS 17 Settings Diagnostics:** Inspect active `font` / `density` / `oplus` keys via Shizuku.
 
 ## Non-Root Limitations on ColorOS 17
 - **Custom system-wide `.ttf` fonts:** Non-root Android apps (including Shizuku) cannot replace `/system/fonts/` or force third-party `.ttf` fonts globally across ColorOS 17. System-wide fonts require the OPPO Theme Store (or regional workarounds if still present on your ROM).
