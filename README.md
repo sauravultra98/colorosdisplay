@@ -5,8 +5,8 @@ A modern **ColorOS 17 Liquid Glass** Android utility (non-root) for fine-grained
 ---
 
 ## Download & Install
-- **Direct APK (No `.zip`):** Download `ColorOSDisplayTuner-v1.1.1.apk` from **[Releases → Latest](../../releases/latest)** and tap to install.
-- **Upgrading from `v1.1.0` or earlier:** Because `v1.1.1` switches from an ephemeral debug certificate to a persistent release signing key, **uninstall any older version once** before installing `v1.1.1`. Future OTA updates from `v1.1.1` onward will upgrade in place.
+- **Direct APK (No `.zip`):** Download `ColorOSDisplayTuner-v1.2.0.apk` from **[Releases → Latest](../../releases/latest)** and tap to install (or update via the in-app **OTA** button if you are already on `v1.1.1`).
+- **Upgrading from `v1.1.0` or earlier:** Because `v1.1.1+` uses a persistent release signing key instead of an ephemeral debug certificate, **uninstall `v1.1.0` or older once** before installing `v1.2.0`.
 - **First-Time Sideload Tip on ColorOS 17:** If ColorOS's Package Installer pauses or fails on the first tap, ensure **Install unknown apps** is allowed for your browser/file manager (*Settings → Apps → Special app access → Install unknown apps*) and tap **Install anyway** if ColorOS Guard shows a scan prompt.
 
 ---
@@ -22,6 +22,7 @@ A modern **ColorOS 17 Liquid Glass** Android utility (non-root) for fine-grained
 ## Features
 
 ### Without Shizuku Tab (Standard Android)
+- **Status Bar Background Overlay (All Apps & Launcher):** Uses an Accessibility Service (`TYPE_ACCESSIBILITY_OVERLAY`) with pass-through touches (so notification pull-down still works) to render a translucent/blurred bar across the status bar strip in all apps and the ColorOS launcher—no root or Shizuku required. Includes tint styles (*Dark Scrim*, *Gradient Fade*, *Accent Tint*, *Frosted Light*), opacity (`0%–90%`), Android 12+ glass blur (`0–40 px`), height offset (`-12dp` to `+16dp`), bottom hairline divider, auto-hide in fullscreen/landscape, **Reset Status Bar Background**, and a **Status Bar BG** Quick Settings tile. *(Note: On sideloaded APKs, open **Allow Restricted** → App Info → ⋮ → Allow restricted settings once before enabling Accessibility.)*
 - **Multilevel Font Size (`font_scale`):** Fine-grained scaling from `0.70x` to `1.50x` in `0.01x` increments using standard **Modify system settings** (`WRITE_SETTINGS`), plus quick chips and **Reset (1.00x)**.
 - **Custom Font Preview (`.ttf` / `.otf`):** Load local font files via Android's document picker to preview them at your exact scale and weight (`'wght'` axis for variable fonts), plus **Reset** and a shortcut to ColorOS Display Settings.
 

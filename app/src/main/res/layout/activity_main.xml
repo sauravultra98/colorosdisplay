@@ -307,6 +307,160 @@
                         </LinearLayout>
                     </LinearLayout>
 
+                    <!-- Status Bar Background Overlay Card (No Root / No Shizuku) -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="14dp"
+                        android:background="@drawable/bg_glass_card"
+                        android:orientation="vertical"
+                        android:padding="18dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Status Bar Background (All Apps &amp; Launcher)"
+                            android:textAppearance="?attr/textAppearanceTitleMedium"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvStatusBarOverlayState"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Accessibility Service: NOT ENABLED"
+                            android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnEnableAccessibility"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="6dp"
+                                android:layout_weight="1"
+                                android:text="Accessibility Settings" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnOpenAppInfoRestricted"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Allow Restricted" />
+                        </LinearLayout>
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchStatusBarEnabled"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Show Status Bar Background Layer" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Tint Style"
+                            android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                        <HorizontalScrollView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:scrollbars="none">
+
+                            <com.google.android.material.chip.ChipGroup
+                                android:id="@+id/chipsStatusBarStyle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                app:selectionRequired="true"
+                                app:singleLine="true"
+                                app:singleSelection="true" />
+                        </HorizontalScrollView>
+
+                        <TextView
+                            android:id="@+id/tvStatusBarOpacity"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Scrim Opacity: 32%"
+                            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderStatusBarOpacity"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:stepSize="2"
+                            android:value="32"
+                            android:valueFrom="0"
+                            android:valueTo="90" />
+
+                        <TextView
+                            android:id="@+id/tvStatusBarBlur"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Glass Blur Behind: 16 px (Android 12+)"
+                            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderStatusBarBlur"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:stepSize="2"
+                            android:value="16"
+                            android:valueFrom="0"
+                            android:valueTo="40" />
+
+                        <TextView
+                            android:id="@+id/tvStatusBarHeightOffset"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Height Offset: 0 dp"
+                            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderStatusBarHeightOffset"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:stepSize="1"
+                            android:value="0"
+                            android:valueFrom="-12"
+                            android:valueTo="16" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchStatusBarDivider"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Subtle Bottom Edge Line" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchStatusBarAutoHide"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Auto-Hide in Fullscreen / Landscape" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:alpha="0.8"
+                            android:text="Note: Non-root Accessibility overlay sits above status bar icons with pass-through touches (so notification pull-down still works). Keep opacity ~20–35% for crisp icon readability. Sideloaded APKs require App Info → ⋮ → Allow restricted settings once."
+                            android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnResetStatusBar"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="Reset Status Bar Background" />
+                    </LinearLayout>
+
                     <!-- Custom Font Preview Card -->
                     <LinearLayout
                         android:layout_width="match_parent"

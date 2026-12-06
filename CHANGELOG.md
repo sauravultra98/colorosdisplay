@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.0
+- **Status Bar Background Overlay (No Root / No Shizuku):** Added an Accessibility Service (`TYPE_ACCESSIBILITY_OVERLAY`) option under the **Without Shizuku** tab that adds a customizable translucent/blurred background strip across the status bar in all apps and the launcher while passing touches through for notification pull-down.
+- **Status Bar Customization Controls:** Choose tint styles (*Dark Scrim*, *Gradient Fade*, *Accent Tint*, *Frosted Light*), adjust opacity (`0%–90%`), Android 12+ glass blur (`0–40 px`), height offset (`-12dp` to `+16dp`), subtle bottom hairline divider, auto-hide in fullscreen/landscape, and **Reset Status Bar Background** (also included in **Master Reset All Changes**).
+- **Quick Settings Tile:** Added a **Status Bar BG** Quick Settings tile to toggle the status bar overlay directly from ColorOS Control Center.
+
 ## v1.1.1
 - **More Reliable First-Time & OTA Installs:** Switched OTA installation to Android's `PackageInstaller.Session` API (`MODE_FULL_INSTALL`), added `android:installLocation="internalOnly"`, and switched CI to a persistent non-debug release certificate (`CN=ColorOS Display Tuner`).
 - **Modern Blurred Liquid Glass App Icon:** Redesigned the adaptive launcher icon with layered radial blur orbs, frosted glass squircle tile, specular rim, and ColorOS 17 monochrome themed icon support.

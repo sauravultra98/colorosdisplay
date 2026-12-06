@@ -40,6 +40,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputEditText
@@ -72,6 +73,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnGrantSecureViaShizuku: MaterialButton
     private lateinit var btnCopyAdb: MaterialButton
 
+    private lateinit var tvStatusBarOverlayState: TextView
+    private lateinit var switchStatusBarEnabled: MaterialSwitch
+    private lateinit var chipsStatusBarStyle: ChipGroup
+    private lateinit var tvStatusBarOpacity: TextView
+    private lateinit var sliderStatusBarOpacity: Slider
+    private lateinit var tvStatusBarBlur: TextView
+    private lateinit var sliderStatusBarBlur: Slider
+    private lateinit var tvStatusBarHeightOffset: TextView
+    private lateinit var sliderStatusBarHeightOffset: Slider
+    private lateinit var switchStatusBarDivider: MaterialSwitch
+    private lateinit var switchStatusBarAutoHide: MaterialSwitch
+
     private lateinit var tvDpiValue: TextView
     private lateinit var sliderDpi: Slider
     private lateinit var etDpiInput: TextInputEditText
@@ -94,6 +107,7 @@ class MainActivity : AppCompatActivity() {
     private var shizukuBound = false
     private var lastSnapshot: DisplaySnapshot? = null
     private var suppressDpiTextWatcher = false
+    private var suppressStatusBarEvents = false
     private var previewFontFile: File? = null
     private var pendingOtaApkFile: File? = null
 
@@ -236,6 +250,18 @@ class MainActivity : AppCompatActivity() {
         btnGrantSecureViaShizuku = findViewById(R.id.btnGrantSecureViaShizuku)
         btnCopyAdb = findViewById(R.id.btnCopyAdb)
 
+        tvStatusBarOverlayState = findViewById(R.id.tvStatusBarOverlayState)
+        switchStatusBarEnabled = findViewById(R.id.switchStatusBarEnabled)
+        chipsStatusBarStyle = findViewById(R.id.chipsStatusBarStyle)
+        tvStatusBarOpacity = findViewById(R.id.tvStatusBarOpacity)
+        sliderStatusBarOpacity = findViewById(R.id.sliderStatusBarOpacity)
+        tvStatusBarBlur = findViewById(R.id.tvStatusBarBlur)
+        sliderStatusBarBlur = findViewById(R.id.sliderStatusBarBlur)
+        tvStatusBarHeightOffset = findViewById(R.id.tvStatusBarHeightOffset)
+        sliderStatusBarHeightOffset = findViewById(R.id.sliderStatusBarHeightOffset)
+        switchStatusBarDivider = findViewById(R.id.switchStatusBarDivider)
+        switchStatusBarAutoHide = findViewById(R.id.switchStatusBarAutoHide)
+
         tvDpiValue = findViewById(R.id.tvDpiValue)
         sliderDpi = findViewById(R.id.sliderDpi)
         etDpiInput = findViewById(R.id.etDpiInput)
@@ -256,6 +282,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupPresets() {
+        StatusBarStyle.entries.forEach { style ->
+            chipsStatusBarStyle.addView(Chip(this).apply {
+                id = View.generateViewId()
+                tag = style.id
+                text = style.label
+                isCheckable = true
+                setOnClickListener {
+                    if (!suppressStatusBarEvents) {
+                        val cur = StatusBarOverlayPrefs.load(this@MainActivity)
+                        StatusBarOverlayPrefs.save(this@MainActivity, cur.copy(style = style))
+                    }
+                }
+            })
+        }
+
         listOf(360, 400, 420, 440, 480, 520, 560).forEach { dpi ->
             chipsDpi.addView(Chip(this).apply {
                 text = "$dpi"
@@ -472,6 +513,72 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnOpenColorOsDisplay).setOnClickListener {
             runCatching { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
                 .onFailure { toast("Could not open Display Settings.") }
+        }
+
+        findViewById<MaterialButton>(R.id.btnEnableAccessibility).setOnClickListener {
+            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                .onFailure { toast("Could not open Accessibility Settings.") }
+        }
+        findViewById<MaterialButton>(R.id.btnOpenAppInfoRestricted).setOnClickListener {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName")
+            )
+            runCatching { startActivity(intent) }
+                .onFailure { toast("Could not open App Info.") }
+        }
+        switchStatusBarEnabled.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressStatusBarEvents) return@setOnCheckedChangeListener
+            val cur = StatusBarOverlayPrefs.load(this)
+            StatusBarOverlayPrefs.save(this, cur.copy(enabled = isChecked))
+            if (isChecked && !StatusBarOverlayPrefs.isAccessibilityEnabled(this)) {
+                toast("Enable 'Status Bar Background Overlay' in Accessibility Settings.")
+            }
+            refreshStatusUi()
+        }
+        sliderStatusBarOpacity.addOnChangeListener { _, value, fromUser ->
+            val pct = value.roundToInt()
+            tvStatusBarOpacity.text = "Scrim Opacity: $pct%"
+            if (fromUser && !suppressStatusBarEvents) {
+                val cur = StatusBarOverlayPrefs.load(this)
+                StatusBarOverlayPrefs.save(this, cur.copy(opacityPercent = pct))
+            }
+        }
+        sliderStatusBarBlur.addOnChangeListener { _, value, fromUser ->
+            val blur = value.roundToInt()
+            tvStatusBarBlur.text = "Glass Blur Behind: $blur px (Android 12+)"
+            if (fromUser && !suppressStatusBarEvents) {
+                val cur = StatusBarOverlayPrefs.load(this)
+                StatusBarOverlayPrefs.save(this, cur.copy(blurRadius = blur))
+            }
+        }
+        sliderStatusBarHeightOffset.addOnChangeListener { _, value, fromUser ->
+            val offset = value.roundToInt()
+            val sign = if (offset > 0) "+" else ""
+            tvStatusBarHeightOffset.text = "Height Offset: ${sign}${offset} dp"
+            if (fromUser && !suppressStatusBarEvents) {
+                val cur = StatusBarOverlayPrefs.load(this)
+                StatusBarOverlayPrefs.save(this, cur.copy(heightOffsetDp = offset))
+            }
+        }
+        switchStatusBarDivider.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressStatusBarEvents) return@setOnCheckedChangeListener
+            val cur = StatusBarOverlayPrefs.load(this)
+            StatusBarOverlayPrefs.save(this, cur.copy(bottomDivider = isChecked))
+        }
+        switchStatusBarAutoHide.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressStatusBarEvents) return@setOnCheckedChangeListener
+            val cur = StatusBarOverlayPrefs.load(this)
+            StatusBarOverlayPrefs.save(
+                this,
+                cur.copy(autoHideFullscreen = isChecked, autoHideLandscape = isChecked)
+            )
+        }
+        findViewById<MaterialButton>(R.id.btnResetStatusBar).setOnClickListener {
+            StatusBarOverlayPrefs.reset(this)
+            syncStatusBarOverlayUi()
+            refreshStatusUi()
+            toast("Reset status bar background.")
         }
 
         findViewById<MaterialButton>(R.id.btnSaveProfile).setOnClickListener {
@@ -743,7 +850,42 @@ class MainActivity : AppCompatActivity() {
         sliderFontWeight.value = snappedWeight.toFloat()
         updateFontWeightLabel(snappedWeight)
 
+        syncStatusBarOverlayUi()
+        StatusBarOverlayService.refreshIfRunning()
         refreshStatusUi()
+    }
+
+    private fun syncStatusBarOverlayUi() {
+        val cfg = StatusBarOverlayPrefs.load(this)
+        suppressStatusBarEvents = true
+        try {
+            switchStatusBarEnabled.isChecked = cfg.enabled
+            val snappedOpacity = ((cfg.opacityPercent / 2f).roundToInt() * 2).coerceIn(0, 90)
+            sliderStatusBarOpacity.value = snappedOpacity.toFloat()
+            tvStatusBarOpacity.text = "Scrim Opacity: $snappedOpacity%"
+
+            val snappedBlur = ((cfg.blurRadius / 2f).roundToInt() * 2).coerceIn(0, 40)
+            sliderStatusBarBlur.value = snappedBlur.toFloat()
+            tvStatusBarBlur.text = "Glass Blur Behind: $snappedBlur px (Android 12+)"
+
+            val offset = cfg.heightOffsetDp.coerceIn(-12, 16)
+            sliderStatusBarHeightOffset.value = offset.toFloat()
+            val sign = if (offset > 0) "+" else ""
+            tvStatusBarHeightOffset.text = "Height Offset: ${sign}${offset} dp"
+
+            switchStatusBarDivider.isChecked = cfg.bottomDivider
+            switchStatusBarAutoHide.isChecked = cfg.autoHideFullscreen || cfg.autoHideLandscape
+
+            for (i in 0 until chipsStatusBarStyle.childCount) {
+                val chip = chipsStatusBarStyle.getChildAt(i) as? Chip ?: continue
+                if (chip.tag == cfg.style.id) {
+                    chipsStatusBarStyle.check(chip.id)
+                    break
+                }
+            }
+        } finally {
+            suppressStatusBarEvents = false
+        }
     }
 
     private fun refreshStatusUi() {
@@ -761,6 +903,22 @@ class MainActivity : AppCompatActivity() {
             "• Modify system settings (Font Size): GRANTED"
         } else {
             "• Modify system settings (Font Size): NOT GRANTED"
+        }
+
+        val accEnabled = StatusBarOverlayPrefs.isAccessibilityEnabled(this)
+        val sbEnabled = StatusBarOverlayPrefs.load(this).enabled
+        tvStatusBarOverlayState.text = buildString {
+            append("• Accessibility Service: ")
+            append(if (accEnabled) "ENABLED" else "NOT ENABLED")
+            append(" | Overlay: ")
+            append(
+                when {
+                    !accEnabled -> "WAITING FOR ACCESSIBILITY"
+                    sbEnabled && StatusBarOverlayService.isRunning() -> "ACTIVE"
+                    sbEnabled -> "ENABLED (connecting...)"
+                    else -> "OFF"
+                }
+            )
         }
 
         val shizukuRunning = Shizuku.pingBinder()
@@ -1016,12 +1174,17 @@ class MainActivity : AppCompatActivity() {
                     "• Font Size → 1.00x\n" +
                     "• Font Weight → 0 (Default)\n" +
                     "• Display DPI → Stock\n" +
+                    "• Status Bar Background → Off & Default\n" +
                     "• Preview Font → System Default"
             )
             .setPositiveButton("Reset All") { _, _ ->
                 resetPreviewFont()
+                StatusBarOverlayPrefs.reset(this)
                 val report = DisplayTunerHelper.resetAll(this, shellService) +
-                    "Preview Font: Reset to System Default"
+                    listOf(
+                        "Status Bar Background: Off & Default",
+                        "Preview Font: Reset to System Default"
+                    )
                 syncUiFromSystem()
                 val resultDialog = MaterialAlertDialogBuilder(this)
                     .setTitle("Master Reset Result")
