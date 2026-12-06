@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.3.0
+- **Force Network Mode (3G / 4G / 5G for Jio & Dual-SIM):**
+  - **With Shizuku Tab:** 1-tap switching between **5G Only (NR)**, **5G + 4G**, **4G Only (LTE)**, **3G Only**, and **Auto (Default)** per SIM slot (`SIM 1` / `SIM 2` with live carrier readout) using `cmd phone set-allowed-network-types-for-users`, plus automatic original-bitmask backup for **Reset Auto** (and **Master Reset All Changes**), and a 1-tap **Open Hidden RadioInfo (4636)** launcher.
+  - **Without Shizuku Tab:** Quick **Phone Info (4636)** and **SIM Settings** shortcuts, plus a clear Jio warning that Jio has no 3G towers (only 4G LTE + 5G NR).
+
 ## v1.2.0
 - **Status Bar Background Overlay (No Root / No Shizuku):** Added an Accessibility Service (`TYPE_ACCESSIBILITY_OVERLAY`) option under the **Without Shizuku** tab that adds a customizable translucent/blurred background strip across the status bar in all apps and the launcher while passing touches through for notification pull-down.
 - **Status Bar Customization Controls:** Choose tint styles (*Dark Scrim*, *Gradient Fade*, *Accent Tint*, *Frosted Light*), adjust opacity (`0%–90%`), Android 12+ glass blur (`0–40 px`), height offset (`-12dp` to `+16dp`), subtle bottom hairline divider, auto-hide in fullscreen/landscape, and **Reset Status Bar Background** (also included in **Master Reset All Changes**).

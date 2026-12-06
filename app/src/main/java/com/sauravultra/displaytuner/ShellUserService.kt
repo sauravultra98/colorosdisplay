@@ -21,6 +21,12 @@ class ShellUserService : IShellService.Stub {
         if (binary !in ALLOWED_BINARIES) {
             return "ERROR: Disallowed command '$binary'"
         }
+        if (binary == "cmd" && args.getOrNull(1) != "phone") {
+            return "ERROR: Only 'cmd phone' is allowed"
+        }
+        if (binary == "am" && args.getOrNull(1) != "start") {
+            return "ERROR: Only 'am start' is allowed"
+        }
         return try {
             val process = ProcessBuilder(*args)
                 .redirectErrorStream(true)
@@ -66,6 +72,6 @@ class ShellUserService : IShellService.Stub {
     }
 
     companion object {
-        private val ALLOWED_BINARIES = setOf("wm", "settings", "pm", "getprop")
+        private val ALLOWED_BINARIES = setOf("wm", "settings", "pm", "getprop", "cmd", "am")
     }
 }

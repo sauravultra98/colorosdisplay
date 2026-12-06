@@ -103,6 +103,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var layoutProfiles: LinearLayout
     private lateinit var tvNoProfiles: TextView
 
+    private lateinit var tvNetworkStatus: TextView
+    private lateinit var chipsSimSlot: ChipGroup
+    private lateinit var chipSim1: Chip
+    private lateinit var chipSim2: Chip
+    private lateinit var chipsNetworkMode: ChipGroup
+    private var selectedNetworkMode: NetworkForceMode = NetworkForceMode.NR_LTE
+
     private var shellService: IShellService? = null
     private var shizukuBound = false
     private var lastSnapshot: DisplaySnapshot? = null
@@ -279,9 +286,26 @@ class MainActivity : AppCompatActivity() {
         tvFontPreviewSample = findViewById(R.id.tvFontPreviewSample)
         layoutProfiles = findViewById(R.id.layoutProfiles)
         tvNoProfiles = findViewById(R.id.tvNoProfiles)
+
+        tvNetworkStatus = findViewById(R.id.tvNetworkStatus)
+        chipsSimSlot = findViewById(R.id.chipsSimSlot)
+        chipSim1 = findViewById(R.id.chipSim1)
+        chipSim2 = findViewById(R.id.chipSim2)
+        chipsNetworkMode = findViewById(R.id.chipsNetworkMode)
     }
 
     private fun setupPresets() {
+        NetworkForceMode.entries.forEach { mode ->
+            chipsNetworkMode.addView(Chip(this).apply {
+                id = View.generateViewId()
+                tag = mode.id
+                text = mode.label
+                isCheckable = true
+                isChecked = mode == selectedNetworkMode
+                setOnClickListener { selectedNetworkMode = mode }
+            })
+        }
+
         StatusBarStyle.entries.forEach { style ->
             chipsStatusBarStyle.addView(Chip(this).apply {
                 id = View.generateViewId()
@@ -579,6 +603,49 @@ class MainActivity : AppCompatActivity() {
             syncStatusBarOverlayUi()
             refreshStatusUi()
             toast("Reset status bar background.")
+        }
+
+        findViewById<MaterialButton>(R.id.btnOpenRadioInfoNoShizuku).setOnClickListener {
+            if (!NetworkModeHelper.openRadioInfoWithoutShizuku(this)) {
+                if (NetworkModeHelper.openDialer4636(this)) {
+                    toast("ColorOS blocks direct RadioInfo; press call or use With Shizuku tab.")
+                } else {
+                    toast("Use the 'With Shizuku' tab for 1-tap 3G/4G/5G switching.")
+                }
+            }
+        }
+        findViewById<MaterialButton>(R.id.btnOpenMobileNetSettings).setOnClickListener {
+            if (!NetworkModeHelper.openMobileNetworkSettings(this)) {
+                toast("Could not open Mobile Network Settings.")
+            }
+        }
+        chipsSimSlot.setOnCheckedStateChangeListener { _, _ ->
+            refreshNetworkStatus()
+        }
+        findViewById<MaterialButton>(R.id.btnApplyNetworkMode).setOnClickListener {
+            val slot = selectedSimSlot()
+            val mode = selectedNetworkMode
+            if (mode == NetworkForceMode.WCDMA_ONLY) {
+                val warnDialog = MaterialAlertDialogBuilder(this)
+                    .setTitle("Force 3G Only on SIM ${slot + 1}?")
+                    .setMessage(
+                        "Jio has no 3G towers — forcing 3G Only on a Jio SIM will cause 'No Service' until you tap Reset Auto. Continue?"
+                    )
+                    .setPositiveButton("Force 3G") { _, _ -> applyNetworkModeNow(slot, mode) }
+                    .setNegativeButton("Cancel", null)
+                    .create()
+                warnDialog.show()
+                ThemePaletteManager.applyDialogGlassBlur(warnDialog)
+            } else {
+                applyNetworkModeNow(slot, mode)
+            }
+        }
+        findViewById<MaterialButton>(R.id.btnResetNetworkMode).setOnClickListener {
+            applyNetworkModeNow(selectedSimSlot(), NetworkForceMode.AUTO_DEFAULT)
+        }
+        findViewById<MaterialButton>(R.id.btnOpenRadioInfoShizuku).setOnClickListener {
+            NetworkModeHelper.openRadioInfoWithShizuku(shellService)
+                .onFailure { toast(it.message ?: "Could not open RadioInfo.") }
         }
 
         findViewById<MaterialButton>(R.id.btnSaveProfile).setOnClickListener {
@@ -934,6 +1001,55 @@ class MainActivity : AppCompatActivity() {
             append(" | WRITE_SECURE_SETTINGS: ")
             append(if (snap.hasWriteSecureSettings) "GRANTED" else "NOT GRANTED")
         }
+
+        refreshNetworkStatus()
+    }
+
+    private fun selectedSimSlot(): Int =
+        if (chipsSimSlot.checkedChipId == R.id.chipSim2) 1 else 0
+
+    private fun refreshNetworkStatus() {
+        val service = shellService
+        val carriers = NetworkModeHelper.readCarrierNames(service)
+        chipSim1.text = "SIM 1 (${carriers[0]})"
+        chipSim2.text = "SIM 2 (${carriers[1]})"
+
+        if (service == null) {
+            tvNetworkStatus.text = "SIM 1: ${carriers[0]} | SIM 2: ${carriers[1]}\nConnect Shizuku to read/switch 3G/4G/5G."
+            return
+        }
+
+        val slot = selectedSimSlot()
+        NetworkModeHelper.getCurrentBitmask(slot, service)
+            .onSuccess { mask ->
+                val matched = NetworkForceMode.fromBitmask(mask)
+                val modeLabel = matched?.label ?: "Custom"
+                tvNetworkStatus.text = "SIM ${slot + 1} (${carriers[slot]}): $modeLabel\nBitmask: $mask"
+                if (matched != null) {
+                    selectedNetworkMode = matched
+                    for (i in 0 until chipsNetworkMode.childCount) {
+                        val chip = chipsNetworkMode.getChildAt(i) as? Chip ?: continue
+                        if (chip.tag == matched.id) {
+                            chipsNetworkMode.check(chip.id)
+                            break
+                        }
+                    }
+                }
+            }
+            .onFailure { err ->
+                tvNetworkStatus.text = "SIM ${slot + 1} (${carriers[slot]})\nRead failed: ${err.message}"
+            }
+    }
+
+    private fun applyNetworkModeNow(slot: Int, mode: NetworkForceMode) {
+        NetworkModeHelper.setNetworkMode(this, slot, mode, shellService)
+            .onSuccess {
+                toast("SIM ${slot + 1}: Set ${mode.label}")
+                refreshNetworkStatus()
+            }
+            .onFailure { err ->
+                toast(err.message ?: "Failed to switch network mode.")
+            }
     }
 
     private fun currentSelectedDpi(): Int {
@@ -1175,14 +1291,24 @@ class MainActivity : AppCompatActivity() {
                     "• Font Weight → 0 (Default)\n" +
                     "• Display DPI → Stock\n" +
                     "• Status Bar Background → Off & Default\n" +
+                    "• Network Mode → Auto (if Shizuku connected)\n" +
                     "• Preview Font → System Default"
             )
             .setPositiveButton("Reset All") { _, _ ->
                 resetPreviewFont()
                 StatusBarOverlayPrefs.reset(this)
+                val netNote = if (shellService != null) {
+                    NetworkModeHelper.resetBothSlotsIfPossible(this, shellService).fold(
+                        onSuccess = { "Network Mode: Reset to Auto" },
+                        onFailure = { "Network Mode: Skipped (${it.message})" }
+                    )
+                } else {
+                    "Network Mode: Skipped (Shizuku not connected)"
+                }
                 val report = DisplayTunerHelper.resetAll(this, shellService) +
                     listOf(
                         "Status Bar Background: Off & Default",
+                        netNote,
                         "Preview Font: Reset to System Default"
                     )
                 syncUiFromSystem()
