@@ -1,6 +1,7 @@
 package com.sauravultra.displaytuner
 
 import android.Manifest
+import android.app.WallpaperManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
@@ -77,7 +78,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnCopyAdb: MaterialButton
 
     private lateinit var tvDockOverlayState: TextView
+    private lateinit var tvDockWallpaperStatus: TextView
     private lateinit var switchDockEnabled: MaterialSwitch
+    private lateinit var chipsDockRenderMode: ChipGroup
     private lateinit var chipsDockStyle: ChipGroup
     private lateinit var tvDockOpacity: TextView
     private lateinit var sliderDockOpacity: Slider
@@ -95,10 +98,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var switchDockHomeOnly: MaterialSwitch
     private lateinit var switchDockHideInAppDrawer: MaterialSwitch
     private lateinit var switchDockAutoHideLandscape: MaterialSwitch
-    private lateinit var switchDockShowTopApps: MaterialSwitch
-    private lateinit var switchDockMiniWidget: MaterialSwitch
-    private lateinit var tvDockTopIconSize: TextView
-    private lateinit var sliderDockTopIconSize: Slider
 
     private lateinit var tvStatusBarOverlayState: TextView
     private lateinit var switchStatusBarEnabled: MaterialSwitch
@@ -206,6 +205,35 @@ class MainActivity : AppCompatActivity() {
             if (uri != null) saveLogsToUri(uri)
         }
 
+    private val wallpaperPickerLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri != null) {
+                WallpaperBlurRenderer.saveWallpaperFromUri(this, uri)
+                    .onSuccess {
+                        val cur = LauncherDockPrefs.load(this)
+                        if (!cur.enabled) {
+                            LauncherDockPrefs.save(this, cur.copy(enabled = true))
+                            syncDockOverlayUi()
+                        }
+                        refreshStatusUi()
+                        val msg = if (DockWallpaperService.isActive()) {
+                            "Wallpaper updated behind your blurred dock!"
+                        } else {
+                            "Photo saved! Now tap 'Set Wallpaper' to place blur behind your real icons."
+                        }
+                        toast(msg)
+                    }
+                    .onFailure { err ->
+                        toast("Failed to load wallpaper photo: ${err.message}")
+                    }
+            }
+        }
+
+    private val liveWallpaperLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            refreshStatusUi()
+        }
+
     private val unknownAppsLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             val pending = pendingOtaApkFile ?: return@registerForActivityResult
@@ -298,7 +326,9 @@ class MainActivity : AppCompatActivity() {
         btnCopyAdb = findViewById(R.id.btnCopyAdb)
 
         tvDockOverlayState = findViewById(R.id.tvDockOverlayState)
+        tvDockWallpaperStatus = findViewById(R.id.tvDockWallpaperStatus)
         switchDockEnabled = findViewById(R.id.switchDockEnabled)
+        chipsDockRenderMode = findViewById(R.id.chipsDockRenderMode)
         chipsDockStyle = findViewById(R.id.chipsDockStyle)
         tvDockOpacity = findViewById(R.id.tvDockOpacity)
         sliderDockOpacity = findViewById(R.id.sliderDockOpacity)
@@ -316,10 +346,6 @@ class MainActivity : AppCompatActivity() {
         switchDockHomeOnly = findViewById(R.id.switchDockHomeOnly)
         switchDockHideInAppDrawer = findViewById(R.id.switchDockHideInAppDrawer)
         switchDockAutoHideLandscape = findViewById(R.id.switchDockAutoHideLandscape)
-        switchDockShowTopApps = findViewById(R.id.switchDockShowTopApps)
-        switchDockMiniWidget = findViewById(R.id.switchDockMiniWidget)
-        tvDockTopIconSize = findViewById(R.id.tvDockTopIconSize)
-        sliderDockTopIconSize = findViewById(R.id.sliderDockTopIconSize)
 
         tvStatusBarOverlayState = findViewById(R.id.tvStatusBarOverlayState)
         switchStatusBarEnabled = findViewById(R.id.switchStatusBarEnabled)
@@ -373,6 +399,22 @@ class MainActivity : AppCompatActivity() {
                 isCheckable = true
                 isChecked = mode == selectedNetworkMode
                 setOnClickListener { selectedNetworkMode = mode }
+            })
+        }
+
+        DockRenderMode.entries.forEach { mode ->
+            chipsDockRenderMode.addView(Chip(this).apply {
+                id = View.generateViewId()
+                tag = mode.id
+                text = mode.label
+                isCheckable = true
+                setOnClickListener {
+                    if (!suppressDockEvents) {
+                        val cur = LauncherDockPrefs.load(this@MainActivity)
+                        LauncherDockPrefs.save(this@MainActivity, cur.copy(renderMode = mode))
+                        refreshStatusUi()
+                    }
+                }
             })
         }
 
@@ -780,9 +822,14 @@ class MainActivity : AppCompatActivity() {
         }
         switchDockEnabled.setOnCheckedChangeListener { _, isChecked ->
             if (suppressDockEvents) return@setOnCheckedChangeListener
-            updateDockConfig { it.copy(enabled = isChecked) }
-            if (isChecked && !StatusBarOverlayPrefs.isAccessibilityEnabled(this)) {
-                toast("Enable 'ColorOS Status Bar & Dock Overlay' in Accessibility Settings.")
+            val updated = LauncherDockPrefs.load(this).copy(enabled = isChecked)
+            LauncherDockPrefs.save(this, updated)
+            if (isChecked) {
+                if (updated.renderMode == DockRenderMode.WALLPAPER && !DockWallpaperService.isActive()) {
+                    toast("Dock enabled! Tap 'Set Wallpaper' to put blur behind your real icons.")
+                } else if (updated.renderMode == DockRenderMode.OVERLAY && !StatusBarOverlayPrefs.isAccessibilityEnabled(this)) {
+                    toast("Enable 'ColorOS Status Bar & Dock Overlay' in Accessibility Settings.")
+                }
             }
             refreshStatusUi()
         }
@@ -829,27 +876,34 @@ class MainActivity : AppCompatActivity() {
         switchDockAutoHideLandscape.setOnCheckedChangeListener { _, isChecked ->
             if (!suppressDockEvents) updateDockConfig { it.copy(autoHideLandscape = isChecked) }
         }
-        switchDockShowTopApps.setOnCheckedChangeListener { _, isChecked ->
-            if (!suppressDockEvents) {
-                val cur = LauncherDockPrefs.load(this)
-                val nextPkgs = if (isChecked && cur.topAppPackages.isEmpty()) {
-                    DockAppsHelper.pickDefaultDockPackages(this)
-                } else {
-                    cur.topAppPackages
-                }
-                LauncherDockPrefs.save(this, cur.copy(showTopApps = isChecked, topAppPackages = nextPkgs))
+        findViewById<MaterialButton>(R.id.btnPickDockWallpaper).setOnClickListener {
+            wallpaperPickerLauncher.launch(arrayOf("image/*"))
+        }
+        findViewById<MaterialButton>(R.id.btnApplyLiveWallpaper).setOnClickListener {
+            val cur = LauncherDockPrefs.load(this)
+            if (!cur.enabled || cur.renderMode != DockRenderMode.WALLPAPER) {
+                LauncherDockPrefs.save(this, cur.copy(enabled = true, renderMode = DockRenderMode.WALLPAPER))
+                syncDockOverlayUi()
             }
+            val directIntent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+                putExtra(
+                    WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                    ComponentName(this@MainActivity, DockWallpaperService::class.java)
+                )
+            }
+            runCatching { liveWallpaperLauncher.launch(directIntent) }
+                .onFailure {
+                    runCatching {
+                        liveWallpaperLauncher.launch(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
+                    }.onFailure { err ->
+                        toast("Could not open Live Wallpaper picker: ${err.message}")
+                    }
+                }
         }
-        switchDockMiniWidget.setOnCheckedChangeListener { _, isChecked ->
-            if (!suppressDockEvents) updateDockConfig { it.copy(showMiniWidget = isChecked) }
-        }
-        sliderDockTopIconSize.addOnChangeListener { _, value, fromUser ->
-            val size = value.roundToInt()
-            tvDockTopIconSize.text = "Top Dock Icon Size: $size dp"
-            if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(topIconSizeDp = size) }
-        }
-        findViewById<MaterialButton>(R.id.btnPickDockApps).setOnClickListener {
-            showDockAppPickerDialog()
+        findViewById<MaterialButton>(R.id.btnClearDockWallpaper).setOnClickListener {
+            WallpaperBlurRenderer.clearCustomWallpaper(this)
+            refreshStatusUi()
+            toast("Cleared custom wallpaper photo (using ambient gradient fallback).")
         }
         findViewById<MaterialButton>(R.id.btnPreviewDock).setOnClickListener {
             if (!StatusBarOverlayPrefs.isAccessibilityEnabled(this)) {
@@ -1231,12 +1285,14 @@ class MainActivity : AppCompatActivity() {
             switchDockHomeOnly.isChecked = cfg.homeScreenOnly
             switchDockHideInAppDrawer.isChecked = cfg.hideInAppDrawer
             switchDockAutoHideLandscape.isChecked = cfg.autoHideLandscape
-            switchDockShowTopApps.isChecked = cfg.showTopApps
-            switchDockMiniWidget.isChecked = cfg.showMiniWidget
 
-            val snappedIconSize = ((cfg.topIconSizeDp / 2f).roundToInt() * 2).coerceIn(30, 64)
-            sliderDockTopIconSize.value = snappedIconSize.toFloat()
-            tvDockTopIconSize.text = "Top Dock Icon Size: $snappedIconSize dp"
+            for (i in 0 until chipsDockRenderMode.childCount) {
+                val chip = chipsDockRenderMode.getChildAt(i) as? Chip ?: continue
+                if (chip.tag == cfg.renderMode.id) {
+                    chipsDockRenderMode.check(chip.id)
+                    break
+                }
+            }
 
             for (i in 0 until chipsDockStyle.childCount) {
                 val chip = chipsDockStyle.getChildAt(i) as? Chip ?: continue
@@ -1248,58 +1304,6 @@ class MainActivity : AppCompatActivity() {
         } finally {
             suppressDockEvents = false
         }
-    }
-
-    private fun showDockAppPickerDialog() {
-        val apps = DockAppsHelper.loadLaunchableApps(this)
-        if (apps.isEmpty()) {
-            toast("No launchable apps found.")
-            return
-        }
-        val cur = LauncherDockPrefs.load(this)
-        val initialSelected = (if (cur.topAppPackages.isEmpty()) {
-            DockAppsHelper.pickDefaultDockPackages(this)
-        } else {
-            cur.topAppPackages
-        }).toMutableList()
-
-        val labels = apps.map { it.label }.toTypedArray()
-        val checked = BooleanArray(apps.size) { idx -> apps[idx].packageName in initialSelected }
-
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle("Pick Dock Apps (Up to 6)")
-            .setMultiChoiceItems(labels, checked) { d, which, isChecked ->
-                val pkg = apps[which].packageName
-                if (isChecked) {
-                    if (initialSelected.size >= 6) {
-                        checked[which] = false
-                        (d as AlertDialog).listView.setItemChecked(which, false)
-                        toast("Maximum 6 dock apps allowed.")
-                    } else if (pkg !in initialSelected) {
-                        initialSelected += pkg
-                    }
-                } else {
-                    initialSelected.remove(pkg)
-                }
-            }
-            .setPositiveButton("Apply") { _, _ ->
-                LauncherDockPrefs.save(
-                    this,
-                    cur.copy(showTopApps = initialSelected.isNotEmpty(), topAppPackages = initialSelected)
-                )
-                syncDockOverlayUi()
-                toast("Updated ${initialSelected.size} crisp dock apps.")
-            }
-            .setNeutralButton("Auto 5") { _, _ ->
-                val auto = DockAppsHelper.pickDefaultDockPackages(this)
-                LauncherDockPrefs.save(this, cur.copy(showTopApps = true, topAppPackages = auto))
-                syncDockOverlayUi()
-                toast("Picked ${auto.size} default dock apps.")
-            }
-            .setNegativeButton("Cancel", null)
-            .create()
-        dialog.show()
-        ThemePaletteManager.applyDialogGlassBlur(dialog)
     }
 
     private fun syncAnimationScaleUi() {
@@ -1371,20 +1375,34 @@ class MainActivity : AppCompatActivity() {
 
         val accEnabled = StatusBarOverlayPrefs.isAccessibilityEnabled(this)
         val sbEnabled = StatusBarOverlayPrefs.load(this).enabled
-        val dockEnabled = LauncherDockPrefs.load(this).enabled
+        val dockCfg = LauncherDockPrefs.load(this)
+        val dockEnabled = dockCfg.enabled
+        val hasCustomWp = WallpaperBlurRenderer.hasCustomWallpaper(this)
+        val wpActive = DockWallpaperService.isActive()
         val launcherSummary = LauncherExtrasHelper.getLauncherDisplaySummary(this)
 
         tvDockOverlayState.text = buildString {
-            append("• Dock: ")
+            append("• Dock (")
+            append(if (dockCfg.renderMode == DockRenderMode.WALLPAPER) "Live Wallpaper" else "Overlay")
+            append("): ")
             append(
                 when {
+                    !dockEnabled -> "OFF"
+                    dockCfg.renderMode == DockRenderMode.WALLPAPER && wpActive -> "ACTIVE (Behind Real Icons)"
+                    dockCfg.renderMode == DockRenderMode.WALLPAPER -> "ENABLED (tap Set Wallpaper)"
                     !accEnabled -> "WAITING FOR ACCESSIBILITY"
-                    dockEnabled && StatusBarOverlayService.isRunning() -> "ACTIVE (Home Screen)"
-                    dockEnabled -> "ENABLED (connecting...)"
-                    else -> "OFF"
+                    StatusBarOverlayService.isRunning() -> "ACTIVE (Home Screen)"
+                    else -> "ENABLED (connecting...)"
                 }
             )
             append("\n• Home: $launcherSummary")
+        }
+
+        tvDockWallpaperStatus.text = buildString {
+            append("Photo: ")
+            append(if (hasCustomWp) "Custom saved" else "Ambient fallback (tap Pick Photo)")
+            append(" | Live Wallpaper: ")
+            append(if (wpActive) "ACTIVE (Behind Icons)" else "Not active (tap Set Wallpaper)")
         }
 
         tvStatusBarOverlayState.text = buildString {

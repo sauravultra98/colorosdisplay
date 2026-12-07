@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.5.1
+- **Blur Dock Behind Your Real ColorOS Icons (No Duplicate Icons):**
+  - Removed the duplicate custom dock app icons & mini widget overlay so only **your real ColorOS Launcher icons and widgets** sit cleanly on top of the blurred dock.
+  - Added **`DockWallpaperService` (Live Wallpaper Mode — Default)** + **Pick Photo** & **Set Wallpaper** buttons: renders real frosted ColorOS 17 Glass blur directly on the wallpaper layer **behind your real launcher dock icons** with zero root, zero storage permission, and physical impossibility of appearing inside apps, Recents, or transitions.
+- **Strict Home-Screen-Only Guard for Accessibility Overlay Mode:**
+  - Removed stale background window / last-package fallbacks so Overlay mode renders **only** when a full-screen Launcher window is actively focused, and stays hidden across App Drawer, Recents (*Close all* / *Clear all*), folders, and other apps.
+
 ## v1.5.0
 - **Fix Dock Staying Visible Inside Apps & App Drawer:**
   - Switched foreground detection to live focused `AccessibilityWindowInfo` (`windows` + `rootInActiveWindow`) so delayed `com.android.launcher` `ListView` events can no longer cause the Dock to appear inside apps.

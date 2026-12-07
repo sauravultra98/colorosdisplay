@@ -374,6 +374,69 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
+                            android:text="Dock Layer Mode"
+                            android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                        <HorizontalScrollView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:scrollbars="none">
+
+                            <com.google.android.material.chip.ChipGroup
+                                android:id="@+id/chipsDockRenderMode"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                app:selectionRequired="true"
+                                app:singleLine="true"
+                                app:singleSelection="true" />
+                        </HorizontalScrollView>
+
+                        <TextView
+                            android:id="@+id/tvDockWallpaperStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:alpha="0.85"
+                            android:text="Wallpaper: Ambient fallback | Live Wallpaper: Not active"
+                            android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnPickDockWallpaper"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="6dp"
+                                android:layout_weight="1"
+                                android:text="Pick Photo" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnApplyLiveWallpaper"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="6dp"
+                                android:layout_weight="1.2"
+                                android:text="Set Wallpaper" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnClearDockWallpaper"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Clear" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
                             android:text="Dock Glass Style"
                             android:textAppearance="?attr/textAppearanceBodySmall" />
 
@@ -513,48 +576,12 @@
                             android:layout_height="wrap_content"
                             android:text="Auto-Hide in Landscape / Keyboard / Shade" />
 
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchDockShowTopApps"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Crisp Untinted Dock App Icons ON TOP of Blur" />
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchDockMiniWidget"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Crisp Clock &amp; Battery Pill ON TOP of Blur" />
-
-                        <TextView
-                            android:id="@+id/tvDockTopIconSize"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="Top Dock Icon Size: 46 dp"
-                            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                        <com.google.android.material.slider.Slider
-                            android:id="@+id/sliderDockTopIconSize"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:stepSize="2"
-                            android:value="46"
-                            android:valueFrom="30"
-                            android:valueTo="64" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnPickDockApps"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Pick Dock Apps (Up to 6)" />
-
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:layout_marginTop="6dp"
                             android:alpha="0.82"
-                            android:text="Tip: Enable 'Crisp Untinted Dock App Icons ON TOP of Blur' to place crystal-clear, untinted icons right above your blurred glass dock (so heavy blur only blurs wallpaper underneath, never your icons)."
+                            android:text="Recommended: Select 'Live Wallpaper (Behind Your Icons)' -&gt; Pick Photo -&gt; Set Wallpaper. Your ColorOS 17 Glass blur dock renders directly behind your real launcher icons &amp; widgets and never leaks into apps or the app drawer."
                             android:textAppearance="?attr/textAppearanceBodySmall" />
 
                         <LinearLayout

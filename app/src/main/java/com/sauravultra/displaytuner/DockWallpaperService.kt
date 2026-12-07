@@ -1,0 +1,102 @@
+package com.sauravultra.displaytuner
+
+import android.graphics.Bitmap
+import android.service.wallpaper.WallpaperService
+import android.view.SurfaceHolder
+
+class DockWallpaperService : WallpaperService() {
+
+    override fun onCreateEngine(): Engine = DockWallpaperEngine()
+
+    inner class DockWallpaperEngine : Engine() {
+        private var cachedBitmap: Bitmap? = null
+        private var surfaceW = 0
+        private var surfaceH = 0
+        private var lastConfigSig = ""
+
+        override fun onCreate(surfaceHolder: SurfaceHolder?) {
+            super.onCreate(surfaceHolder)
+            activeEngines += this
+            AppLogger.log(this@DockWallpaperService, "WALLPAPER", "Engine created")
+        }
+
+        override fun onDestroy() {
+            activeEngines -= this
+            cachedBitmap?.recycle()
+            cachedBitmap = null
+            super.onDestroy()
+        }
+
+        override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            super.onSurfaceChanged(holder, format, width, height)
+            surfaceW = width
+            surfaceH = height
+            cachedBitmap?.recycle()
+            cachedBitmap = WallpaperBlurRenderer.loadScaledWallpaperBitmap(
+                this@DockWallpaperService,
+                width,
+                height
+            )
+            lastConfigSig = ""
+            redraw(forceReloadBitmap = false)
+        }
+
+        override fun onVisibilityChanged(visible: Boolean) {
+            super.onVisibilityChanged(visible)
+            if (visible) {
+                redraw(forceReloadBitmap = false)
+            }
+        }
+
+        fun redraw(forceReloadBitmap: Boolean) {
+            val holder = surfaceHolder ?: return
+            if (surfaceW <= 0 || surfaceH <= 0) return
+
+            if (forceReloadBitmap) {
+                cachedBitmap?.recycle()
+                cachedBitmap = WallpaperBlurRenderer.loadScaledWallpaperBitmap(
+                    this@DockWallpaperService,
+                    surfaceW,
+                    surfaceH
+                )
+                lastConfigSig = ""
+            }
+
+            val cfg = LauncherDockPrefs.load(this@DockWallpaperService)
+            val wallpaperTime = WallpaperBlurRenderer.getWallpaperFile(this@DockWallpaperService).lastModified()
+            val sig = "${cfg.enabled}|${cfg.style.id}|${cfg.opacityPercent}|${cfg.blurRadius}|" +
+                "${cfg.heightDp}|${cfg.bottomOffsetDp}|${cfg.horizontalMarginDp}|${cfg.cornerRadiusDp}|" +
+                "${cfg.glassBorder}|$wallpaperTime|${surfaceW}x$surfaceH"
+            if (sig == lastConfigSig && !forceReloadBitmap) return
+            lastConfigSig = sig
+
+            val canvas = runCatching { holder.lockHardwareCanvas() }.getOrNull()
+                ?: runCatching { holder.lockCanvas() }.getOrNull()
+                ?: return
+            try {
+                WallpaperBlurRenderer.drawDockGlassOnCanvas(
+                    this@DockWallpaperService,
+                    canvas,
+                    surfaceW,
+                    surfaceH,
+                    cachedBitmap,
+                    cfg
+                )
+            } finally {
+                runCatching { holder.unlockCanvasAndPost(canvas) }
+            }
+        }
+    }
+
+    companion object {
+        private val activeEngines = mutableSetOf<DockWallpaperEngine>()
+
+        fun isActive(): Boolean = activeEngines.isNotEmpty()
+
+        fun refreshIfRunning() {
+            for (engine in activeEngines.toList()) {
+                engine.redraw(forceReloadBitmap = true)
+            }
+        }
+    }
+}

@@ -19,8 +19,19 @@ enum class DockGlassStyle(val id: String, val label: String) {
     }
 }
 
+enum class DockRenderMode(val id: String, val label: String) {
+    WALLPAPER("wallpaper", "Live Wallpaper (Behind Your Icons)"),
+    OVERLAY("overlay", "Accessibility Overlay");
+
+    companion object {
+        fun fromId(id: String?): DockRenderMode =
+            entries.firstOrNull { it.id == id } ?: WALLPAPER
+    }
+}
+
 data class LauncherDockConfig(
     val enabled: Boolean = false,
+    val renderMode: DockRenderMode = DockRenderMode.WALLPAPER,
     val style: DockGlassStyle = DockGlassStyle.COLOROS_FOLDER,
     val opacityPercent: Int = 26,
     val blurRadius: Int = 72,
@@ -31,16 +42,13 @@ data class LauncherDockConfig(
     val glassBorder: Boolean = true,
     val homeScreenOnly: Boolean = true,
     val hideInAppDrawer: Boolean = true,
-    val autoHideLandscape: Boolean = true,
-    val showTopApps: Boolean = false,
-    val showMiniWidget: Boolean = false,
-    val topIconSizeDp: Int = 46,
-    val topAppPackages: List<String> = emptyList()
+    val autoHideLandscape: Boolean = true
 )
 
 object LauncherDockPrefs {
     private const val PREFS_NAME = "launcher_dock_prefs"
     private const val KEY_ENABLED = "dock_enabled"
+    private const val KEY_RENDER_MODE = "dock_render_mode"
     private const val KEY_STYLE = "dock_style"
     private const val KEY_OPACITY = "dock_opacity"
     private const val KEY_BLUR = "dock_blur"
@@ -52,10 +60,6 @@ object LauncherDockPrefs {
     private const val KEY_HOME_ONLY = "dock_home_only"
     private const val KEY_HIDE_APP_DRAWER = "dock_hide_app_drawer"
     private const val KEY_AUTO_HIDE_LANDSCAPE = "dock_auto_hide_landscape"
-    private const val KEY_SHOW_TOP_APPS = "dock_show_top_apps"
-    private const val KEY_SHOW_MINI_WIDGET = "dock_show_mini_widget"
-    private const val KEY_TOP_ICON_SIZE = "dock_top_icon_size_dp"
-    private const val KEY_TOP_APP_PACKAGES = "dock_top_app_packages"
 
     private val KNOWN_COLOROS_LAUNCHERS = setOf(
         "com.android.launcher",
@@ -66,14 +70,9 @@ object LauncherDockPrefs {
 
     fun load(context: Context): LauncherDockConfig {
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val rawPkgs = sp.getString(KEY_TOP_APP_PACKAGES, "").orEmpty()
-        val parsedPkgs = if (rawPkgs.isBlank()) {
-            emptyList()
-        } else {
-            rawPkgs.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(6)
-        }
         return LauncherDockConfig(
             enabled = sp.getBoolean(KEY_ENABLED, false),
+            renderMode = DockRenderMode.fromId(sp.getString(KEY_RENDER_MODE, DockRenderMode.WALLPAPER.id)),
             style = DockGlassStyle.fromId(sp.getString(KEY_STYLE, DockGlassStyle.COLOROS_FOLDER.id)),
             opacityPercent = sp.getInt(KEY_OPACITY, 26).coerceIn(0, 90),
             blurRadius = sp.getInt(KEY_BLUR, 72).coerceIn(0, 150),
@@ -84,19 +83,15 @@ object LauncherDockPrefs {
             glassBorder = sp.getBoolean(KEY_GLASS_BORDER, true),
             homeScreenOnly = sp.getBoolean(KEY_HOME_ONLY, true),
             hideInAppDrawer = sp.getBoolean(KEY_HIDE_APP_DRAWER, true),
-            autoHideLandscape = sp.getBoolean(KEY_AUTO_HIDE_LANDSCAPE, true),
-            showTopApps = sp.getBoolean(KEY_SHOW_TOP_APPS, false),
-            showMiniWidget = sp.getBoolean(KEY_SHOW_MINI_WIDGET, false),
-            topIconSizeDp = sp.getInt(KEY_TOP_ICON_SIZE, 46).coerceIn(30, 64),
-            topAppPackages = parsedPkgs
+            autoHideLandscape = sp.getBoolean(KEY_AUTO_HIDE_LANDSCAPE, true)
         )
     }
 
     fun save(context: Context, config: LauncherDockConfig) {
-        val joinedPkgs = config.topAppPackages.distinct().take(6).joinToString(",")
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_ENABLED, config.enabled)
+            .putString(KEY_RENDER_MODE, config.renderMode.id)
             .putString(KEY_STYLE, config.style.id)
             .putInt(KEY_OPACITY, config.opacityPercent.coerceIn(0, 90))
             .putInt(KEY_BLUR, config.blurRadius.coerceIn(0, 150))
@@ -108,11 +103,8 @@ object LauncherDockPrefs {
             .putBoolean(KEY_HOME_ONLY, config.homeScreenOnly)
             .putBoolean(KEY_HIDE_APP_DRAWER, config.hideInAppDrawer)
             .putBoolean(KEY_AUTO_HIDE_LANDSCAPE, config.autoHideLandscape)
-            .putBoolean(KEY_SHOW_TOP_APPS, config.showTopApps)
-            .putBoolean(KEY_SHOW_MINI_WIDGET, config.showMiniWidget)
-            .putInt(KEY_TOP_ICON_SIZE, config.topIconSizeDp.coerceIn(30, 64))
-            .putString(KEY_TOP_APP_PACKAGES, joinedPkgs)
             .apply()
+        DockWallpaperService.refreshIfRunning()
         StatusBarOverlayService.refreshIfRunning()
     }
 
