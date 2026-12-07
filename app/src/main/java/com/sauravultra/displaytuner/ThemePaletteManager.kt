@@ -34,7 +34,9 @@ enum class AppThemeMode(val id: String, val label: String) {
     companion object { fun fromId(id: String?): AppThemeMode = entries.firstOrNull { it.id == id } ?: SYSTEM }
 }
 
-enum class ProgressBarStyle(val id: String, val label: String) { STANDARD("standard", "Standard"), THICK("thick", "Thick"); companion object { fun fromId(id: String?): ProgressBarStyle = entries.firstOrNull { it.id == id } ?: STANDARD } }\n\nenum class SliderStyle(val id: String, val label: String) {
+enum class ProgressBarStyle(val id: String, val label: String) { STANDARD("standard", "Standard"), THICK("thick", "Thick"); companion object { fun fromId(id: String?): ProgressBarStyle = entries.firstOrNull { it.id == id } ?: STANDARD } }
+
+enum class SliderStyle(val id: String, val label: String) {
     MATERIAL("material", "Material"), THICK("thick", "Thick"), SLIM("slim", "Slim");
     companion object { fun fromId(id: String?): SliderStyle = entries.firstOrNull { it.id == id } ?: MATERIAL }
 }
@@ -62,7 +64,9 @@ object ThemePaletteManager {
     fun isPitchBlackEnabled(context: Context): Boolean = prefs(context).getBoolean("pitch_black", false)
     fun setPitchBlackEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean("pitch_black", enabled).apply() }
     fun getSliderStyle(context: Context): SliderStyle = SliderStyle.fromId(prefs(context).getString("slider_style", SliderStyle.MATERIAL.id))
-    fun setSliderStyle(context: Context, style: SliderStyle) { prefs(context).edit().putString("slider_style", style.id).apply() }\n    fun getProgressBarStyle(context: Context): ProgressBarStyle = ProgressBarStyle.fromId(prefs(context).getString("progress_bar_style", ProgressBarStyle.STANDARD.id))\n    fun setProgressBarStyle(context: Context, style: ProgressBarStyle) { prefs(context).edit().putString("progress_bar_style", style.id).apply() }
+    fun setSliderStyle(context: Context, style: SliderStyle) { prefs(context).edit().putString("slider_style", style.id).apply() }
+    fun getProgressBarStyle(context: Context): ProgressBarStyle = ProgressBarStyle.fromId(prefs(context).getString("progress_bar_style", ProgressBarStyle.STANDARD.id))
+    fun setProgressBarStyle(context: Context, style: ProgressBarStyle) { prefs(context).edit().putString("progress_bar_style", style.id).apply() }
 
     fun applyThemeBeforeSuper(activity: Activity) {
         val mode = getThemeMode(activity)
