@@ -1157,7 +1157,7 @@ class MainActivity : AppCompatActivity() {
             if (child is Slider) {
                 child.trackHeight = track
                 child.thumbRadius = thumb
-                child.thumbStrokeWidth = dpToPx(if (style == SliderStyle.SLIM) 1 else 2)
+                child.thumbStrokeWidth = dpToPx(if (style == SliderStyle.SLIM) 1 else 2).toFloat()
             }
             if (child is ViewGroup) applySliderStyle(child)
         }
@@ -1169,7 +1169,6 @@ class MainActivity : AppCompatActivity() {
             itemIconSize = dpToPx(23)
             itemPaddingTop = dpToPx(8)
             itemPaddingBottom = dpToPx(8)
-            itemActiveIndicatorEnabled = true
             itemActiveIndicatorColor = android.content.res.ColorStateList.valueOf(
                 com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorPrimaryContainer, 0x33FFFFFF)
             )
