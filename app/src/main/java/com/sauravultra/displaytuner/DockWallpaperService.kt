@@ -62,9 +62,11 @@ class DockWallpaperService : WallpaperService() {
                 lastConfigSig = ""
             }
 
-            val cfg = LauncherDockPrefs.load(this@DockWallpaperService)
+            val storedCfg = LauncherDockPrefs.load(this@DockWallpaperService)
+            val homeVisible = !storedCfg.homeScreenOnly || LauncherDockPrefs.isHomeVisible(this@DockWallpaperService)
+            val cfg = if (homeVisible) storedCfg else storedCfg.copy(enabled = false)
             val wallpaperTime = WallpaperBlurRenderer.getWallpaperFile(this@DockWallpaperService).lastModified()
-            val sig = "${cfg.enabled}|${cfg.style.id}|${cfg.opacityPercent}|${cfg.blurRadius}|" +
+            val sig = "${cfg.enabled}|${homeVisible}|${cfg.style.id}|${cfg.opacityPercent}|${cfg.blurRadius}|" +
                 "${cfg.heightDp}|${cfg.bottomOffsetDp}|${cfg.horizontalMarginDp}|${cfg.cornerRadiusDp}|" +
                 "${cfg.glassBorder}|$wallpaperTime|${surfaceW}x$surfaceH"
             if (sig == lastConfigSig && !forceReloadBitmap) return

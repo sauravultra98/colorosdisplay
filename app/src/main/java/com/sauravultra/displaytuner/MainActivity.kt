@@ -65,6 +65,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvHeaderVersion: TextView
     private lateinit var btnThemePalette: MaterialButton
     private lateinit var btnCheckUpdate: MaterialButton
+    private lateinit var btnMoreTools: MaterialButton
     private lateinit var tvOtaStatus: TextView
     private lateinit var btnCheckOtaCard: MaterialButton
     private lateinit var btnViewChangelog: MaterialButton
@@ -263,6 +264,7 @@ class MainActivity : AppCompatActivity() {
         bindViews()
         setupPresets()
         setupListeners()
+        applyShizukuTabVisibility()
 
         Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
         Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
@@ -304,6 +306,7 @@ class MainActivity : AppCompatActivity() {
         tvHeaderVersion = findViewById(R.id.tvHeaderVersion)
         btnThemePalette = findViewById(R.id.btnThemePalette)
         btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
+        btnMoreTools = findViewById(R.id.btnMoreTools)
         tvOtaStatus = findViewById(R.id.tvOtaStatus)
         btnCheckOtaCard = findViewById(R.id.btnCheckOtaCard)
         btnViewChangelog = findViewById(R.id.btnViewChangelog)
@@ -503,6 +506,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         btnThemePalette.setOnClickListener { showThemePaletteDialog() }
+        btnMoreTools.setOnClickListener { showMoreToolsDialog() }
         btnCheckUpdate.setOnClickListener { checkOtaInteractive() }
         btnCheckOtaCard.setOnClickListener { checkOtaInteractive() }
         btnViewChangelog.setOnClickListener { showLatestChangelogDialog() }
@@ -1047,6 +1051,209 @@ class MainActivity : AppCompatActivity() {
         ThemePaletteManager.applyDialogGlassBlur(dialog)
     }
 
+    private fun showMoreToolsDialog() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpToPx(20), dpToPx(8), dpToPx(20), dpToPx(4))
+        }
+        val previewButton = MaterialButton(this).apply {
+            text = "Preview screen"
+            setOnClickListener {
+                (tag as? android.app.Dialog)?.dismiss()
+                showPreviewDialog()
+            }
+        }
+        val aboutButton = MaterialButton(this).apply {
+            text = "About this app"
+            setOnClickListener {
+                (tag as? android.app.Dialog)?.dismiss()
+                showAboutDialog()
+            }
+        }
+        val shizukuToggle = MaterialSwitch(this).apply {
+            text = "Show Shizuku features"
+            isChecked = getSharedPreferences("ui_preferences", MODE_PRIVATE)
+                .getBoolean("show_shizuku_tab", true)
+            setPadding(0, dpToPx(12), 0, dpToPx(8))
+            setOnCheckedChangeListener { _, checked ->
+                getSharedPreferences("ui_preferences", MODE_PRIVATE)
+                    .edit().putBoolean("show_shizuku_tab", checked).apply()
+                applyShizukuTabVisibility()
+            }
+        }
+        container.addView(previewButton)
+        container.addView(aboutButton)
+        container.addView(shizukuToggle)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("More tools")
+            .setView(container)
+            .setNegativeButton("Close", null)
+            .create()
+        previewButton.tag = dialog
+        aboutButton.tag = dialog
+        dialog.show()
+        ThemePaletteManager.applyDialogGlassBlur(dialog)
+    }
+
+    private fun applyShizukuTabVisibility() {
+        if (!::tabLayout.isInitialized || !::tabWithShizuku.isInitialized) return
+        val show = getSharedPreferences("ui_preferences", MODE_PRIVATE)
+            .getBoolean("show_shizuku_tab", true)
+        val shizukuTab = tabLayout.getTabAt(1)
+        shizukuTab?.view?.visibility = if (show) View.VISIBLE else View.GONE
+        tabWithShizuku.visibility = View.GONE
+        if (!show && tabLayout.selectedTabPosition == 1) {
+            tabLayout.getTabAt(0)?.select()
+        }
+        shizukuTab?.view?.layoutParams = shizukuTab?.view?.layoutParams?.apply {
+            width = if (show) 0 else 0
+        }
+        tabLayout.getTabAt(0)?.view?.let { first ->
+            first.layoutParams = first.layoutParams.apply {
+                width = if (show) 0 else android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            }
+        }
+    }
+
+    private fun showPreviewDialog() {
+        val dock = LauncherDockPrefs.load(this)
+        val status = StatusBarOverlayPrefs.load(this)
+        val density = resources.displayMetrics.density
+        val previewRoot = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpToPx(18), dpToPx(12), dpToPx(18), dpToPx(12))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.rgb(24, 29, 40))
+                cornerRadius = dpToPx(24).toFloat()
+            }
+        }
+        val statusPreview = TextView(this).apply {
+            text = "9:41     ● ● ●                              5G  100%"
+            textSize = 11f
+            setTextColor(android.graphics.Color.WHITE)
+            setPadding(dpToPx(10), dpToPx(12), dpToPx(10), dpToPx(12))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(StatusBarOverlayPrefs.resolveBaseColor(this@MainActivity, status.style))
+                cornerRadius = dpToPx(12).toFloat()
+            }
+        }
+        val wallpaperArea = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER
+            minimumHeight = dpToPx(250)
+            setPadding(dpToPx(12), dpToPx(20), dpToPx(12), dpToPx(20))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(
+                    android.graphics.Color.rgb(35, 53, 82),
+                    android.graphics.Color.rgb(76, 49, 83),
+                    android.graphics.Color.rgb(30, 65, 78)
+                )
+            ).apply { cornerRadius = dpToPx(18).toFloat() }
+        }
+        val previewLabel = TextView(this).apply {
+            text = "Launcher preview\n\nYour icons and widgets appear here"
+            gravity = android.view.Gravity.CENTER
+            textSize = 14f
+            setTextColor(android.graphics.Color.WHITE)
+        }
+        val dockPreview = TextView(this).apply {
+            text = "●       ●       ●       ●       ●"
+            gravity = android.view.Gravity.CENTER
+            textSize = 18f
+            setTextColor(android.graphics.Color.WHITE)
+            setPadding(dpToPx(12), dpToPx(14), dpToPx(12), dpToPx(14))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                LauncherDockPrefs.resolveGradientColors(this@MainActivity, dock.style, dock.opacityPercent)
+            ).apply {
+                cornerRadius = dock.cornerRadiusDp * density
+                if (dock.glassBorder) setStroke(dpToPx(1), LauncherDockPrefs.resolveBorderColor(dock.style))
+            }
+        }
+        wallpaperArea.addView(previewLabel, LinearLayout.LayoutParams(-1, 0, 1f))
+        wallpaperArea.addView(dockPreview, LinearLayout.LayoutParams(-1, dpToPx(dock.heightDp.coerceIn(44, 110))))
+        val details = TextView(this).apply {
+            text = "Dock: ${dock.style.label} • ${dock.heightDp}dp • ${dock.opacityPercent}% opacity\n" +
+                "Status bar: ${status.style.label} • ${status.heightOffsetDp}dp offset\n" +
+                "DPI: ${resources.displayMetrics.densityDpi} • sw${resources.configuration.smallestScreenWidthDp}dp"
+            textSize = 12f
+            setTextColor(android.graphics.Color.WHITE)
+            setPadding(0, dpToPx(14), 0, 0)
+        }
+        previewRoot.addView(statusPreview)
+        previewRoot.addView(wallpaperArea, LinearLayout.LayoutParams(-1, dpToPx(330)).apply {
+            topMargin = dpToPx(10)
+        })
+        previewRoot.addView(details)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Live settings preview")
+            .setView(ScrollView(this).apply { addView(previewRoot) })
+            .setPositiveButton("Done", null)
+            .create()
+        dialog.show()
+        ThemePaletteManager.applyDialogGlassBlur(dialog)
+    }
+
+    private fun showAboutDialog() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpToPx(20), dpToPx(8), dpToPx(20), dpToPx(8))
+        }
+        fun addAboutCard(title: String, body: String) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(com.google.android.material.color.MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurfaceContainer, android.graphics.Color.DKGRAY))
+                    cornerRadius = dpToPx(18).toFloat()
+                    setStroke(dpToPx(1), com.google.android.material.color.MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutlineVariant, android.graphics.Color.GRAY))
+                }
+            }
+            card.addView(TextView(this).apply {
+                text = title
+                textSize = 15f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(com.google.android.material.color.MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface, android.graphics.Color.WHITE))
+            })
+            card.addView(TextView(this).apply {
+                text = body
+                textSize = 13f
+                setPadding(0, dpToPx(6), 0, 0)
+                setTextColor(com.google.android.material.color.MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant, android.graphics.Color.LTGRAY))
+            })
+            root.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dpToPx(10)
+            })
+        }
+        root.addView(TextView(this).apply {
+            text = "ColorOS Display & Font Tuner"
+            textSize = 21f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface, android.graphics.Color.WHITE))
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, dpToPx(10), 0, dpToPx(4))
+        })
+        root.addView(TextView(this).apply {
+            text = "Version ${BuildConfig.VERSION_NAME} • Non-root display customization"
+            textSize = 12f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant, android.graphics.Color.LTGRAY))
+            setPadding(0, 0, 0, dpToPx(14))
+        })
+        addAboutCard("About", "Tune display density (DPI), font scale, font weight, animation speed, launcher dock glass and status-bar appearance from one place.")
+        addAboutCard("What's included", "DPI checker and editor • Live dock preview • ColorOS / Liquid Glass themes • Optional Shizuku tools • Safe DPI reset.")
+        addAboutCard("Credits", "Created by Saurav Sonkar. Inspired by the visual design and theme presentation in UltraMx Player.")
+        addAboutCard("Build information", "Application ID: ${BuildConfig.APPLICATION_ID}\nVersion code: ${BuildConfig.VERSION_CODE}\nAndroid API: ${Build.VERSION.SDK_INT}")
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("About")
+            .setView(ScrollView(this).apply { addView(root) })
+            .setPositiveButton("Close", null)
+            .create()
+        dialog.show()
+        ThemePaletteManager.applyDialogGlassBlur(dialog)
+    }
+
     private fun checkOtaSilently() {
         OtaUpdateManager.checkForUpdate { result ->
             result.onSuccess { info ->
@@ -1362,10 +1569,15 @@ class MainActivity : AppCompatActivity() {
         lastSnapshot = snap
 
         tvSnapshot.text = buildString {
-            appendLine("Resolution : ${snap.widthPx} x ${snap.heightPx} px")
-            appendLine("Current DPI: ${snap.currentDpi} dpi (sw${snap.smallestWidthDp}dp)")
-            appendLine("Font Scale : ${String.format(Locale.US, "%.2fx", snap.fontScale)}")
-            append("Font Weight: ${snap.fontWeightAdjustment}")
+            val dm = resources.displayMetrics
+            val widthDp = (snap.widthPx / dm.density).roundToInt()
+            val heightDp = (snap.heightPx / dm.density).roundToInt()
+            appendLine("Resolution       ${snap.widthPx} × ${snap.heightPx} px")
+            appendLine("Current density  ${snap.currentDpi} DPI • ${String.format(Locale.US, "%.2f", dm.density)}x")
+            appendLine("Screen size      ${widthDp} × ${heightDp} dp")
+            appendLine("Smallest width   sw${snap.smallestWidthDp}dp")
+            appendLine("Font scale       ${String.format(Locale.US, "%.2fx", snap.fontScale)}")
+            append("Font weight      ${snap.fontWeightAdjustment}")
         }
 
         tvPermWriteSettings.text = if (snap.canWriteSettings) {

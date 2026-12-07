@@ -349,7 +349,17 @@ class StatusBarOverlayService : AccessibilityService() {
 
     private fun updateDynamicVisibility() {
         updateStatusBarVisibility(StatusBarOverlayPrefs.load(this))
-        updateDockVisibility(LauncherDockPrefs.load(this))
+        val dockConfig = LauncherDockPrefs.load(this)
+        if (dockConfig.homeScreenOnly) {
+            val homeVisible = checkStrictHomeScreenOnlyReason(dockConfig) == null
+            if (LauncherDockPrefs.setHomeVisible(this, homeVisible)) {
+                AppLogger.log(this, "WALLPAPER", "Launcher visibility changed: $homeVisible")
+                DockWallpaperService.refreshIfRunning()
+            }
+        } else if (LauncherDockPrefs.setHomeVisible(this, true)) {
+            DockWallpaperService.refreshIfRunning()
+        }
+        updateDockVisibility(dockConfig)
     }
 
     private fun updateStatusBarVisibility(cfg: StatusBarOverlayConfig) {

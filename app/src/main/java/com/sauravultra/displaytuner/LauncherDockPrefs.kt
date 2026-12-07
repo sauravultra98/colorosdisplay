@@ -60,6 +60,7 @@ object LauncherDockPrefs {
     private const val KEY_HOME_ONLY = "dock_home_only"
     private const val KEY_HIDE_APP_DRAWER = "dock_hide_app_drawer"
     private const val KEY_AUTO_HIDE_LANDSCAPE = "dock_auto_hide_landscape"
+    private const val KEY_HOME_VISIBLE = "dock_home_visible"
 
     private val KNOWN_COLOROS_LAUNCHERS = setOf(
         "com.android.launcher",
@@ -106,6 +107,17 @@ object LauncherDockPrefs {
             .apply()
         DockWallpaperService.refreshIfRunning()
         StatusBarOverlayService.refreshIfRunning()
+    }
+
+    fun isHomeVisible(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_HOME_VISIBLE, true)
+
+    fun setHomeVisible(context: Context, visible: Boolean): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_HOME_VISIBLE, true) == visible) return false
+        prefs.edit().putBoolean(KEY_HOME_VISIBLE, visible).apply()
+        return true
     }
 
     fun reset(context: Context) {
