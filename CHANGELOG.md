@@ -1,3 +1,7 @@
+## v1.6.3 (2026-12-08)
+- Added a selectable Thick progress-bar style alongside Standard in App appearance.
+- The OTA download progress indicator now uses the selected style; Thick uses a 16dp track.
+
 ## v1.6.2 (2026-12-08)
 - Fixed appearance mode to follow Android's system light/dark setting by default, with optional forced Light or Dark modes.
 - Added a Dark-mode AMOLED pitch-black toggle that applies consistently to app surfaces and the Fluid Glass backdrop.
