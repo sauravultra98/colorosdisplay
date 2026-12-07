@@ -1205,9 +1205,9 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(com.google.android.material.color.MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurfaceContainer, android.graphics.Color.DKGRAY))
+                    setColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorSurfaceContainer, android.graphics.Color.DKGRAY))
                     cornerRadius = dpToPx(18).toFloat()
-                    setStroke(dpToPx(1), com.google.android.material.color.MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutlineVariant, android.graphics.Color.GRAY))
+                    setStroke(dpToPx(1), com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, android.graphics.Color.GRAY))
                 }
             }
             card.addView(TextView(this).apply {
