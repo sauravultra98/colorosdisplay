@@ -9,7 +9,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -45,7 +49,7 @@ import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
-import com.google.android.material.tabs.TabLayout
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.textfield.TextInputEditText
 import rikka.shizuku.Shizuku
 import java.io.File
@@ -57,7 +61,7 @@ import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var tabLayout: TabLayout
+    private lateinit var bottomNavigation: BottomNavigationView
     private lateinit var scrollView: NestedScrollView
     private lateinit var tabWithoutShizuku: LinearLayout
     private lateinit var tabWithShizuku: LinearLayout
@@ -66,6 +70,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pageDisplay: LinearLayout
     private lateinit var pageAbout: LinearLayout
     private lateinit var btnMasterReset: MaterialButton
+
+    private var dockPreviewCard: View? = null
+    private var dockPreviewWallpaper: FrameLayout? = null
+    private var dockPreviewPill: View? = null
+    private var dockPreviewIcons: LinearLayout? = null
+    private var dockPreviewStatus: TextView? = null
+    private var statusPreviewWallpaper: FrameLayout? = null
+    private var statusPreviewScrim: FrameLayout? = null
+    private var statusPreviewText: TextView? = null
+    private var statusPreviewDivider: View? = null
+    private var displayPreviewSample: TextView? = null
+    private var displayPreviewMeta: TextView? = null
 
     private lateinit var tvHeaderVersion: TextView
     private lateinit var btnThemePalette: MaterialButton
@@ -303,7 +319,9 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootContainer)) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             headerBar.updatePadding(top = bars.top + dpToPx(10))
-            contentContainer.updatePadding(bottom = bars.bottom + dpToPx(24))
+            contentContainer.updatePadding(bottom = dpToPx(20))
+            findViewById<BottomNavigationView>(R.id.bottomNavigation)
+                .updatePadding(bottom = bars.bottom + dpToPx(4))
             insets
         }
     }
@@ -320,7 +338,7 @@ class MainActivity : AppCompatActivity() {
         tvHeaderVersion.text = "v${BuildConfig.VERSION_NAME} • ColorOS 17 Non-Root"
         tvOtaStatus.text = "Installed: v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})"
 
-        tabLayout = findViewById(R.id.tabLayout)
+        bottomNavigation = findViewById(R.id.bottomNavigation)
         scrollView = findViewById(R.id.scrollView)
         tabWithoutShizuku = findViewById(R.id.tabWithoutShizuku)
         tabWithShizuku = findViewById(R.id.tabWithShizuku)
@@ -441,7 +459,7 @@ class MainActivity : AppCompatActivity() {
                 setOnClickListener {
                     if (!suppressDockEvents) {
                         val cur = LauncherDockPrefs.load(this@MainActivity)
-                        LauncherDockPrefs.save(this@MainActivity, cur.copy(style = style))
+                        updateDockConfig { it.copy(style = style) }
                     }
                 }
             })
@@ -457,6 +475,7 @@ class MainActivity : AppCompatActivity() {
                     if (!suppressStatusBarEvents) {
                         val cur = StatusBarOverlayPrefs.load(this@MainActivity)
                         StatusBarOverlayPrefs.save(this@MainActivity, cur.copy(style = style))
+                        syncStatusBarPreview()
                     }
                 }
             })
@@ -522,15 +541,20 @@ class MainActivity : AppCompatActivity() {
         btnCheckOtaCard.setOnClickListener { checkOtaInteractive() }
         btnViewChangelog.setOnClickListener { showLatestChangelogDialog() }
 
-        tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: TabLayout.Tab) {
-                showFeaturePage(tab.position)
+        bottomNavigation.setOnItemSelectedListener { item ->
+            val page = when (item.itemId) {
+                R.id.nav_status_bar -> 0
+                R.id.nav_dock -> 1
+                R.id.nav_display -> 2
+                R.id.nav_about -> 3
+                else -> return@setOnItemSelectedListener false
             }
-            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
-            override fun onTabReselected(tab: TabLayout.Tab) {
-                scrollView.smoothScrollTo(0, 0)
-            }
-        })
+            showFeaturePage(page)
+            true
+        }
+        bottomNavigation.setOnItemReselectedListener {
+            scrollView.smoothScrollTo(0, 0)
+        }
 
         btnMasterReset.setOnClickListener {
             confirmMasterReset()
@@ -585,6 +609,7 @@ class MainActivity : AppCompatActivity() {
 
         sliderDpi.addOnChangeListener { _, value, fromUser ->
             if (fromUser) updateDpiSelection(value.roundToInt(), updateSlider = false)
+            syncDisplayPreview()
         }
 
         etDpiInput.addTextChangedListener(object : TextWatcher {
@@ -626,6 +651,7 @@ class MainActivity : AppCompatActivity() {
 
         sliderFontScale.addOnChangeListener { _, value, _ ->
             updateFontScaleLabel(value.roundToInt())
+            syncDisplayPreview()
         }
         findViewById<MaterialButton>(R.id.btnScaleMinus).setOnClickListener {
             val next = (sliderFontScale.value.roundToInt() - 1).coerceIn(70, 150)
@@ -659,6 +685,7 @@ class MainActivity : AppCompatActivity() {
 
         sliderFontWeight.addOnChangeListener { _, value, _ ->
             updateFontWeightLabel(value.roundToInt())
+            syncDisplayPreview()
         }
         findViewById<MaterialButton>(R.id.btnApplyFontWeight).setOnClickListener {
             val weight = sliderFontWeight.value.roundToInt()
@@ -710,6 +737,7 @@ class MainActivity : AppCompatActivity() {
             if (suppressStatusBarEvents) return@setOnCheckedChangeListener
             val cur = StatusBarOverlayPrefs.load(this)
             StatusBarOverlayPrefs.save(this, cur.copy(enabled = isChecked))
+            syncStatusBarPreview()
             if (isChecked && !StatusBarOverlayPrefs.isAccessibilityEnabled(this)) {
                 toast("Enable 'Status Bar Background Overlay' in Accessibility Settings.")
             }
@@ -721,6 +749,7 @@ class MainActivity : AppCompatActivity() {
             if (fromUser && !suppressStatusBarEvents) {
                 val cur = StatusBarOverlayPrefs.load(this)
                 StatusBarOverlayPrefs.save(this, cur.copy(opacityPercent = pct))
+                syncStatusBarPreview()
             }
         }
         sliderStatusBarBlur.addOnChangeListener { _, value, fromUser ->
@@ -729,6 +758,7 @@ class MainActivity : AppCompatActivity() {
             if (fromUser && !suppressStatusBarEvents) {
                 val cur = StatusBarOverlayPrefs.load(this)
                 StatusBarOverlayPrefs.save(this, cur.copy(blurRadius = blur))
+                syncStatusBarPreview()
             }
         }
         sliderStatusBarHeightOffset.addOnChangeListener { _, value, fromUser ->
@@ -738,6 +768,7 @@ class MainActivity : AppCompatActivity() {
             if (fromUser && !suppressStatusBarEvents) {
                 val cur = StatusBarOverlayPrefs.load(this)
                 StatusBarOverlayPrefs.save(this, cur.copy(heightOffsetDp = offset))
+                syncStatusBarPreview()
             }
         }
         sliderStatusBarCornerRadius.addOnChangeListener { _, value, fromUser ->
@@ -746,12 +777,14 @@ class MainActivity : AppCompatActivity() {
             if (fromUser && !suppressStatusBarEvents) {
                 val cur = StatusBarOverlayPrefs.load(this)
                 StatusBarOverlayPrefs.save(this, cur.copy(bottomCornerRadiusDp = radius))
+                syncStatusBarPreview()
             }
         }
         switchStatusBarDivider.setOnCheckedChangeListener { _, isChecked ->
             if (suppressStatusBarEvents) return@setOnCheckedChangeListener
             val cur = StatusBarOverlayPrefs.load(this)
             StatusBarOverlayPrefs.save(this, cur.copy(bottomDivider = isChecked))
+            syncStatusBarPreview()
         }
         switchStatusBarAutoHide.setOnCheckedChangeListener { _, isChecked ->
             if (suppressStatusBarEvents) return@setOnCheckedChangeListener
@@ -760,6 +793,7 @@ class MainActivity : AppCompatActivity() {
                 this,
                 cur.copy(autoHideFullscreen = isChecked, autoHideLandscape = isChecked)
             )
+            syncStatusBarPreview()
         }
         findViewById<MaterialButton>(R.id.btnResetStatusBar).setOnClickListener {
             StatusBarOverlayPrefs.reset(this)
@@ -934,15 +968,7 @@ class MainActivity : AppCompatActivity() {
             toast("Cleared custom wallpaper photo (using ambient gradient fallback).")
         }
         findViewById<MaterialButton>(R.id.btnPreviewDock).setOnClickListener {
-            if (!StatusBarOverlayPrefs.isAccessibilityEnabled(this)) {
-                toast("Enable Accessibility Service first to preview live overlay.")
-                return@setOnClickListener
-            }
-            if (StatusBarOverlayService.previewDockTemporarily(6000L)) {
-                toast("Showing live Dock overlay here for 6 seconds...")
-            } else {
-                toast("Accessibility Service is still connecting; try again in a second.")
-            }
+            scrollView.smoothScrollTo(0, dockPreviewCard?.top ?: 0)
         }
         findViewById<MaterialButton>(R.id.btnResetDock).setOnClickListener {
             LauncherDockPrefs.reset(this)
@@ -1120,8 +1146,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Move the existing cards into four independent pages. Existing controls are reused,
-     * retaining their listeners and preference bindings while removing the old Shizuku split.
+     * Build four real feature pages and move every existing settings card into exactly one page.
+     * The navigation bar stays at the bottom; the scroll container only hosts the selected page.
      */
     private fun setupFeaturePages() {
         val content = findViewById<LinearLayout>(R.id.contentContainer)
@@ -1139,129 +1165,299 @@ class MainActivity : AppCompatActivity() {
             content.removeView(source)
         }
 
-        // Move the live system snapshot and master reset card into About.
-        var sharedCard: View = tvSnapshot
-        while (sharedCard.parent is ViewGroup && sharedCard.parent !== content) {
-            sharedCard = sharedCard.parent as View
-        }
-        (sharedCard.parent as? ViewGroup)?.removeView(sharedCard)
-        pageAbout.addView(sharedCard, 0)
+        moveContainingCard(content, tvSnapshot, pageAbout)
+        moveContainingCard(content, layoutProfiles, pageAbout)
+        moveContainingCard(content, findViewById(R.id.btnViewAppLogs), pageAbout)
+        moveContainingCard(content, btnCheckOtaCard, pageAbout)
 
-        addFeaturePreviewCard(
-            pageStatusBar, "Status bar preview",
-            "Preview the status-bar glass treatment before enabling it.",
-            "9:41     ● ● ●                                      5G  100%",
-            StatusBarOverlayPrefs.resolveBaseColor(this, StatusBarOverlayPrefs.load(this).style),
-            "Preview status bar"
-        ) { showPreviewDialog() }
+        addStatusBarPreviewCard(pageStatusBar)
+        dockPreviewCard = addDockPreviewCard(pageDock)
+        addDisplayPreviewCard(pageDisplay)
 
-        val dockCfg = LauncherDockPrefs.load(this)
-        addFeaturePreviewCard(
-            pageDock, "Dock preview",
-            if (dockCfg.iconsForeground) "Launcher icons stay in the foreground, above the glass dock."
-            else "Preview the glass dock style and placement before applying it.",
-            "▣       ▣       ▣       ▣       ▣",
-            LauncherDockPrefs.resolveGradientColors(this, dockCfg.style, dockCfg.opacityPercent)[0],
-            "Preview dock"
-        ) { showPreviewDialog() }
-
-        addFeaturePreviewCard(
-            pageDisplay, "Display preview",
-            "Sample text preview for font scale and display tuning.",
-            "Aa  Bb  123\nThe quick brown fox jumps over the lazy dog",
-            com.google.android.material.color.MaterialColors.getColor(
-                this, com.google.android.material.R.attr.colorSurfaceContainer, android.graphics.Color.DKGRAY
-            ),
-            "Preview display"
-        ) {
-            val sample = TextView(this).apply {
-                text = "Aa  Bb  123\nThe quick brown fox jumps over the lazy dog"
-                textSize = 20f
-                setPadding(dpToPx(24), dpToPx(28), dpToPx(24), dpToPx(28))
-            }
-            val dialog = MaterialAlertDialogBuilder(this)
-                .setTitle("Display preview")
-                .setMessage("Sample only. System font and density changes apply after you press Apply.")
-                .setView(sample)
-                .setPositiveButton("Done", null)
-                .create()
-            dialog.show()
-            ThemePaletteManager.applyDialogGlassBlur(dialog)
-        }
-
-        addFeaturePreviewCard(
-            pageAbout, "About this app",
-            "ColorOS Display & Font Tuner • Version ${BuildConfig.VERSION_NAME}",
-            "Display tuning  •  Launcher dock  •  Status bar",
-            com.google.android.material.color.MaterialColors.getColor(
-                this, com.google.android.material.R.attr.colorSurfaceContainer, android.graphics.Color.DKGRAY
-            ),
-            "About details"
-        ) { showAboutDialog() }
-
+        bottomNavigation.selectedItemId = R.id.nav_status_bar
         showFeaturePage(0)
-        tabLayout.getTabAt(0)?.select()
+        syncStatusBarPreview()
+        syncDockPreview()
+        syncDisplayPreview()
     }
 
-    private fun addFeaturePreviewCard(
-        page: LinearLayout,
-        heading: String,
-        description: String,
-        previewText: String,
-        previewColor: Int,
-        actionLabel: String,
-        action: () -> Unit
-    ) {
+    private fun moveContainingCard(content: LinearLayout, target: View, destination: LinearLayout) {
+        var card: View = target
+        while (card.parent is ViewGroup && card.parent !== content) {
+            card = card.parent as View
+        }
+        val parent = card.parent as? ViewGroup ?: return
+        if (parent === content) {
+            parent.removeView(card)
+            destination.addView(card)
+        }
+    }
+
+    private fun newPreviewCard(page: LinearLayout, title: String, description: String): LinearLayout {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dpToPx(14) }
-            background = android.graphics.drawable.GradientDrawable().apply {
+            background = GradientDrawable().apply {
                 setColor(com.google.android.material.color.MaterialColors.getColor(
-                    this@MainActivity, com.google.android.material.R.attr.colorSurfaceContainer, android.graphics.Color.DKGRAY
+                    this@MainActivity, com.google.android.material.R.attr.colorSurfaceContainer, Color.DKGRAY
                 ))
-                cornerRadius = dpToPx(20).toFloat()
+                cornerRadius = dpToPx(22).toFloat()
                 setStroke(dpToPx(1), com.google.android.material.color.MaterialColors.getColor(
-                    this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, android.graphics.Color.GRAY
+                    this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY
                 ))
             }
         }
         card.addView(TextView(this).apply {
-            text = heading
+            text = title
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(com.google.android.material.color.MaterialColors.getColor(
-                this@MainActivity, com.google.android.material.R.attr.colorOnSurface, android.graphics.Color.WHITE
+                this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE
             ))
         })
         card.addView(TextView(this).apply {
             text = description
             textSize = 12f
-            setPadding(0, dpToPx(4), 0, dpToPx(10))
+            setPadding(0, dpToPx(4), 0, dpToPx(12))
             setTextColor(com.google.android.material.color.MaterialColors.getColor(
-                this@MainActivity, com.google.android.material.R.attr.colorOnSurfaceVariant, android.graphics.Color.LTGRAY
+                this@MainActivity, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.LTGRAY
             ))
         })
-        card.addView(TextView(this).apply {
-            text = previewText
-            textSize = if (heading.contains("Display")) 18f else 13f
-            gravity = android.view.Gravity.CENTER
-            setPadding(dpToPx(12), dpToPx(16), dpToPx(12), dpToPx(16))
-            setTextColor(android.graphics.Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(previewColor or (0xCC shl 24))
-                cornerRadius = dpToPx(14).toFloat()
-            }
-        })
-        card.addView(MaterialButton(this).apply {
-            text = actionLabel
-            setOnClickListener { action() }
-        }, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dpToPx(8) })
         page.addView(card, 0)
+        return card
+    }
+
+    private fun addStatusBarPreviewCard(page: LinearLayout) {
+        val card = newPreviewCard(
+            page, "Live status bar preview",
+            "Style, opacity, blur, height and divider changes appear here instantly."
+        )
+        val stage = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, dpToPx(94))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(34, 53, 79), Color.rgb(82, 55, 89), Color.rgb(35, 78, 79))
+            ).apply { cornerRadius = dpToPx(16).toFloat() }
+            clipToOutline = true
+        }
+        val wallpaper = FrameLayout(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(38, 86, 115), Color.rgb(109, 67, 116), Color.rgb(38, 106, 101))
+            )
+        }
+        val scrim = FrameLayout(this)
+        val statusText = TextView(this).apply {
+            text = "9:41     ●  ●  ●                              5G  ▮▮ 100%"
+            textSize = 11f
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dpToPx(12), 0, dpToPx(12), 0)
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        val divider = View(this).apply {
+            layoutParams = FrameLayout.LayoutParams(-1, dpToPx(1), android.view.Gravity.BOTTOM)
+        }
+        scrim.addView(statusText, FrameLayout.LayoutParams(-1, -1))
+        scrim.addView(divider)
+        stage.addView(wallpaper, FrameLayout.LayoutParams(-1, -1))
+        stage.addView(scrim, FrameLayout.LayoutParams(-1, dpToPx(46), android.view.Gravity.TOP))
+        card.addView(stage)
+        statusPreviewWallpaper = wallpaper
+        statusPreviewScrim = scrim
+        statusPreviewText = statusText
+        statusPreviewDivider = divider
+    }
+
+    private fun addDockPreviewCard(page: LinearLayout): View {
+        val card = newPreviewCard(
+            page, "Live home-screen dock preview",
+            "Dock shape, tint, blur, spacing and icon layering update while you adjust the controls."
+        )
+        val stage = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, dpToPx(196))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(25, 43, 67), Color.rgb(74, 49, 82), Color.rgb(28, 77, 76))
+            ).apply { cornerRadius = dpToPx(18).toFloat() }
+            clipToOutline = true
+        }
+        val wallpaper = FrameLayout(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(25, 87, 122), Color.rgb(117, 64, 112), Color.rgb(36, 105, 94))
+            )
+        }
+        fun orb(size: Int, color: Int, gravity: Int, x: Int, y: Int): View =
+            View(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(color)
+                }
+                layoutParams = FrameLayout.LayoutParams(dpToPx(size), dpToPx(size), gravity).apply {
+                    leftMargin = dpToPx(x)
+                    topMargin = dpToPx(y)
+                    rightMargin = dpToPx(x)
+                    bottomMargin = dpToPx(y)
+                }
+            }
+        wallpaper.addView(orb(108, 0x8874C7FF.toInt(), android.view.Gravity.TOP or android.view.Gravity.START, 18, 18))
+        wallpaper.addView(orb(132, 0x887C5AC7.toInt(), android.view.Gravity.BOTTOM or android.view.Gravity.END, 24, 10))
+        wallpaper.addView(orb(70, 0x8870D8B5.toInt(), android.view.Gravity.CENTER, 20, 0))
+        val topLabel = TextView(this).apply {
+            text = "HOME SCREEN  •  9:41"
+            textSize = 10f
+            setTextColor(Color.WHITE)
+            setPadding(dpToPx(14), dpToPx(12), dpToPx(14), 0)
+        }
+        val pill = View(this)
+        val icons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+        }
+        listOf("☎", "◎", "✉", "◉", "♫").forEach { glyph ->
+            icons.addView(TextView(this).apply {
+                text = glyph
+                textSize = 21f
+                gravity = android.view.Gravity.CENTER
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0x35FFFFFF)
+                    setStroke(dpToPx(1), 0x55FFFFFF)
+                }
+                elevation = dpToPx(3).toFloat()
+            }, LinearLayout.LayoutParams(dpToPx(38), dpToPx(38)).apply {
+                marginStart = dpToPx(5)
+                marginEnd = dpToPx(5)
+            })
+        }
+        stage.addView(wallpaper, FrameLayout.LayoutParams(-1, -1))
+        stage.addView(topLabel, FrameLayout.LayoutParams(-1, dpToPx(32), android.view.Gravity.TOP))
+        stage.addView(pill)
+        stage.addView(icons)
+        card.addView(stage)
+        dockPreviewWallpaper = wallpaper
+        dockPreviewPill = pill
+        dockPreviewIcons = icons
+        dockPreviewStatus = topLabel
+        return card
+    }
+
+    private fun addDisplayPreviewCard(page: LinearLayout) {
+        val card = newPreviewCard(
+            page, "Live display & typography preview",
+            "Font scale and weight update this sample as you move their sliders. DPI is shown below."
+        )
+        val sample = TextView(this).apply {
+            text = "Aa  Bb  123\nThe quick brown fox jumps over the lazy dog"
+            textSize = 18f
+            setPadding(dpToPx(16), dpToPx(18), dpToPx(16), dpToPx(18))
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(
+                this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE
+            ))
+            background = GradientDrawable().apply {
+                setColor(com.google.android.material.color.MaterialColors.getColor(
+                    this@MainActivity, com.google.android.material.R.attr.colorSurfaceVariant, Color.DKGRAY
+                ))
+                cornerRadius = dpToPx(16).toFloat()
+            }
+        }
+        val meta = TextView(this).apply {
+            textSize = 11f
+            setPadding(0, dpToPx(8), 0, 0)
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(
+                this@MainActivity, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.LTGRAY
+            ))
+        }
+        card.addView(sample)
+        card.addView(meta)
+        displayPreviewSample = sample
+        displayPreviewMeta = meta
+    }
+
+    private fun applyPreviewBlur(view: View?, radius: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            view?.setRenderEffect(
+                if (radius <= 0) null else RenderEffect.createBlurEffect(
+                    (radius / 8f).coerceIn(0.5f, 18f),
+                    (radius / 8f).coerceIn(0.5f, 18f),
+                    Shader.TileMode.CLAMP
+                )
+            )
+        }
+    }
+
+    private fun syncStatusBarPreview() {
+        val scrim = statusPreviewScrim ?: return
+        val cfg = StatusBarOverlayPrefs.load(this)
+        val base = StatusBarOverlayPrefs.resolveBaseColor(this, cfg.style)
+        val alpha = (cfg.opacityPercent / 90f * 255f).roundToInt().coerceIn(0, 255)
+        val top = Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base))
+        val bottomAlpha = (alpha * 0.78f).roundToInt()
+        val bottom = Color.argb(bottomAlpha, Color.red(base), Color.green(base), Color.blue(base))
+        val radius = dpToPx(cfg.bottomCornerRadiusDp).toFloat()
+        scrim.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)
+        ).apply {
+            cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, radius, radius, radius, radius)
+        }
+        scrim.layoutParams = (scrim.layoutParams ?: FrameLayout.LayoutParams(-1, dpToPx(46))).apply {
+            height = dpToPx((46 + cfg.heightOffsetDp).coerceIn(30, 100))
+        }
+        statusPreviewText?.setTextColor(
+            if (cfg.style == StatusBarStyle.FROSTED_LIGHT) Color.DKGRAY else Color.WHITE
+        )
+        statusPreviewDivider?.apply {
+            visibility = if (cfg.bottomDivider) View.VISIBLE else View.GONE
+            setBackgroundColor(Color.argb(100, 255, 255, 255))
+        }
+        scrim.alpha = if (cfg.enabled) 1f else 0.72f
+        applyPreviewBlur(statusPreviewWallpaper, cfg.blurRadius)
+    }
+
+    private fun syncDockPreview() {
+        val pill = dockPreviewPill ?: return
+        val cfg = LauncherDockPrefs.load(this)
+        val colors = LauncherDockPrefs.resolveGradientColors(this, cfg.style, cfg.opacityPercent)
+        pill.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors).apply {
+            cornerRadius = dpToPx(cfg.cornerRadiusDp).toFloat()
+            if (cfg.glassBorder) setStroke(dpToPx(1), LauncherDockPrefs.resolveBorderColor(cfg.style))
+        }
+        val margin = dpToPx((12 + cfg.horizontalMarginDp).coerceIn(0, 84))
+        val height = dpToPx(cfg.heightDp.coerceIn(48, 88))
+        val bottom = dpToPx((10 + cfg.bottomOffsetDp / 3).coerceIn(0, 44))
+        pill.layoutParams = FrameLayout.LayoutParams(-1, height, android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply {
+            leftMargin = margin
+            rightMargin = margin
+            bottomMargin = bottom
+        }
+        pill.alpha = if (cfg.enabled) 1f else 0.86f
+        val icons = dockPreviewIcons
+        icons?.layoutParams = FrameLayout.LayoutParams(-1, height, android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply {
+            leftMargin = margin
+            rightMargin = margin
+            bottomMargin = bottom
+        }
+        icons?.translationZ = dpToPx(if (cfg.iconsForeground) 12 else 4).toFloat()
+        pill.translationZ = dpToPx(2).toFloat()
+        dockPreviewStatus?.text = "\${cfg.style.label}  •  \${cfg.blurRadius}px blur  •  \${cfg.opacityPercent}% tint"
+        applyPreviewBlur(dockPreviewWallpaper, cfg.blurRadius)
+    }
+
+    private fun syncDisplayPreview() {
+        val sample = displayPreviewSample ?: return
+        val scale = if (::sliderFontScale.isInitialized) sliderFontScale.value / 100f else 1f
+        val weight = if (::sliderFontWeight.isInitialized) sliderFontWeight.value.roundToInt() else 0
+        val dpi = if (::sliderDpi.isInitialized) sliderDpi.value.roundToInt() else resources.displayMetrics.densityDpi
+        sample.textSize = (18f * scale).coerceIn(12f, 34f)
+        sample.typeface = Typeface.create(
+            tvFontPreviewSample.typeface ?: Typeface.DEFAULT,
+            if (weight > 100) Typeface.BOLD else Typeface.NORMAL
+        )
+        displayPreviewMeta?.text = "Preview settings  •  DPI $dpi  •  Font scale \${String.format(Locale.US, "%.2fx", scale)}  •  Weight $weight"
     }
 
     private fun showFeaturePage(position: Int) {
@@ -1673,6 +1869,7 @@ class MainActivity : AppCompatActivity() {
         } finally {
             suppressDockEvents = false
         }
+        syncDockPreview()
     }
 
     private fun syncAnimationScaleUi() {
@@ -1723,6 +1920,7 @@ class MainActivity : AppCompatActivity() {
         } finally {
             suppressStatusBarEvents = false
         }
+        syncStatusBarPreview()
     }
 
     private fun refreshStatusUi() {
@@ -1880,12 +2078,14 @@ class MainActivity : AppCompatActivity() {
         val snap = lastSnapshot ?: DisplayTunerHelper.readSnapshot(this)
         val sw = DisplayTunerHelper.calculateSmallestWidthDp(snap.widthPx, snap.heightPx, clamped)
         tvDpiValue.text = "Target: $clamped DPI (sw${sw}dp)"
+        syncDisplayPreview()
     }
 
     private fun updateFontScaleLabel(percent: Int) {
         val scale = percent / 100f
         tvFontScaleValue.text = String.format(Locale.US, "Scale: %.2fx (%d%%)", scale, percent)
         tvFontPreviewSample.textSize = 16f * scale
+        syncDisplayPreview()
     }
 
     private fun updateFontWeightLabel(weight: Int) {
@@ -1900,6 +2100,7 @@ class MainActivity : AppCompatActivity() {
         }
         tvFontWeightValue.text = "Weight adjustment: $weight ($tag)"
         applyPreviewVariation(weight)
+        syncDisplayPreview()
     }
 
     private fun applyPreviewVariation(weightOffset: Int) {
@@ -2089,6 +2290,7 @@ class MainActivity : AppCompatActivity() {
 
     private inline fun updateDockConfig(transform: (LauncherDockConfig) -> LauncherDockConfig) {
         LauncherDockPrefs.save(this, transform(LauncherDockPrefs.load(this)))
+        syncDockPreview()
     }
 
     private fun confirmMasterReset() {

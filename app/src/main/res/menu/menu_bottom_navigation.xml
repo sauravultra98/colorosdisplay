@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_status_bar"
+        android:icon="@drawable/ic_nav_status"
+        android:title="Status" />
+    <item
+        android:id="@+id/nav_dock"
+        android:icon="@drawable/ic_nav_dock"
+        android:title="Dock" />
+    <item
+        android:id="@+id/nav_display"
+        android:icon="@drawable/ic_nav_display"
+        android:title="Display" />
+    <item
+        android:id="@+id/nav_about"
+        android:icon="@drawable/ic_nav_about"
+        android:title="About" />
+</menu>
