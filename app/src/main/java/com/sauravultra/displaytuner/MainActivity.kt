@@ -298,6 +298,8 @@ class MainActivity : AppCompatActivity() {
         setupPresets()
         setupListeners()
         setupFeaturePages()
+        applySliderStyle(findViewById(R.id.rootContainer))
+        styleBottomNavigation()
 
         Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
         Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
@@ -1051,22 +1053,128 @@ class MainActivity : AppCompatActivity() {
     private fun showThemePaletteDialog() {
         val currentTheme = ThemePaletteManager.getSelectedPalette(this)
         val currentAccent = ThemePaletteManager.getSelectedAccent(this)
-        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpToPx(20), dpToPx(12), dpToPx(20), dpToPx(8)) }
-        container.addView(TextView(this).apply { text = "Choose app theme"; textSize = 14f; setTypeface(typeface, Typeface.BOLD) })
+        val currentMode = ThemePaletteManager.getThemeMode(this)
+        val currentSlider = ThemePaletteManager.getSliderStyle(this)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpToPx(18), dpToPx(8), dpToPx(18), dpToPx(8))
+        }
+        fun heading(label: String) {
+            container.addView(TextView(this).apply {
+                text = label
+                textSize = 13f
+                setTypeface(typeface, Typeface.BOLD)
+                setPadding(0, dpToPx(12), 0, dpToPx(7))
+            })
+        }
+        heading("THEME")
         val themeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
         var selectedTheme = currentTheme
-        AppPalette.entries.forEach { theme -> themeGroup.addView(Chip(this).apply { text = theme.label; isCheckable = true; isChecked = theme == currentTheme; setOnClickListener { selectedTheme = theme } }) }
+        AppPalette.entries.forEach { theme ->
+            themeGroup.addView(Chip(this).apply {
+                text = theme.label; isCheckable = true; isChecked = theme == currentTheme
+                setOnClickListener { selectedTheme = theme }
+            })
+        }
         container.addView(themeGroup)
-        container.addView(TextView(this).apply { text = "Accent colour"; textSize = 14f; setTypeface(typeface, Typeface.BOLD); setPadding(0, dpToPx(16), 0, dpToPx(8)) })
-        val accentGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        heading("APPEARANCE")
+        val modeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        var selectedMode = currentMode
+        AppThemeMode.entries.forEach { mode ->
+            modeGroup.addView(Chip(this).apply {
+                text = mode.label; isCheckable = true; isChecked = mode == currentMode
+                setOnClickListener { selectedMode = mode }
+            })
+        }
+        container.addView(modeGroup)
+        heading("ACCENT COLOUR")
+        val accentRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
         var selectedAccent = currentAccent
-        AccentColor.entries.forEach { accent -> accentGroup.addView(Chip(this).apply { text = accent.label; isCheckable = true; isChecked = accent == currentAccent; setOnClickListener { selectedAccent = accent } }) }
-        container.addView(accentGroup)
+        val accentButtons = mutableListOf<Pair<AccentColor, MaterialButton>>()
+        AccentColor.entries.forEach { accent ->
+            val button = MaterialButton(this).apply {
+                text = if (accent == currentAccent) "✓" else ""
+                contentDescription = accent.label
+                minWidth = 0; minimumWidth = 0
+                setPadding(0, 0, 0, 0)
+                cornerRadius = dpToPx(22)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(accent.color)
+                strokeWidth = dpToPx(if (accent == currentAccent) 3 else 1)
+                strokeColor = android.content.res.ColorStateList.valueOf(
+                    if (accent == currentAccent) com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE)
+                    else com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOutline, Color.GRAY)
+                )
+                layoutParams = LinearLayout.LayoutParams(dpToPx(38), dpToPx(38)).apply {
+                    marginEnd = dpToPx(8)
+                }
+                setOnClickListener {
+                    selectedAccent = accent
+                    accentButtons.forEach { (choice, view) ->
+                        view.text = if (choice == accent) "✓" else ""
+                        view.strokeWidth = dpToPx(if (choice == accent) 3 else 1)
+                    }
+                }
+            }
+            accentButtons.add(accent to button)
+            accentRow.addView(button)
+        }
+        container.addView(accentRow)
+        heading("SLIDER STYLE")
+        val sliderGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        var selectedSlider = currentSlider
+        SliderStyle.entries.forEach { style ->
+            sliderGroup.addView(Chip(this).apply {
+                text = style.label; isCheckable = true; isChecked = style == currentSlider
+                setOnClickListener { selectedSlider = style }
+            })
+        }
+        container.addView(sliderGroup)
         val dialog = MaterialAlertDialogBuilder(this).setTitle("App appearance").setView(container)
-            .setPositiveButton("Apply") { _, _ -> ThemePaletteManager.setSelectedPalette(this, selectedTheme); ThemePaletteManager.setSelectedAccent(this, selectedAccent); recreate() }
+            .setPositiveButton("Apply") { _, _ ->
+                ThemePaletteManager.setSelectedPalette(this, selectedTheme)
+                ThemePaletteManager.setThemeMode(this, selectedMode)
+                ThemePaletteManager.setSelectedAccent(this, selectedAccent)
+                ThemePaletteManager.setSliderStyle(this, selectedSlider)
+                recreate()
+            }
             .setNegativeButton("Cancel", null).create()
         dialog.show()
         ThemePaletteManager.applyDialogGlassBlur(dialog)
+    }
+
+    private fun applySliderStyle(root: ViewGroup) {
+        val style = ThemePaletteManager.getSliderStyle(this)
+        val (track, thumb) = when (style) {
+            SliderStyle.MATERIAL -> dpToPx(4) to dpToPx(10)
+            SliderStyle.THICK -> dpToPx(9) to dpToPx(12)
+            SliderStyle.SLIM -> dpToPx(2) to dpToPx(8)
+        }
+        for (i in 0 until root.childCount) {
+            val child = root.getChildAt(i)
+            if (child is Slider) {
+                child.trackHeight = track
+                child.thumbRadius = thumb
+                child.thumbStrokeWidth = dpToPx(if (style == SliderStyle.SLIM) 1 else 2)
+            }
+            if (child is ViewGroup) applySliderStyle(child)
+        }
+    }
+
+    private fun styleBottomNavigation() {
+        bottomNavigation.apply {
+            labelVisibilityMode = com.google.android.material.bottomnavigation.LabelVisibilityMode.LABEL_VISIBILITY_LABELED
+            itemIconSize = dpToPx(23)
+            itemPaddingTop = dpToPx(8)
+            itemPaddingBottom = dpToPx(8)
+            itemActiveIndicatorEnabled = true
+            itemActiveIndicatorColor = android.content.res.ColorStateList.valueOf(
+                com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorPrimaryContainer, 0x33FFFFFF)
+            )
+            elevation = dpToPx(10).toFloat()
+        }
     }
 
     private fun buildAppSettingsCard() {

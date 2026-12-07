@@ -1,3 +1,9 @@
+## v1.6.1 (2026-12-08)
+- Added independent Light and Dark appearance modes for all three app themes.
+- Replaced accent-name chips with selectable circular colour swatches.
+- Added global Material, Thick and Slim slider styles.
+- Redesigned the bottom navigation as a rounded floating bar with selected-state indicator and refreshed plump icons.
+
 ## v1.6.0 (2026-12-08)
 - Fixed dock preview icon layering so the foreground toggle visibly changes which layer is on top.
 - Added app-only UI density and font-size controls in About; system DPI and font scale are untouched.

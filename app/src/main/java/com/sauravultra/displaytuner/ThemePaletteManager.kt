@@ -64,6 +64,7 @@ object ThemePaletteManager {
             AppPalette.FLUID_GLASS -> {
                 orbTop.visibility = View.VISIBLE
                 orbBottom.visibility = View.VISIBLE
+                backdropLayer.setBackgroundColor(resolveColor(activity, com.google.android.material.R.attr.colorSurface))
                 val top = resolveColor(activity, com.google.android.material.R.attr.colorPrimaryContainer)
                 val bottom = resolveColor(activity, com.google.android.material.R.attr.colorSecondaryContainer)
                 orbTop.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(top, 0x00000000)).apply { shape = GradientDrawable.OVAL }
