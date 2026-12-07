@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.4.0
+- **ColorOS 17 Launcher • Home Screen Blur Dock (No Root / No Shizuku):**
+  - Renders a customizable Liquid Glass / Frosted capsule dock background behind your Home Screen dock area using the existing Accessibility Service (`TYPE_ACCESSIBILITY_OVERLAY`) with pass-through touches.
+  - **Smart Home Detection:** Automatically shows only on your active Home Launcher (`com.android.launcher` / ColorOS / OxygenOS / custom default launcher) and hides inside other apps, Lock Screen, Keyboard, Notification Shade/Control Center, Launcher Settings, and Landscape.
+  - **Full Glass Customization:** Choose styles (*Liquid Glass*, *Frosted Dark*, *Frosted Light*, *Accent Glass*), tune **Opacity** (`0%–84%`), **Glass Blur Behind** (`0–36 px`, Android 12+), **Dock Height** (`56–112 dp`), **Bottom Offset** (`0–48 dp`), **Side Margin** (`0–40 dp`), **Corner Radius** (`8–40 dp`), and **Luminous Glass Border Rim**, plus a **Preview Here (6s)** button, **Reset Dock**, and a new **Blur Dock** Quick Settings tile.
+  - **Quick Launcher Shortcuts:** Direct 1-tap buttons to open **Home Settings** and **Default Home App**.
+- **ColorOS 17 Launcher Extras (With Shizuku):**
+  - **Launcher Animation Speed Tuner:** Fine-tune `window_animation_scale`, `transition_animation_scale`, and `animator_duration_scale` (including `0.65x`, `0.75x`, `0.85x`, `1.25x`, or `Off`) with **Reset (1.00x)**.
+  - **1-Tap Restart Launcher:** Force-stop and refresh your active ColorOS Launcher after DPI/Font changes without rebooting, plus **Inspect Launcher Keys** diagnostics.
+- **Master Reset:** Updated **Master Reset All Changes** to also revert **Home Blur Dock** and **Launcher Animation Speed**.
+
 ## v1.3.0
 - **Force Network Mode (3G / 4G / 5G for Jio & Dual-SIM):**
   - **With Shizuku Tab:** 1-tap switching between **5G Only (NR)**, **5G + 4G**, **4G Only (LTE)**, **3G Only**, and **Auto (Default)** per SIM slot (`SIM 1` / `SIM 2` with live carrier readout) using `cmd phone set-allowed-network-types-for-users`, plus automatic original-bitmask backup for **Reset Auto** (and **Master Reset All Changes**), and a 1-tap **Open Hidden RadioInfo (4636)** launcher.

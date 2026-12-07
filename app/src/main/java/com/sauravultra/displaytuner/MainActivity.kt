@@ -73,6 +73,25 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnGrantSecureViaShizuku: MaterialButton
     private lateinit var btnCopyAdb: MaterialButton
 
+    private lateinit var tvDockOverlayState: TextView
+    private lateinit var switchDockEnabled: MaterialSwitch
+    private lateinit var chipsDockStyle: ChipGroup
+    private lateinit var tvDockOpacity: TextView
+    private lateinit var sliderDockOpacity: Slider
+    private lateinit var tvDockBlur: TextView
+    private lateinit var sliderDockBlur: Slider
+    private lateinit var tvDockHeight: TextView
+    private lateinit var sliderDockHeight: Slider
+    private lateinit var tvDockBottomOffset: TextView
+    private lateinit var sliderDockBottomOffset: Slider
+    private lateinit var tvDockMargin: TextView
+    private lateinit var sliderDockMargin: Slider
+    private lateinit var tvDockCornerRadius: TextView
+    private lateinit var sliderDockCornerRadius: Slider
+    private lateinit var switchDockBorder: MaterialSwitch
+    private lateinit var switchDockHomeOnly: MaterialSwitch
+    private lateinit var switchDockAutoHideLandscape: MaterialSwitch
+
     private lateinit var tvStatusBarOverlayState: TextView
     private lateinit var switchStatusBarEnabled: MaterialSwitch
     private lateinit var chipsStatusBarStyle: ChipGroup
@@ -98,6 +117,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sliderFontWeight: Slider
     private lateinit var chipsFontWeight: ChipGroup
 
+    private lateinit var tvAnimScaleStatus: TextView
+    private lateinit var sliderAnimScale: Slider
+    private lateinit var chipsAnimScale: ChipGroup
+
     private lateinit var tvFontPreviewName: TextView
     private lateinit var tvFontPreviewSample: TextView
     private lateinit var layoutProfiles: LinearLayout
@@ -115,6 +138,7 @@ class MainActivity : AppCompatActivity() {
     private var lastSnapshot: DisplaySnapshot? = null
     private var suppressDpiTextWatcher = false
     private var suppressStatusBarEvents = false
+    private var suppressDockEvents = false
     private var previewFontFile: File? = null
     private var pendingOtaApkFile: File? = null
 
@@ -257,6 +281,25 @@ class MainActivity : AppCompatActivity() {
         btnGrantSecureViaShizuku = findViewById(R.id.btnGrantSecureViaShizuku)
         btnCopyAdb = findViewById(R.id.btnCopyAdb)
 
+        tvDockOverlayState = findViewById(R.id.tvDockOverlayState)
+        switchDockEnabled = findViewById(R.id.switchDockEnabled)
+        chipsDockStyle = findViewById(R.id.chipsDockStyle)
+        tvDockOpacity = findViewById(R.id.tvDockOpacity)
+        sliderDockOpacity = findViewById(R.id.sliderDockOpacity)
+        tvDockBlur = findViewById(R.id.tvDockBlur)
+        sliderDockBlur = findViewById(R.id.sliderDockBlur)
+        tvDockHeight = findViewById(R.id.tvDockHeight)
+        sliderDockHeight = findViewById(R.id.sliderDockHeight)
+        tvDockBottomOffset = findViewById(R.id.tvDockBottomOffset)
+        sliderDockBottomOffset = findViewById(R.id.sliderDockBottomOffset)
+        tvDockMargin = findViewById(R.id.tvDockMargin)
+        sliderDockMargin = findViewById(R.id.sliderDockMargin)
+        tvDockCornerRadius = findViewById(R.id.tvDockCornerRadius)
+        sliderDockCornerRadius = findViewById(R.id.sliderDockCornerRadius)
+        switchDockBorder = findViewById(R.id.switchDockBorder)
+        switchDockHomeOnly = findViewById(R.id.switchDockHomeOnly)
+        switchDockAutoHideLandscape = findViewById(R.id.switchDockAutoHideLandscape)
+
         tvStatusBarOverlayState = findViewById(R.id.tvStatusBarOverlayState)
         switchStatusBarEnabled = findViewById(R.id.switchStatusBarEnabled)
         chipsStatusBarStyle = findViewById(R.id.chipsStatusBarStyle)
@@ -282,6 +325,10 @@ class MainActivity : AppCompatActivity() {
         sliderFontWeight = findViewById(R.id.sliderFontWeight)
         chipsFontWeight = findViewById(R.id.chipsFontWeight)
 
+        tvAnimScaleStatus = findViewById(R.id.tvAnimScaleStatus)
+        sliderAnimScale = findViewById(R.id.sliderAnimScale)
+        chipsAnimScale = findViewById(R.id.chipsAnimScale)
+
         tvFontPreviewName = findViewById(R.id.tvFontPreviewName)
         tvFontPreviewSample = findViewById(R.id.tvFontPreviewSample)
         layoutProfiles = findViewById(R.id.layoutProfiles)
@@ -303,6 +350,21 @@ class MainActivity : AppCompatActivity() {
                 isCheckable = true
                 isChecked = mode == selectedNetworkMode
                 setOnClickListener { selectedNetworkMode = mode }
+            })
+        }
+
+        DockGlassStyle.entries.forEach { style ->
+            chipsDockStyle.addView(Chip(this).apply {
+                id = View.generateViewId()
+                tag = style.id
+                text = style.label
+                isCheckable = true
+                setOnClickListener {
+                    if (!suppressDockEvents) {
+                        val cur = LauncherDockPrefs.load(this@MainActivity)
+                        LauncherDockPrefs.save(this@MainActivity, cur.copy(style = style))
+                    }
+                }
             })
         }
 
@@ -354,6 +416,21 @@ class MainActivity : AppCompatActivity() {
                 setOnClickListener {
                     sliderFontWeight.value = weight.toFloat()
                     updateFontWeightLabel(weight)
+                }
+            })
+        }
+
+        listOf(0.0f, 0.50f, 0.65f, 0.75f, 0.85f, 1.00f, 1.25f).forEach { scale ->
+            chipsAnimScale.addView(Chip(this).apply {
+                text = if (scale == 0f) "Off" else String.format(Locale.US, "%.2fx", scale)
+                setOnClickListener {
+                    val pct = (((scale * 100f) / 5f).roundToInt() * 5).coerceIn(0, 150)
+                    sliderAnimScale.value = pct.toFloat()
+                    tvAnimScaleStatus.text = String.format(
+                        Locale.US,
+                        "Target Speed: %.2fx (tap Apply Speed)",
+                        pct / 100f
+                    )
                 }
             })
         }
@@ -655,6 +732,120 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnInspectColorOsKeys).setOnClickListener {
             inspectColorOsSettings()
         }
+
+        findViewById<MaterialButton>(R.id.btnDockAccessibility).setOnClickListener {
+            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                .onFailure { toast("Could not open Accessibility Settings.") }
+        }
+        findViewById<MaterialButton>(R.id.btnOpenLauncherPrefs).setOnClickListener {
+            if (!LauncherExtrasHelper.openLauncherPreferences(this)) {
+                toast("Could not open Launcher Settings.")
+            }
+        }
+        findViewById<MaterialButton>(R.id.btnOpenDefaultHome).setOnClickListener {
+            if (!LauncherExtrasHelper.openDefaultHomeSettings(this)) {
+                toast("Could not open Default Home Settings.")
+            }
+        }
+        switchDockEnabled.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressDockEvents) return@setOnCheckedChangeListener
+            updateDockConfig { it.copy(enabled = isChecked) }
+            if (isChecked && !StatusBarOverlayPrefs.isAccessibilityEnabled(this)) {
+                toast("Enable 'ColorOS Status Bar & Dock Overlay' in Accessibility Settings.")
+            }
+            refreshStatusUi()
+        }
+        sliderDockOpacity.addOnChangeListener { _, value, fromUser ->
+            val pct = value.roundToInt()
+            tvDockOpacity.text = "Dock Tint Opacity: $pct%"
+            if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(opacityPercent = pct) }
+        }
+        sliderDockBlur.addOnChangeListener { _, value, fromUser ->
+            val blur = value.roundToInt()
+            tvDockBlur.text = "Dock Glass Blur Behind: $blur px (Android 12+)"
+            if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(blurRadius = blur) }
+        }
+        sliderDockHeight.addOnChangeListener { _, value, fromUser ->
+            val h = value.roundToInt()
+            tvDockHeight.text = "Dock Pill Height: $h dp"
+            if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(heightDp = h) }
+        }
+        sliderDockBottomOffset.addOnChangeListener { _, value, fromUser ->
+            val off = value.roundToInt()
+            tvDockBottomOffset.text = "Bottom Offset (above gesture bar): $off dp"
+            if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(bottomOffsetDp = off) }
+        }
+        sliderDockMargin.addOnChangeListener { _, value, fromUser ->
+            val margin = value.roundToInt()
+            tvDockMargin.text = "Side Margin: $margin dp"
+            if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(horizontalMarginDp = margin) }
+        }
+        sliderDockCornerRadius.addOnChangeListener { _, value, fromUser ->
+            val radius = value.roundToInt()
+            tvDockCornerRadius.text = "Corner Radius: $radius dp"
+            if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(cornerRadiusDp = radius) }
+        }
+        switchDockBorder.setOnCheckedChangeListener { _, isChecked ->
+            if (!suppressDockEvents) updateDockConfig { it.copy(glassBorder = isChecked) }
+        }
+        switchDockHomeOnly.setOnCheckedChangeListener { _, isChecked ->
+            if (!suppressDockEvents) updateDockConfig { it.copy(homeScreenOnly = isChecked) }
+        }
+        switchDockAutoHideLandscape.setOnCheckedChangeListener { _, isChecked ->
+            if (!suppressDockEvents) updateDockConfig { it.copy(autoHideLandscape = isChecked) }
+        }
+        findViewById<MaterialButton>(R.id.btnPreviewDock).setOnClickListener {
+            if (!StatusBarOverlayPrefs.isAccessibilityEnabled(this)) {
+                toast("Enable Accessibility Service first to preview live overlay.")
+                return@setOnClickListener
+            }
+            if (StatusBarOverlayService.previewDockTemporarily(6000L)) {
+                toast("Showing live Dock overlay here for 6 seconds...")
+            } else {
+                toast("Accessibility Service is still connecting; try again in a second.")
+            }
+        }
+        findViewById<MaterialButton>(R.id.btnResetDock).setOnClickListener {
+            LauncherDockPrefs.reset(this)
+            syncDockOverlayUi()
+            refreshStatusUi()
+            toast("Reset launcher blur dock.")
+        }
+
+        sliderAnimScale.addOnChangeListener { _, value, fromUser ->
+            if (fromUser) {
+                tvAnimScaleStatus.text = String.format(
+                    Locale.US,
+                    "Target Speed: %.2fx (tap Apply Speed)",
+                    value.roundToInt() / 100f
+                )
+            }
+        }
+        findViewById<MaterialButton>(R.id.btnApplyAnimScale).setOnClickListener {
+            val scale = sliderAnimScale.value.roundToInt() / 100f
+            LauncherExtrasHelper.applyAnimationScale(this, scale, shellService)
+                .onSuccess {
+                    toast(String.format(Locale.US, "Applied animation speed %.2fx", scale))
+                    syncAnimationScaleUi()
+                }
+                .onFailure { toast(it.message ?: "Failed to update animation speed.") }
+        }
+        findViewById<MaterialButton>(R.id.btnResetAnimScale).setOnClickListener {
+            LauncherExtrasHelper.applyAnimationScale(this, 1.0f, shellService)
+                .onSuccess {
+                    toast("Reset launcher animation speed to 1.00x.")
+                    syncAnimationScaleUi()
+                }
+                .onFailure { toast(it.message ?: "Failed to reset animation speed.") }
+        }
+        findViewById<MaterialButton>(R.id.btnRestartLauncher).setOnClickListener {
+            LauncherExtrasHelper.restartLauncher(this, shellService)
+                .onSuccess { pkg -> toast("Restarted $pkg") }
+                .onFailure { toast(it.message ?: "Could not restart launcher.") }
+        }
+        findViewById<MaterialButton>(R.id.btnInspectLauncherKeys).setOnClickListener {
+            inspectLauncherSettings()
+        }
     }
 
     private fun showThemePaletteDialog() {
@@ -917,9 +1108,70 @@ class MainActivity : AppCompatActivity() {
         sliderFontWeight.value = snappedWeight.toFloat()
         updateFontWeightLabel(snappedWeight)
 
+        syncDockOverlayUi()
         syncStatusBarOverlayUi()
+        syncAnimationScaleUi()
         StatusBarOverlayService.refreshIfRunning()
         refreshStatusUi()
+    }
+
+    private fun syncDockOverlayUi() {
+        val cfg = LauncherDockPrefs.load(this)
+        suppressDockEvents = true
+        try {
+            switchDockEnabled.isChecked = cfg.enabled
+
+            val snappedOpacity = ((cfg.opacityPercent / 2f).roundToInt() * 2).coerceIn(0, 84)
+            sliderDockOpacity.value = snappedOpacity.toFloat()
+            tvDockOpacity.text = "Dock Tint Opacity: $snappedOpacity%"
+
+            val snappedBlur = ((cfg.blurRadius / 2f).roundToInt() * 2).coerceIn(0, 36)
+            sliderDockBlur.value = snappedBlur.toFloat()
+            tvDockBlur.text = "Dock Glass Blur Behind: $snappedBlur px (Android 12+)"
+
+            val snappedHeight = ((cfg.heightDp / 2f).roundToInt() * 2).coerceIn(56, 112)
+            sliderDockHeight.value = snappedHeight.toFloat()
+            tvDockHeight.text = "Dock Pill Height: $snappedHeight dp"
+
+            val snappedOffset = ((cfg.bottomOffsetDp / 2f).roundToInt() * 2).coerceIn(0, 48)
+            sliderDockBottomOffset.value = snappedOffset.toFloat()
+            tvDockBottomOffset.text = "Bottom Offset (above gesture bar): $snappedOffset dp"
+
+            val snappedMargin = ((cfg.horizontalMarginDp / 2f).roundToInt() * 2).coerceIn(0, 40)
+            sliderDockMargin.value = snappedMargin.toFloat()
+            tvDockMargin.text = "Side Margin: $snappedMargin dp"
+
+            val snappedCorner = ((cfg.cornerRadiusDp / 2f).roundToInt() * 2).coerceIn(8, 40)
+            sliderDockCornerRadius.value = snappedCorner.toFloat()
+            tvDockCornerRadius.text = "Corner Radius: $snappedCorner dp"
+
+            switchDockBorder.isChecked = cfg.glassBorder
+            switchDockHomeOnly.isChecked = cfg.homeScreenOnly
+            switchDockAutoHideLandscape.isChecked = cfg.autoHideLandscape
+
+            for (i in 0 until chipsDockStyle.childCount) {
+                val chip = chipsDockStyle.getChildAt(i) as? Chip ?: continue
+                if (chip.tag == cfg.style.id) {
+                    chipsDockStyle.check(chip.id)
+                    break
+                }
+            }
+        } finally {
+            suppressDockEvents = false
+        }
+    }
+
+    private fun syncAnimationScaleUi() {
+        val anim = LauncherExtrasHelper.readAnimationScales(this)
+        val pct = (((anim.transitionScale * 100f) / 5f).roundToInt() * 5).coerceIn(0, 150)
+        sliderAnimScale.value = pct.toFloat()
+        tvAnimScaleStatus.text = String.format(
+            Locale.US,
+            "Win: %.2fx | Trans: %.2fx | Anim: %.2fx",
+            anim.windowScale,
+            anim.transitionScale,
+            anim.animatorScale
+        )
     }
 
     private fun syncStatusBarOverlayUi() {
@@ -974,6 +1226,22 @@ class MainActivity : AppCompatActivity() {
 
         val accEnabled = StatusBarOverlayPrefs.isAccessibilityEnabled(this)
         val sbEnabled = StatusBarOverlayPrefs.load(this).enabled
+        val dockEnabled = LauncherDockPrefs.load(this).enabled
+        val launcherSummary = LauncherExtrasHelper.getLauncherDisplaySummary(this)
+
+        tvDockOverlayState.text = buildString {
+            append("• Dock: ")
+            append(
+                when {
+                    !accEnabled -> "WAITING FOR ACCESSIBILITY"
+                    dockEnabled && StatusBarOverlayService.isRunning() -> "ACTIVE (Home Screen)"
+                    dockEnabled -> "ENABLED (connecting...)"
+                    else -> "OFF"
+                }
+            )
+            append("\n• Home: $launcherSummary")
+        }
+
         tvStatusBarOverlayState.text = buildString {
             append("• Accessibility Service: ")
             append(if (accEnabled) "ENABLED" else "NOT ENABLED")
@@ -1282,6 +1550,10 @@ class MainActivity : AppCompatActivity() {
         tvFontPreviewSample.typeface = Typeface.DEFAULT
     }
 
+    private inline fun updateDockConfig(transform: (LauncherDockConfig) -> LauncherDockConfig) {
+        LauncherDockPrefs.save(this, transform(LauncherDockPrefs.load(this)))
+    }
+
     private fun confirmMasterReset() {
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("Master Reset All Changes?")
@@ -1290,13 +1562,24 @@ class MainActivity : AppCompatActivity() {
                     "• Font Size → 1.00x\n" +
                     "• Font Weight → 0 (Default)\n" +
                     "• Display DPI → Stock\n" +
+                    "• Home Blur Dock → Off & Default\n" +
                     "• Status Bar Background → Off & Default\n" +
+                    "• Launcher Animation Speed → 1.00x\n" +
                     "• Network Mode → Auto (if Shizuku connected)\n" +
                     "• Preview Font → System Default"
             )
             .setPositiveButton("Reset All") { _, _ ->
                 resetPreviewFont()
+                LauncherDockPrefs.reset(this)
                 StatusBarOverlayPrefs.reset(this)
+                val animNote = if (shellService != null || DisplayTunerHelper.hasWriteSecureSettings(this)) {
+                    LauncherExtrasHelper.applyAnimationScale(this, 1.0f, shellService).fold(
+                        onSuccess = { "Animation Speed: Reset to 1.00x" },
+                        onFailure = { "Animation Speed: Skipped (${it.message})" }
+                    )
+                } else {
+                    "Animation Speed: Skipped (Shizuku not connected)"
+                }
                 val netNote = if (shellService != null) {
                     NetworkModeHelper.resetBothSlotsIfPossible(this, shellService).fold(
                         onSuccess = { "Network Mode: Reset to Auto" },
@@ -1307,7 +1590,9 @@ class MainActivity : AppCompatActivity() {
                 }
                 val report = DisplayTunerHelper.resetAll(this, shellService) +
                     listOf(
+                        "Home Blur Dock: Off & Default",
                         "Status Bar Background: Off & Default",
+                        animNote,
                         netNote,
                         "Preview Font: Reset to System Default"
                     )
@@ -1358,12 +1643,26 @@ class MainActivity : AppCompatActivity() {
             appendLine(sec.ifBlank { "(no matching keys)" })
         }
 
+        showDiagnosticsDialog("ColorOS 17 Keys", "ColorOS Keys", report)
+    }
+
+    private fun inspectLauncherSettings() {
+        LauncherExtrasHelper.inspectLauncherDiagnostics(this, shellService)
+            .onSuccess { report ->
+                showDiagnosticsDialog("ColorOS 17 Launcher Keys", "Launcher Keys", report)
+            }
+            .onFailure { err ->
+                toast(err.message ?: "Connect & authorize Shizuku first.")
+            }
+    }
+
+    private fun showDiagnosticsDialog(title: String, clipLabel: String, report: String) {
         val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle("ColorOS 17 Keys")
+            .setTitle(title)
             .setMessage(report)
             .setPositiveButton("Copy") { _, _ ->
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("ColorOS Keys", report))
+                cm.setPrimaryClip(ClipData.newPlainText(clipLabel, report))
                 toast("Copied diagnostics.")
             }
             .setNegativeButton("Close", null)

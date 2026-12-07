@@ -5,8 +5,8 @@ A modern **ColorOS 17 Liquid Glass** Android utility (non-root) for fine-grained
 ---
 
 ## Download & Install
-- **Direct APK (No `.zip`):** Download `ColorOSDisplayTuner-v1.3.0.apk` from **[Releases → Latest](../../releases/latest)** and tap to install (or update via the in-app **OTA** button if you are already on `v1.1.1+`).
-- **Upgrading from `v1.1.0` or earlier:** Because `v1.1.1+` uses a persistent release signing key instead of an ephemeral debug certificate, **uninstall `v1.1.0` or older once** before installing `v1.3.0`.
+- **Direct APK (No `.zip`):** Download `ColorOSDisplayTuner-v1.4.0.apk` from **[Releases → Latest](../../releases/latest)** and tap to install (or update via the in-app **OTA** button if you are already on `v1.1.1+`).
+- **Upgrading from `v1.1.0` or earlier:** Because `v1.1.1+` uses a persistent release signing key instead of an ephemeral debug certificate, **uninstall `v1.1.0` or older once** before installing `v1.4.0`.
 - **First-Time Sideload Tip on ColorOS 17:** If ColorOS's Package Installer pauses or fails on the first tap, ensure **Install unknown apps** is allowed for your browser/file manager (*Settings → Apps → Special app access → Install unknown apps*) and tap **Install anyway** if ColorOS Guard shows a scan prompt.
 
 ---
@@ -22,6 +22,7 @@ A modern **ColorOS 17 Liquid Glass** Android utility (non-root) for fine-grained
 ## Features
 
 ### Without Shizuku Tab (Standard Android)
+- **ColorOS 17 Launcher • Blur Dock Background (No Root / No Shizuku):** Uses the Accessibility Service (`TYPE_ACCESSIBILITY_OVERLAY`) with pass-through touches to render a customizable Liquid Glass / Frosted pill dock layer exclusively on your Home Launcher screen (automatically hiding inside apps, Lock Screen, Keyboard, Notification Shade, and Landscape). Includes styles (*Liquid Glass*, *Frosted Dark*, *Frosted Light*, *Accent Glass*), opacity (`0%–84%`), Android 12+ blur behind (`0–36 px`), height (`56–112 dp`), bottom offset (`0–48 dp`), side margin (`0–40 dp`), corner radius (`8–40 dp`), luminous glass border rim, **Preview Here (6s)**, **Reset Dock**, **Home Settings** / **Default Home** shortcuts, and a **Blur Dock** Quick Settings tile.
 - **Status Bar Background Overlay (All Apps & Launcher):** Uses an Accessibility Service (`TYPE_ACCESSIBILITY_OVERLAY`) with pass-through touches (so notification pull-down still works) to render a translucent/blurred bar across the status bar strip in all apps and the ColorOS launcher—no root or Shizuku required. Includes tint styles (*Dark Scrim*, *Gradient Fade*, *Accent Tint*, *Frosted Light*), opacity (`0%–90%`), Android 12+ glass blur (`0–40 px`), height offset (`-12dp` to `+16dp`), bottom hairline divider, auto-hide in fullscreen/landscape, **Reset Status Bar Background**, and a **Status Bar BG** Quick Settings tile. *(Note: On sideloaded APKs, open **Allow Restricted** → App Info → ⋮ → Allow restricted settings once before enabling Accessibility.)*
 - **Multilevel Font Size (`font_scale`):** Fine-grained scaling from `0.70x` to `1.50x` in `0.01x` increments using standard **Modify system settings** (`WRITE_SETTINGS`), plus quick chips and **Reset (1.00x)**.
 - **Custom Font Preview (`.ttf` / `.otf`):** Load local font files via Android's document picker to preview them at your exact scale and weight (`'wght'` axis for variable fonts), plus **Reset** and a shortcut to ColorOS Display Settings.
@@ -30,11 +31,12 @@ A modern **ColorOS 17 Liquid Glass** Android utility (non-root) for fine-grained
 ### With Shizuku Tab (or ADB `WRITE_SECURE_SETTINGS`)
 - **Specific DPI (Display Density):** Set any exact DPI (`200`–`800`), adjust with `-10` / `-1` / `+1` / `+10` steppers, view live calculated smallest-width (`swXXXdp`), protect against unusable DPIs with a **15-second auto-revert safety dialog**, and **Reset Stock** anytime.
 - **Multilevel Font Weight / Thickness (`font_weight_adjustment`):** Fine steps from `-200` to `+400` (Thin → Heavy) with **Reset (0)**.
+- **ColorOS 17 Launcher Extras:** Fine-tune `window` / `transition` / `animator` animation speeds (`0x`, `0.50x`, `0.65x`, `0.75x`, `0.85x`, `1.00x`, `1.25x`), **Restart Launcher** in 1 tap after DPI/font changes, and **Inspect Keys** for active ColorOS launcher settings.
 - **Force Network Mode (3G / 4G / 5G • Jio & Dual SIM):** 1-tap switching per SIM slot (`SIM 1` / `SIM 2`) between **5G Only (NR)**, **5G + 4G**, **4G Only (LTE)**, **3G Only**, and **Auto (Default)** via `cmd phone`, plus **Open Hidden RadioInfo (4636)** and **Reset Auto**. *(Jio uses 4G LTE + 5G NR only with no 3G towers—selecting 3G Only on Jio gives No Service until reset.)*
 - **ColorOS 17 Settings Diagnostics:** Inspect active `font`, `density`, and `oplus` keys on your ROM.
 
 ### Shared Controls & Design
-- **Master Reset All Changes:** One-tap button at the top to revert **Font Size → `1.00x`**, **Font Weight → `0`**, **Display DPI → Stock**, and **Preview Font → System Default**.
+- **Master Reset All Changes:** One-tap button at the top to revert **Font Size → `1.00x`**, **Font Weight → `0`**, **Display DPI → Stock**, **Home Blur Dock → Off & Default**, **Status Bar Background → Off & Default**, **Launcher Animation Speed → `1.00x`**, **Network Mode → Auto**, and **Preview Font → System Default**.
 - **Saved Profiles:** Save and apply `(DPI, Font Scale, Font Weight)` combinations with one tap.
 - **Liquid Glass Blur UI & Theme Palettes:** Frosted translucent cards, `RenderEffect` blurred backdrop & dialog blur (Android 12+), floating pill tabs, **System / Light / Dark** appearance modes, **6 palettes** (*Dynamic Monet*, *ColorOS Aqua*, *Oxygen Emerald*, *Sunset Amber*, *Violet Nebula*, *Monochrome Slate*), and a blurred Liquid Glass adaptive + monochrome icon.
 - **In-App OTA Updater:** Automatically checks `update.json` on GitHub Releases, displays changelogs, downloads with a live progress bar, and installs via Android's `PackageInstaller.Session` API or **Shizuku 1-Tap Install**.

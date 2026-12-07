@@ -3,7 +3,8 @@
     <string name="app_name">ColorOS Display &amp; Font Tuner</string>
     <string name="subtitle_non_root">Non-Root Display, DPI, Font Size &amp; Weight Controller</string>
     <string name="font_preview_sample">ColorOS 17 • Oxygen Style 12:34\n0123456789 AaBbCcDdEeFfGg\nThe quick brown fox jumps over the lazy dog.</string>
-    <string name="status_bar_service_label">Status Bar Background Overlay</string>
+    <string name="status_bar_service_label">ColorOS Status Bar &amp; Dock Overlay</string>
     <string name="tile_status_bar_label">Status Bar BG</string>
-    <string name="accessibility_service_desc">Draws a customizable translucent or blurred background layer across the status bar strip in all apps and the launcher without root or Shizuku. Does not read screen text or passwords.</string>
+    <string name="tile_launcher_dock_label">Blur Dock</string>
+    <string name="accessibility_service_desc">Draws a customizable translucent or blurred background layer across the status bar and home screen launcher dock without root or Shizuku. Does not read screen text or passwords.</string>
 </resources>
