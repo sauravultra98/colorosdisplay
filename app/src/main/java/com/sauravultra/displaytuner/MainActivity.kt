@@ -1653,7 +1653,12 @@ class MainActivity : AppCompatActivity() {
             }
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
-        featurePreviousButton = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+        featurePreviousButton = MaterialButton(this).apply {
+            cornerRadius = dpToPx(14)
+            strokeWidth = dpToPx(1)
+            strokeColor = android.content.res.ColorStateList.valueOf(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOutline, Color.GRAY))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorSurface, Color.DKGRAY))
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE))
             text = "‹"
             textSize = 24f
             minWidth = dpToPx(44); minimumWidth = dpToPx(44)
