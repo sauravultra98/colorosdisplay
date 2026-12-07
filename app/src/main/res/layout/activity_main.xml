@@ -397,7 +397,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="Dock Tint Opacity: 28%"
+                            android:text="Dock Tint Opacity: 26%"
                             android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                         <com.google.android.material.slider.Slider
@@ -405,15 +405,15 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:stepSize="2"
-                            android:value="28"
+                            android:value="26"
                             android:valueFrom="0"
-                            android:valueTo="84" />
+                            android:valueTo="90" />
 
                         <TextView
                             android:id="@+id/tvDockBlur"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Dock Glass Blur Behind: 12 px (Android 12+)"
+                            android:text="Dock Glass Blur (ColorOS 17): 72 px (Android 12+)"
                             android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                         <com.google.android.material.slider.Slider
@@ -421,9 +421,9 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:stepSize="2"
-                            android:value="12"
+                            android:value="72"
                             android:valueFrom="0"
-                            android:valueTo="36" />
+                            android:valueTo="150" />
 
                         <TextView
                             android:id="@+id/tvDockHeight"
@@ -438,14 +438,14 @@
                             android:layout_height="wrap_content"
                             android:stepSize="2"
                             android:value="84"
-                            android:valueFrom="56"
-                            android:valueTo="112" />
+                            android:valueFrom="20"
+                            android:valueTo="250" />
 
                         <TextView
                             android:id="@+id/tvDockBottomOffset"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Bottom Offset (above gesture bar): 18 dp"
+                            android:text="Bottom Offset (-250 to +250 dp): 18 dp"
                             android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                         <com.google.android.material.slider.Slider
@@ -454,14 +454,14 @@
                             android:layout_height="wrap_content"
                             android:stepSize="2"
                             android:value="18"
-                            android:valueFrom="0"
-                            android:valueTo="160" />
+                            android:valueFrom="-250"
+                            android:valueTo="250" />
 
                         <TextView
                             android:id="@+id/tvDockMargin"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Side Margin: 14 dp"
+                            android:text="Side Margin (-40 to +250 dp): 14 dp"
                             android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                         <com.google.android.material.slider.Slider
@@ -470,8 +470,8 @@
                             android:layout_height="wrap_content"
                             android:stepSize="2"
                             android:value="14"
-                            android:valueFrom="0"
-                            android:valueTo="40" />
+                            android:valueFrom="-40"
+                            android:valueTo="250" />
 
                         <TextView
                             android:id="@+id/tvDockCornerRadius"
@@ -486,8 +486,8 @@
                             android:layout_height="wrap_content"
                             android:stepSize="2"
                             android:value="28"
-                            android:valueFrom="8"
-                            android:valueTo="40" />
+                            android:valueFrom="0"
+                            android:valueTo="100" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchDockBorder"
@@ -502,6 +502,12 @@
                             android:text="Show Only on Home Screen Launcher" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchDockHideInAppDrawer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Hide in App Drawer / All Apps" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchDockAutoHideLandscape"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -512,7 +518,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:alpha="0.82"
-                            android:text="Tip: Non-root Accessibility overlays draw above launcher icons with pass-through touches. Keep Opacity ~20–32% and Blur ~6–14 px so dock icons stay crisp over your wallpaper, or use Glass Blur = 0 px with Luminous Rim for sharp frosted tinting."
+                            android:text="Note: After updating, re-toggle Accessibility Service once so App Drawer detection activates. Negative Bottom Offset shifts below bezel; +84..120 dp places the frosted pill above a bottom search bar."
                             android:textAppearance="?attr/textAppearanceBodySmall" />
 
                         <LinearLayout
@@ -636,7 +642,7 @@
                             android:id="@+id/tvStatusBarBlur"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Glass Blur Behind: 16 px (Android 12+)"
+                            android:text="Glass Blur Behind: 48 px (Android 12+)"
                             android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                         <com.google.android.material.slider.Slider
@@ -644,9 +650,9 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:stepSize="2"
-                            android:value="16"
+                            android:value="48"
                             android:valueFrom="0"
-                            android:valueTo="40" />
+                            android:valueTo="150" />
 
                         <TextView
                             android:id="@+id/tvStatusBarHeightOffset"
@@ -659,10 +665,10 @@
                             android:id="@+id/sliderStatusBarHeightOffset"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:stepSize="1"
+                            android:stepSize="2"
                             android:value="0"
-                            android:valueFrom="-12"
-                            android:valueTo="16" />
+                            android:valueFrom="-24"
+                            android:valueTo="250" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchStatusBarDivider"

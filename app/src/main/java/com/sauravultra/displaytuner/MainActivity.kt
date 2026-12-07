@@ -93,6 +93,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sliderDockCornerRadius: Slider
     private lateinit var switchDockBorder: MaterialSwitch
     private lateinit var switchDockHomeOnly: MaterialSwitch
+    private lateinit var switchDockHideInAppDrawer: MaterialSwitch
     private lateinit var switchDockAutoHideLandscape: MaterialSwitch
 
     private lateinit var tvStatusBarOverlayState: TextView
@@ -307,6 +308,7 @@ class MainActivity : AppCompatActivity() {
         sliderDockCornerRadius = findViewById(R.id.sliderDockCornerRadius)
         switchDockBorder = findViewById(R.id.switchDockBorder)
         switchDockHomeOnly = findViewById(R.id.switchDockHomeOnly)
+        switchDockHideInAppDrawer = findViewById(R.id.switchDockHideInAppDrawer)
         switchDockAutoHideLandscape = findViewById(R.id.switchDockAutoHideLandscape)
 
         tvStatusBarOverlayState = findViewById(R.id.tvStatusBarOverlayState)
@@ -771,7 +773,7 @@ class MainActivity : AppCompatActivity() {
         }
         sliderDockBlur.addOnChangeListener { _, value, fromUser ->
             val blur = value.roundToInt()
-            tvDockBlur.text = "Dock Glass Blur Behind: $blur px (Android 12+)"
+            tvDockBlur.text = "Dock Glass Blur (ColorOS 17): $blur px (Android 12+)"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(blurRadius = blur) }
         }
         sliderDockHeight.addOnChangeListener { _, value, fromUser ->
@@ -781,12 +783,13 @@ class MainActivity : AppCompatActivity() {
         }
         sliderDockBottomOffset.addOnChangeListener { _, value, fromUser ->
             val off = value.roundToInt()
-            tvDockBottomOffset.text = "Bottom Offset (above gesture bar): $off dp"
+            val sign = if (off > 0) "+" else ""
+            tvDockBottomOffset.text = "Bottom Offset (-250 to +250 dp): ${sign}${off} dp"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(bottomOffsetDp = off) }
         }
         sliderDockMargin.addOnChangeListener { _, value, fromUser ->
             val margin = value.roundToInt()
-            tvDockMargin.text = "Side Margin: $margin dp"
+            tvDockMargin.text = "Side Margin (-40 to +250 dp): $margin dp"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(horizontalMarginDp = margin) }
         }
         sliderDockCornerRadius.addOnChangeListener { _, value, fromUser ->
@@ -799,6 +802,9 @@ class MainActivity : AppCompatActivity() {
         }
         switchDockHomeOnly.setOnCheckedChangeListener { _, isChecked ->
             if (!suppressDockEvents) updateDockConfig { it.copy(homeScreenOnly = isChecked) }
+        }
+        switchDockHideInAppDrawer.setOnCheckedChangeListener { _, isChecked ->
+            if (!suppressDockEvents) updateDockConfig { it.copy(hideInAppDrawer = isChecked) }
         }
         switchDockAutoHideLandscape.setOnCheckedChangeListener { _, isChecked ->
             if (!suppressDockEvents) updateDockConfig { it.copy(autoHideLandscape = isChecked) }
@@ -1154,32 +1160,34 @@ class MainActivity : AppCompatActivity() {
         try {
             switchDockEnabled.isChecked = cfg.enabled
 
-            val snappedOpacity = ((cfg.opacityPercent / 2f).roundToInt() * 2).coerceIn(0, 84)
+            val snappedOpacity = ((cfg.opacityPercent / 2f).roundToInt() * 2).coerceIn(0, 90)
             sliderDockOpacity.value = snappedOpacity.toFloat()
             tvDockOpacity.text = "Dock Tint Opacity: $snappedOpacity%"
 
-            val snappedBlur = ((cfg.blurRadius / 2f).roundToInt() * 2).coerceIn(0, 36)
+            val snappedBlur = ((cfg.blurRadius / 2f).roundToInt() * 2).coerceIn(0, 150)
             sliderDockBlur.value = snappedBlur.toFloat()
-            tvDockBlur.text = "Dock Glass Blur Behind: $snappedBlur px (Android 12+)"
+            tvDockBlur.text = "Dock Glass Blur (ColorOS 17): $snappedBlur px (Android 12+)"
 
-            val snappedHeight = ((cfg.heightDp / 2f).roundToInt() * 2).coerceIn(56, 112)
+            val snappedHeight = ((cfg.heightDp / 2f).roundToInt() * 2).coerceIn(20, 250)
             sliderDockHeight.value = snappedHeight.toFloat()
             tvDockHeight.text = "Dock Pill Height: $snappedHeight dp"
 
-            val snappedOffset = ((cfg.bottomOffsetDp / 2f).roundToInt() * 2).coerceIn(0, 160)
+            val snappedOffset = ((cfg.bottomOffsetDp / 2f).roundToInt() * 2).coerceIn(-250, 250)
             sliderDockBottomOffset.value = snappedOffset.toFloat()
-            tvDockBottomOffset.text = "Bottom Offset (above gesture bar): $snappedOffset dp"
+            val sign = if (snappedOffset > 0) "+" else ""
+            tvDockBottomOffset.text = "Bottom Offset (-250 to +250 dp): ${sign}${snappedOffset} dp"
 
-            val snappedMargin = ((cfg.horizontalMarginDp / 2f).roundToInt() * 2).coerceIn(0, 40)
+            val snappedMargin = ((cfg.horizontalMarginDp / 2f).roundToInt() * 2).coerceIn(-40, 250)
             sliderDockMargin.value = snappedMargin.toFloat()
-            tvDockMargin.text = "Side Margin: $snappedMargin dp"
+            tvDockMargin.text = "Side Margin (-40 to +250 dp): $snappedMargin dp"
 
-            val snappedCorner = ((cfg.cornerRadiusDp / 2f).roundToInt() * 2).coerceIn(8, 40)
+            val snappedCorner = ((cfg.cornerRadiusDp / 2f).roundToInt() * 2).coerceIn(0, 100)
             sliderDockCornerRadius.value = snappedCorner.toFloat()
             tvDockCornerRadius.text = "Corner Radius: $snappedCorner dp"
 
             switchDockBorder.isChecked = cfg.glassBorder
             switchDockHomeOnly.isChecked = cfg.homeScreenOnly
+            switchDockHideInAppDrawer.isChecked = cfg.hideInAppDrawer
             switchDockAutoHideLandscape.isChecked = cfg.autoHideLandscape
 
             for (i in 0 until chipsDockStyle.childCount) {
@@ -1216,11 +1224,11 @@ class MainActivity : AppCompatActivity() {
             sliderStatusBarOpacity.value = snappedOpacity.toFloat()
             tvStatusBarOpacity.text = "Scrim Opacity: $snappedOpacity%"
 
-            val snappedBlur = ((cfg.blurRadius / 2f).roundToInt() * 2).coerceIn(0, 40)
+            val snappedBlur = ((cfg.blurRadius / 2f).roundToInt() * 2).coerceIn(0, 150)
             sliderStatusBarBlur.value = snappedBlur.toFloat()
             tvStatusBarBlur.text = "Glass Blur Behind: $snappedBlur px (Android 12+)"
 
-            val offset = cfg.heightOffsetDp.coerceIn(-12, 16)
+            val offset = ((cfg.heightOffsetDp / 2f).roundToInt() * 2).coerceIn(-24, 250)
             sliderStatusBarHeightOffset.value = offset.toFloat()
             val sign = if (offset > 0) "+" else ""
             tvStatusBarHeightOffset.text = "Height Offset: ${sign}${offset} dp"

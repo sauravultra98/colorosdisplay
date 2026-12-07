@@ -45,8 +45,8 @@ object StatusBarOverlayPrefs {
             enabled = sp.getBoolean(KEY_ENABLED, false),
             style = StatusBarStyle.fromId(sp.getString(KEY_STYLE, StatusBarStyle.DARK_SCRIM.id)),
             opacityPercent = sp.getInt(KEY_OPACITY, 32).coerceIn(0, 90),
-            blurRadius = sp.getInt(KEY_BLUR, 16).coerceIn(0, 40),
-            heightOffsetDp = sp.getInt(KEY_HEIGHT_OFFSET, 0).coerceIn(-12, 16),
+            blurRadius = sp.getInt(KEY_BLUR, 48).coerceIn(0, 150),
+            heightOffsetDp = sp.getInt(KEY_HEIGHT_OFFSET, 0).coerceIn(-24, 250),
             bottomDivider = sp.getBoolean(KEY_BOTTOM_DIVIDER, true),
             autoHideFullscreen = sp.getBoolean(KEY_AUTO_HIDE_FULLSCREEN, true),
             autoHideLandscape = sp.getBoolean(KEY_AUTO_HIDE_LANDSCAPE, true)
@@ -59,8 +59,8 @@ object StatusBarOverlayPrefs {
             .putBoolean(KEY_ENABLED, config.enabled)
             .putString(KEY_STYLE, config.style.id)
             .putInt(KEY_OPACITY, config.opacityPercent.coerceIn(0, 90))
-            .putInt(KEY_BLUR, config.blurRadius.coerceIn(0, 40))
-            .putInt(KEY_HEIGHT_OFFSET, config.heightOffsetDp.coerceIn(-12, 16))
+            .putInt(KEY_BLUR, config.blurRadius.coerceIn(0, 150))
+            .putInt(KEY_HEIGHT_OFFSET, config.heightOffsetDp.coerceIn(-24, 250))
             .putBoolean(KEY_BOTTOM_DIVIDER, config.bottomDivider)
             .putBoolean(KEY_AUTO_HIDE_FULLSCREEN, config.autoHideFullscreen)
             .putBoolean(KEY_AUTO_HIDE_LANDSCAPE, config.autoHideLandscape)

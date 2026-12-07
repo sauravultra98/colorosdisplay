@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Build
 
 enum class DockGlassStyle(val id: String, val label: String) {
+    COLOROS_FOLDER("folder", "ColorOS 17 Glass"),
     LIQUID_GLASS("liquid", "Liquid Glass"),
     FROSTED_DARK("dark", "Frosted Dark"),
     FROSTED_LIGHT("light", "Frosted Light"),
@@ -14,21 +15,22 @@ enum class DockGlassStyle(val id: String, val label: String) {
 
     companion object {
         fun fromId(id: String?): DockGlassStyle =
-            entries.firstOrNull { it.id == id } ?: LIQUID_GLASS
+            entries.firstOrNull { it.id == id } ?: COLOROS_FOLDER
     }
 }
 
 data class LauncherDockConfig(
     val enabled: Boolean = false,
-    val style: DockGlassStyle = DockGlassStyle.LIQUID_GLASS,
-    val opacityPercent: Int = 28,
-    val blurRadius: Int = 12,
+    val style: DockGlassStyle = DockGlassStyle.COLOROS_FOLDER,
+    val opacityPercent: Int = 26,
+    val blurRadius: Int = 72,
     val heightDp: Int = 84,
     val bottomOffsetDp: Int = 18,
     val horizontalMarginDp: Int = 14,
     val cornerRadiusDp: Int = 28,
     val glassBorder: Boolean = true,
     val homeScreenOnly: Boolean = true,
+    val hideInAppDrawer: Boolean = true,
     val autoHideLandscape: Boolean = true
 )
 
@@ -44,6 +46,7 @@ object LauncherDockPrefs {
     private const val KEY_CORNER_RADIUS = "dock_corner_radius_dp"
     private const val KEY_GLASS_BORDER = "dock_glass_border"
     private const val KEY_HOME_ONLY = "dock_home_only"
+    private const val KEY_HIDE_APP_DRAWER = "dock_hide_app_drawer"
     private const val KEY_AUTO_HIDE_LANDSCAPE = "dock_auto_hide_landscape"
 
     private val KNOWN_COLOROS_LAUNCHERS = setOf(
@@ -57,15 +60,16 @@ object LauncherDockPrefs {
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return LauncherDockConfig(
             enabled = sp.getBoolean(KEY_ENABLED, false),
-            style = DockGlassStyle.fromId(sp.getString(KEY_STYLE, DockGlassStyle.LIQUID_GLASS.id)),
-            opacityPercent = sp.getInt(KEY_OPACITY, 28).coerceIn(0, 85),
-            blurRadius = sp.getInt(KEY_BLUR, 12).coerceIn(0, 36),
-            heightDp = sp.getInt(KEY_HEIGHT, 84).coerceIn(56, 112),
-            bottomOffsetDp = sp.getInt(KEY_BOTTOM_OFFSET, 18).coerceIn(0, 160),
-            horizontalMarginDp = sp.getInt(KEY_HORIZONTAL_MARGIN, 14).coerceIn(0, 40),
-            cornerRadiusDp = sp.getInt(KEY_CORNER_RADIUS, 28).coerceIn(8, 40),
+            style = DockGlassStyle.fromId(sp.getString(KEY_STYLE, DockGlassStyle.COLOROS_FOLDER.id)),
+            opacityPercent = sp.getInt(KEY_OPACITY, 26).coerceIn(0, 90),
+            blurRadius = sp.getInt(KEY_BLUR, 72).coerceIn(0, 150),
+            heightDp = sp.getInt(KEY_HEIGHT, 84).coerceIn(20, 250),
+            bottomOffsetDp = sp.getInt(KEY_BOTTOM_OFFSET, 18).coerceIn(-250, 250),
+            horizontalMarginDp = sp.getInt(KEY_HORIZONTAL_MARGIN, 14).coerceIn(-40, 250),
+            cornerRadiusDp = sp.getInt(KEY_CORNER_RADIUS, 28).coerceIn(0, 100),
             glassBorder = sp.getBoolean(KEY_GLASS_BORDER, true),
             homeScreenOnly = sp.getBoolean(KEY_HOME_ONLY, true),
+            hideInAppDrawer = sp.getBoolean(KEY_HIDE_APP_DRAWER, true),
             autoHideLandscape = sp.getBoolean(KEY_AUTO_HIDE_LANDSCAPE, true)
         )
     }
@@ -75,14 +79,15 @@ object LauncherDockPrefs {
             .edit()
             .putBoolean(KEY_ENABLED, config.enabled)
             .putString(KEY_STYLE, config.style.id)
-            .putInt(KEY_OPACITY, config.opacityPercent.coerceIn(0, 85))
-            .putInt(KEY_BLUR, config.blurRadius.coerceIn(0, 36))
-            .putInt(KEY_HEIGHT, config.heightDp.coerceIn(56, 112))
-            .putInt(KEY_BOTTOM_OFFSET, config.bottomOffsetDp.coerceIn(0, 160))
-            .putInt(KEY_HORIZONTAL_MARGIN, config.horizontalMarginDp.coerceIn(0, 40))
-            .putInt(KEY_CORNER_RADIUS, config.cornerRadiusDp.coerceIn(8, 40))
+            .putInt(KEY_OPACITY, config.opacityPercent.coerceIn(0, 90))
+            .putInt(KEY_BLUR, config.blurRadius.coerceIn(0, 150))
+            .putInt(KEY_HEIGHT, config.heightDp.coerceIn(20, 250))
+            .putInt(KEY_BOTTOM_OFFSET, config.bottomOffsetDp.coerceIn(-250, 250))
+            .putInt(KEY_HORIZONTAL_MARGIN, config.horizontalMarginDp.coerceIn(-40, 250))
+            .putInt(KEY_CORNER_RADIUS, config.cornerRadiusDp.coerceIn(0, 100))
             .putBoolean(KEY_GLASS_BORDER, config.glassBorder)
             .putBoolean(KEY_HOME_ONLY, config.homeScreenOnly)
+            .putBoolean(KEY_HIDE_APP_DRAWER, config.hideInAppDrawer)
             .putBoolean(KEY_AUTO_HIDE_LANDSCAPE, config.autoHideLandscape)
             .apply()
         StatusBarOverlayService.refreshIfRunning()
@@ -121,17 +126,21 @@ object LauncherDockPrefs {
         style: DockGlassStyle,
         opacityPercent: Int
     ): IntArray {
-        val baseAlpha = ((opacityPercent / 100f) * 255f).toInt().coerceIn(0, 220)
-        val topAlpha = (baseAlpha + 16).coerceIn(0, 230)
-        val bottomAlpha = (baseAlpha * 0.78f).toInt().coerceIn(0, 220)
+        val baseAlpha = ((opacityPercent / 100f) * 255f).toInt().coerceIn(0, 230)
+        val topAlpha = (baseAlpha + 12).coerceIn(0, 235)
+        val bottomAlpha = (baseAlpha * 0.82f).toInt().coerceIn(0, 230)
 
         return when (style) {
+            DockGlassStyle.COLOROS_FOLDER -> intArrayOf(
+                Color.argb(topAlpha, 96, 102, 114),
+                Color.argb(bottomAlpha, 56, 62, 74)
+            )
             DockGlassStyle.LIQUID_GLASS -> intArrayOf(
                 Color.argb(topAlpha, 255, 255, 255),
                 Color.argb(bottomAlpha, 226, 236, 248)
             )
             DockGlassStyle.FROSTED_DARK -> intArrayOf(
-                Color.argb(topAlpha, 28, 32, 42),
+                Color.argb(topAlpha, 24, 28, 38),
                 Color.argb(bottomAlpha, 12, 16, 24)
             )
             DockGlassStyle.FROSTED_LIGHT -> intArrayOf(
@@ -154,11 +163,25 @@ object LauncherDockPrefs {
         }
     }
 
+    fun resolveBlurTintColor(context: Context, style: DockGlassStyle, opacityPercent: Int): Int {
+        val alpha = ((opacityPercent / 100f) * 140f).toInt().coerceIn(0, 150)
+        return when (style) {
+            DockGlassStyle.COLOROS_FOLDER -> Color.argb(alpha, 72, 78, 92)
+            DockGlassStyle.FROSTED_DARK -> Color.argb(alpha, 16, 20, 28)
+            DockGlassStyle.LIQUID_GLASS, DockGlassStyle.FROSTED_LIGHT -> Color.argb(alpha, 242, 246, 252)
+            DockGlassStyle.ACCENT_GLASS -> {
+                val c = resolveGradientColors(context, style, opacityPercent).first()
+                Color.argb(alpha, Color.red(c), Color.green(c), Color.blue(c))
+            }
+        }
+    }
+
     fun resolveBorderColor(style: DockGlassStyle): Int {
         return when (style) {
-            DockGlassStyle.FROSTED_DARK -> Color.argb(82, 255, 255, 255)
-            DockGlassStyle.LIQUID_GLASS, DockGlassStyle.FROSTED_LIGHT -> Color.argb(135, 255, 255, 255)
-            DockGlassStyle.ACCENT_GLASS -> Color.argb(115, 255, 255, 255)
+            DockGlassStyle.COLOROS_FOLDER -> Color.argb(68, 255, 255, 255)
+            DockGlassStyle.FROSTED_DARK -> Color.argb(60, 255, 255, 255)
+            DockGlassStyle.LIQUID_GLASS, DockGlassStyle.FROSTED_LIGHT -> Color.argb(95, 255, 255, 255)
+            DockGlassStyle.ACCENT_GLASS -> Color.argb(82, 255, 255, 255)
         }
     }
 }

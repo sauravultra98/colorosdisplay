@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.2
+- **ColorOS 17 Folder-Style Blur & Tint Preset:** Added **ColorOS 17 Glass** preset (smoky neutral frosted glass like ColorOS folders) and integrated Android/ColorOS rounded **`BackgroundBlurDrawable`** hardware blur (`0–150 px`, default `72 px`) with automatic `FLAG_BLUR_BEHIND` fallback.
+- **Hide in App Drawer / All Apps Only Home Visibility:** Enabled Launcher hierarchy inspection (`canRetrieveWindowContent="true"`) strictly for the active Launcher so the Dock automatically hides when opening the **App Drawer** (*All / Categories* tabs, A–Z index, scrollable app grid) or Recents/Search and stays visible only on the **Home Screen**. *(Re-toggle Accessibility Service once after updating so App Drawer detection activates.)*
+- **Expanded Slider Units (up to 250 + Negative Values):**
+  - Dock Bottom Offset: `-250` to `+250 dp`
+  - Dock Side Margin: `-40` to `+250 dp`
+  - Dock Pill Height: `20` to `250 dp`
+  - Dock Blur: `0` to `150 px`, Corner Radius: `0` to `100 dp`
+  - Status Bar Height Offset: `-24` to `+250 dp`, Blur: `0` to `150 px`
+
 ## v1.4.1
 - **Fix Home Screen Blur Dock Blinking / Auto-Hiding:**
   - Ignored self-overlay `TYPE_ACCESSIBILITY_OVERLAY` window-state events so the Dock no longer overwrites foreground launcher detection and disappears after blinking.
