@@ -12,7 +12,7 @@
         <item name="colorSurface">#F5F7FC</item><item name="colorSurfaceContainer">#E9EEF7</item>
         <item name="colorSurfaceContainerHigh">#E1E8F2</item><item name="colorSurfaceVariant">#DDE4EF</item>
         <item name="android:windowBackground">@color/fluid_background</item>
-        <item name="colorBackground">#F5F7FC</item>
+        <item name="android:colorBackground">#F5F7FC</item>
         <item name="colorOnBackground">#18202B</item>
         <item name="colorOnSurface">#18202B</item>
         <item name="colorOnSurfaceVariant">#596579</item>
@@ -30,7 +30,7 @@
         <item name="colorSurface">#151923</item><item name="colorSurfaceContainer">#202735</item>
         <item name="colorSurfaceContainerHigh">#2A3343</item><item name="colorSurfaceVariant">#354052</item>
         <item name="android:windowBackground">#151923</item>
-        <item name="colorBackground">#151923</item>
+        <item name="android:colorBackground">#151923</item>
         <item name="colorOnBackground">#F4F6FA</item>
         <item name="colorOnSurface">#F4F6FA</item>
         <item name="colorOnSurfaceVariant">#C2CAD8</item>
@@ -47,7 +47,7 @@
         <item name="colorSurface">#FFFFFF</item><item name="colorSurfaceContainer">#F2F2F2</item>
         <item name="colorSurfaceContainerHigh">#E8E8E8</item><item name="colorSurfaceVariant">#E2E2E2</item>
         <item name="android:windowBackground">#FFFFFF</item>
-        <item name="colorBackground">#FFFFFF</item>
+        <item name="android:colorBackground">#FFFFFF</item>
         <item name="colorOnBackground">#171717</item>
         <item name="colorOnSurface">#171717</item>
         <item name="colorOnSurfaceVariant">#5F6368</item>
@@ -63,7 +63,7 @@
         <item name="colorSurfaceContainerLow">#1D1D1D</item><item name="colorSurfaceContainer">#242424</item>
         <item name="colorSurfaceContainerHigh">#2E2E2E</item><item name="colorSurfaceVariant">#383838</item>
         <item name="android:windowBackground">#171717</item>
-        <item name="colorBackground">#171717</item>
+        <item name="android:colorBackground">#171717</item>
         <item name="colorOnBackground">#F5F5F5</item>
         <item name="colorOnSurface">#F5F5F5</item>
         <item name="colorOnSurfaceVariant">#C2C2C2</item>
@@ -80,7 +80,7 @@
         <item name="colorSurface">#F7F7F7</item><item name="colorSurfaceContainer">#EEEEEE</item>
         <item name="colorSurfaceContainerHigh">#E5E5E5</item><item name="colorSurfaceVariant">#DDDDDD</item>
         <item name="android:windowBackground">#F7F7F7</item>
-        <item name="colorBackground">#F7F7F7</item>
+        <item name="android:colorBackground">#F7F7F7</item>
         <item name="colorOnBackground">#171717</item>
         <item name="colorOnSurface">#171717</item>
         <item name="colorOnSurfaceVariant">#5F5F5F</item>
@@ -98,7 +98,7 @@
         <item name="colorSurfaceContainerLow">#121212</item><item name="colorSurfaceContainer">#1C1C1C</item>
         <item name="colorSurfaceContainerHigh">#262626</item><item name="colorSurfaceVariant">#303030</item>
         <item name="android:windowBackground">#101010</item>
-        <item name="colorBackground">#101010</item>
+        <item name="android:colorBackground">#101010</item>
         <item name="colorOnBackground">#F5F5F5</item>
         <item name="colorOnSurface">#F5F5F5</item>
         <item name="colorOnSurfaceVariant">#BDBDBD</item>
@@ -129,8 +129,9 @@
     <style name="AccentColorOrangeDark"><item name="colorPrimary">#FFB787</item><item name="colorOnPrimary">#4A1F00</item><item name="colorPrimaryContainer">#713300</item><item name="colorOnPrimaryContainer">#FFDEC8</item><item name="colorSecondary">#FFB787</item><item name="colorSecondaryContainer">#713300</item></style>
     <style name="AccentColorPinkDark"><item name="colorPrimary">#FFB1C8</item><item name="colorOnPrimary">#5C0028</item><item name="colorPrimaryContainer">#85003B</item><item name="colorOnPrimaryContainer">#FFD9E5</item><item name="colorSecondary">#FFB1C8</item><item name="colorSecondaryContainer">#85003B</item></style>
     <style name="AccentColorCyanDark"><item name="colorPrimary">#7DD8E8</item><item name="colorOnPrimary">#003640</item><item name="colorPrimaryContainer">#00505F</item><item name="colorOnPrimaryContainer">#B5ECF4</item><item name="colorSecondary">#7DD8E8</item><item name="colorSecondaryContainer">#00505F</item></style>
+    <style name="ThemeOverlay.ColorOSDisplayTuner" parent="" />
     <style name="ThemeOverlay.ColorOSDisplayTuner.PitchBlack">
-        <item name="colorBackground">#000000</item>
+        <item name="android:colorBackground">#000000</item>
         <item name="colorOnBackground">#F5F5F5</item>
         <item name="colorSurface">#000000</item>
         <item name="colorSurfaceDim">#000000</item>
