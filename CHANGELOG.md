@@ -1,3 +1,8 @@
+## v1.6.4 (2026-12-08)
+- Added a saved navigation preference: Dropdown-based feature selection or Page-based navigation with previous/next arrows.
+- Replaced the crowded bottom navigation row with a compact, theme-aware feature selector above the content.
+- Kept Status bar, Dock, Display and About sections available in both navigation modes.
+
 ## v1.6.3 (2026-12-08)
 - Added a selectable Thick progress-bar style alongside Standard in App appearance.
 - The OTA download progress indicator now uses the selected style; Thick uses a 16dp track.
