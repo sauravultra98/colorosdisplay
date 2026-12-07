@@ -34,7 +34,7 @@ enum class DockRenderMode(val id: String, val label: String) {
 data class LauncherDockConfig(
     val enabled: Boolean = false,
     val renderMode: DockRenderMode = DockRenderMode.WALLPAPER,
-    val style: DockGlassStyle = DockGlassStyle.COLOROS_FOLDER,
+    val style: DockGlassStyle = DockGlassStyle.MATERIAL,
     val opacityPercent: Int = 26,
     val blurRadius: Int = 72,
     val heightDp: Int = 84,
@@ -75,7 +75,7 @@ object LauncherDockPrefs {
         return LauncherDockConfig(
             enabled = sp.getBoolean(KEY_ENABLED, false),
             renderMode = DockRenderMode.fromId(sp.getString(KEY_RENDER_MODE, DockRenderMode.WALLPAPER.id)),
-            style = DockGlassStyle.fromId(sp.getString(KEY_STYLE, DockGlassStyle.COLOROS_FOLDER.id)),
+            style = DockGlassStyle.fromId(sp.getString(KEY_STYLE, DockGlassStyle.MATERIAL.id)),
             opacityPercent = sp.getInt(KEY_OPACITY, 26).coerceIn(0, 90),
             blurRadius = sp.getInt(KEY_BLUR, 72).coerceIn(0, 150),
             heightDp = sp.getInt(KEY_HEIGHT, 84).coerceIn(20, 250),
