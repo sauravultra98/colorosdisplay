@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.res.Configuration
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
@@ -60,6 +61,16 @@ import java.util.UUID
 import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        val prefs = newBase.getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE)
+        val densityPercent = prefs.getInt("density_percent", 100).coerceIn(85, 115)
+        val fontPercent = prefs.getInt("font_percent", 100).coerceIn(80, 130)
+        val config = Configuration(newBase.resources.configuration).apply {
+            densityDpi = (newBase.resources.configuration.densityDpi * densityPercent / 100f).roundToInt().coerceAtLeast(120)
+            fontScale = fontPercent / 100f
+        }
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
 
     private lateinit var bottomNavigation: BottomNavigationView
     private lateinit var scrollView: NestedScrollView
@@ -1038,67 +1049,46 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showThemePaletteDialog() {
-        val currentPalette = ThemePaletteManager.getSelectedPalette(this)
-        val currentAppearance = ThemePaletteManager.getSelectedAppearance(this)
-
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dpToPx(22), dpToPx(12), dpToPx(22), dpToPx(8))
-        }
-
-        val appearanceLabel = TextView(this).apply {
-            text = "Appearance Mode"
-            setPadding(0, 0, 0, dpToPx(6))
-        }
-        container.addView(appearanceLabel)
-
-        val appearanceChips = ChipGroup(this).apply { isSingleSelection = true }
-        var selectedAppearance = currentAppearance
-        NightAppearance.entries.forEach { mode ->
-            val chip = Chip(this).apply {
-                text = mode.label
-                isCheckable = true
-                isChecked = mode == currentAppearance
-                setOnClickListener { selectedAppearance = mode }
-            }
-            appearanceChips.addView(chip)
-        }
-        container.addView(appearanceChips)
-
-        val paletteLabel = TextView(this).apply {
-            text = "Theme Palette"
-            setPadding(0, dpToPx(14), 0, dpToPx(6))
-        }
-        container.addView(paletteLabel)
-
-        val paletteGroup = RadioGroup(this)
-        var selectedPalette = currentPalette
-        val availablePalettes = AppPalette.entries.filter {
-            it != AppPalette.MONET || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        }
-        availablePalettes.forEach { palette ->
-            val rb = RadioButton(this).apply {
-                id = View.generateViewId()
-                text = palette.label
-                isChecked = palette == currentPalette
-                setOnClickListener { selectedPalette = palette }
-            }
-            paletteGroup.addView(rb)
-        }
-        container.addView(paletteGroup)
-
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle("Theme & Liquid Glass Palette")
-            .setView(ScrollView(this).apply { addView(container) })
-            .setPositiveButton("Apply") { _, _ ->
-                ThemePaletteManager.setSelectedAppearance(this, selectedAppearance)
-                ThemePaletteManager.setSelectedPalette(this, selectedPalette)
-                recreate()
-            }
-            .setNegativeButton("Cancel", null)
-            .create()
+        val currentTheme = ThemePaletteManager.getSelectedPalette(this)
+        val currentAccent = ThemePaletteManager.getSelectedAccent(this)
+        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpToPx(20), dpToPx(12), dpToPx(20), dpToPx(8)) }
+        container.addView(TextView(this).apply { text = "Choose app theme"; textSize = 14f; setTypeface(typeface, Typeface.BOLD) })
+        val themeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        var selectedTheme = currentTheme
+        AppPalette.entries.forEach { theme -> themeGroup.addView(Chip(this).apply { text = theme.label; isCheckable = true; isChecked = theme == currentTheme; setOnClickListener { selectedTheme = theme } }) }
+        container.addView(themeGroup)
+        container.addView(TextView(this).apply { text = "Accent colour"; textSize = 14f; setTypeface(typeface, Typeface.BOLD); setPadding(0, dpToPx(16), 0, dpToPx(8)) })
+        val accentGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        var selectedAccent = currentAccent
+        AccentColor.entries.forEach { accent -> accentGroup.addView(Chip(this).apply { text = accent.label; isCheckable = true; isChecked = accent == currentAccent; setOnClickListener { selectedAccent = accent } }) }
+        container.addView(accentGroup)
+        val dialog = MaterialAlertDialogBuilder(this).setTitle("App appearance").setView(container)
+            .setPositiveButton("Apply") { _, _ -> ThemePaletteManager.setSelectedPalette(this, selectedTheme); ThemePaletteManager.setSelectedAccent(this, selectedAccent); recreate() }
+            .setNegativeButton("Cancel", null).create()
         dialog.show()
         ThemePaletteManager.applyDialogGlassBlur(dialog)
+    }
+
+    private fun buildAppSettingsCard() {
+        val prefs = getSharedPreferences("app_ui_preferences", MODE_PRIVATE)
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(14) }; background = GradientDrawable().apply { setColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorSurfaceContainer, Color.DKGRAY)); cornerRadius = dpToPx(20).toFloat(); setStroke(dpToPx(1), com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY)) } }
+        card.addView(TextView(this).apply { text = "App appearance & behaviour"; textSize = 16f; setTypeface(typeface, Typeface.BOLD) })
+        card.addView(TextView(this).apply { text = "These controls affect this app only. Your phone's system DPI and font size are not changed."; textSize = 12f; setPadding(0, dpToPx(4), 0, dpToPx(12)) })
+        card.addView(MaterialButton(this).apply { text = "Theme & accent"; setOnClickListener { showThemePaletteDialog() } }, LinearLayout.LayoutParams(-1, dpToPx(40)).apply { bottomMargin = dpToPx(6) })
+        card.addView(MaterialButton(this).apply { text = "App tools & information"; setOnClickListener { showMoreToolsDialog() } }, LinearLayout.LayoutParams(-1, dpToPx(40)).apply { bottomMargin = dpToPx(12) })
+        val densityLabel = TextView(this).apply { textSize = 13f }
+        val densitySlider = Slider(this).apply { valueFrom = 85f; valueTo = 115f; stepSize = 1f; value = prefs.getInt("density_percent", 100).coerceIn(85, 115).toFloat() }
+        val fontLabel = TextView(this).apply { textSize = 13f }
+        val fontSlider = Slider(this).apply { valueFrom = 80f; valueTo = 130f; stepSize = 1f; value = prefs.getInt("font_percent", 100).coerceIn(80, 130).toFloat() }
+        fun updateLabels() { densityLabel.text = "App UI size  •  " + densitySlider.value.roundToInt() + "%"; fontLabel.text = "App font size  •  " + fontSlider.value.roundToInt() + "%" }
+        densitySlider.addOnChangeListener { _, _, _ -> updateLabels() }; fontSlider.addOnChangeListener { _, _, _ -> updateLabels() }; updateLabels()
+        card.addView(densityLabel); card.addView(densitySlider); card.addView(fontLabel); card.addView(fontSlider)
+        card.addView(MaterialButton(this).apply { text = "Apply app sizing"; setOnClickListener { prefs.edit().putInt("density_percent", densitySlider.value.roundToInt()).putInt("font_percent", fontSlider.value.roundToInt()).apply(); recreate() } }, LinearLayout.LayoutParams(-1, dpToPx(40)).apply { topMargin = dpToPx(8) })
+        pageAbout.addView(card, 0)
+    }
+
+    private fun normalizeButtonSizes(root: ViewGroup) {
+        for (index in 0 until root.childCount) { val child = root.getChildAt(index); if (child is MaterialButton) { child.minWidth = 0; child.minimumHeight = dpToPx(40); child.minHeight = dpToPx(40); child.insetTop = 0; child.insetBottom = 0; child.cornerRadius = dpToPx(12); child.textSize = 12f; child.setPadding(dpToPx(12), 0, dpToPx(12), 0) }; if (child is ViewGroup) normalizeButtonSizes(child) }
     }
 
     private fun showMoreToolsDialog() {
@@ -1173,6 +1163,11 @@ class MainActivity : AppCompatActivity() {
         addStatusBarPreviewCard(pageStatusBar)
         dockPreviewCard = addDockPreviewCard(pageDock)
         addDisplayPreviewCard(pageDisplay)
+        btnThemePalette.visibility = View.GONE
+        btnMoreTools.visibility = View.GONE
+        btnCheckUpdate.visibility = View.GONE
+        buildAppSettingsCard()
+        normalizeButtonSizes(findViewById(R.id.rootContainer))
 
         bottomNavigation.selectedItemId = R.id.nav_status_bar
         showFeaturePage(0)
