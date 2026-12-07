@@ -1155,6 +1155,8 @@ class MainActivity : AppCompatActivity() {
             content.removeView(source)
         }
 
+        moveContainingCard(pageDisplay, tvPermWriteSettings, pageAbout)
+        moveContainingCard(pageDisplay, tvPermShizuku, pageAbout)
         moveContainingCard(content, tvSnapshot, pageAbout)
         moveContainingCard(content, layoutProfiles, pageAbout)
         moveContainingCard(content, findViewById(R.id.btnViewAppLogs), pageAbout)

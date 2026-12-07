@@ -19,13 +19,13 @@ enum class AppPalette(val id: String, val label: String, val styleRes: Int) {
 }
 
 enum class AccentColor(val id: String, val label: String, val styleRes: Int) {
-    RED("red", "Red", R.style.ThemeOverlay_ColorOSDisplayTuner_Accent_Red),
-    BLUE("blue", "Blue", R.style.ThemeOverlay_ColorOSDisplayTuner_Accent_Blue),
-    PURPLE("purple", "Purple", R.style.ThemeOverlay_ColorOSDisplayTuner_Accent_Purple),
-    GREEN("green", "Green", R.style.ThemeOverlay_ColorOSDisplayTuner_Accent_Green),
-    ORANGE("orange", "Orange", R.style.ThemeOverlay_ColorOSDisplayTuner_Accent_Orange),
-    PINK("pink", "Pink", R.style.ThemeOverlay_ColorOSDisplayTuner_Accent_Pink),
-    CYAN("cyan", "Cyan", R.style.ThemeOverlay_ColorOSDisplayTuner_Accent_Cyan);
+    RED("red", "Red", R.style.AccentColorRed),
+    BLUE("blue", "Blue", R.style.AccentColorBlue),
+    PURPLE("purple", "Purple", R.style.AccentColorPurple),
+    GREEN("green", "Green", R.style.AccentColorGreen),
+    ORANGE("orange", "Orange", R.style.AccentColorOrange),
+    PINK("pink", "Pink", R.style.AccentColorPink),
+    CYAN("cyan", "Cyan", R.style.AccentColorCyan);
     companion object { fun fromId(id: String?): AccentColor = entries.firstOrNull { it.id == id } ?: RED }
 }
 
