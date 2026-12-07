@@ -142,3 +142,4 @@ object ThemePaletteManager {
         array.recycle()
         return color
     }
+}
