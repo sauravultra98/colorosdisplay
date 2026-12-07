@@ -130,6 +130,8 @@
     <style name="AccentColorPinkDark"><item name="colorPrimary">#FFB1C8</item><item name="colorOnPrimary">#5C0028</item><item name="colorPrimaryContainer">#85003B</item><item name="colorOnPrimaryContainer">#FFD9E5</item><item name="colorSecondary">#FFB1C8</item><item name="colorSecondaryContainer">#85003B</item></style>
     <style name="AccentColorCyanDark"><item name="colorPrimary">#7DD8E8</item><item name="colorOnPrimary">#003640</item><item name="colorPrimaryContainer">#00505F</item><item name="colorOnPrimaryContainer">#B5ECF4</item><item name="colorSecondary">#7DD8E8</item><item name="colorSecondaryContainer">#00505F</item></style>
     <style name="ThemeOverlay.ColorOSDisplayTuner.PitchBlack">
+        <item name="colorBackground">#000000</item>
+        <item name="colorOnBackground">#F5F5F5</item>
         <item name="colorSurface">#000000</item>
         <item name="colorSurfaceDim">#000000</item>
         <item name="colorSurfaceBright">#242424</item>
