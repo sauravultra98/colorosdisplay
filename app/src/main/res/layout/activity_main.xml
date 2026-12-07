@@ -251,6 +251,7 @@
                             android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                         <com.google.android.material.slider.Slider
+                            style="@style/Widget.ColorOSDisplayTuner.Slider"
                             android:id="@+id/sliderFontScale"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"

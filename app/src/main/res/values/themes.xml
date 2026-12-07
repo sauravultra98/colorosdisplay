@@ -10,6 +10,22 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
+    <style name="Theme.ColorOSDisplayTuner.Red" parent="Theme.ColorOSDisplayTuner">
+        <item name="colorPrimary">@color/red_primary</item>
+        <item name="colorPrimaryContainer">@color/red_container</item>
+    </style>
+
+    <style name="Widget.ColorOSDisplayTuner.Slider" parent="Widget.Material3.Slider">
+        <item name="trackColorActive">@color/red_primary</item>
+        <item name="trackColorInactive">#5594A3B8</item>
+        <item name="thumbColor">@android:color/white</item>
+        <item name="haloColor">#33C51F2B</item>
+        <item name="trackHeight">8dp</item>
+        <item name="thumbRadius">9dp</item>
+        <item name="thumbStrokeColor">@color/red_primary</item>
+        <item name="thumbStrokeWidth">3dp</item>
+    </style>
+
     <style name="Theme.ColorOSDisplayTuner.Aqua" parent="Theme.ColorOSDisplayTuner">
         <item name="colorPrimary">@color/aqua_primary</item>
         <item name="colorPrimaryContainer">@color/aqua_container</item>

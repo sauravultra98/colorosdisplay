@@ -20,6 +20,13 @@ enum class AppPalette(
     val orbTopColorRes: Int,
     val orbBottomColorRes: Int
 ) {
+    ULTRAMX_RED(
+        id = "ultramx_red",
+        label = "UltraMx Red",
+        styleRes = R.style.Theme_ColorOSDisplayTuner_Red,
+        orbTopColorRes = R.color.red_orb_top,
+        orbBottomColorRes = R.color.red_orb_bottom
+    ),
     MONET(
         id = "monet",
         label = "Dynamic Monet",
