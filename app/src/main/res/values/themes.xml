@@ -12,7 +12,17 @@
         <item name="colorSurface">#F5F7FC</item><item name="colorSurfaceContainer">#E9EEF7</item>
         <item name="colorSurfaceContainerHigh">#E1E8F2</item><item name="colorSurfaceVariant">#DDE4EF</item>
         <item name="android:windowBackground">@color/fluid_background</item>
-    </style>
+        <item name="colorBackground">#F5F7FC</item>
+        <item name="colorOnBackground">#18202B</item>
+        <item name="colorOnSurface">#18202B</item>
+        <item name="colorOnSurfaceVariant">#596579</item>
+        <item name="colorOutline">#D5DCE7</item>
+        <item name="colorOutlineVariant">#D5DCE7</item>
+        <item name="android:statusBarColor">#F5F7FC</item>
+        <item name="android:navigationBarColor">#F5F7FC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+</style>
     <style name="Theme.ColorOSDisplayTuner.FluidGlass_Dark" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">#FF9AA5</item><item name="colorOnPrimary">#510014</item>
         <item name="colorPrimaryContainer">#7B2434</item><item name="colorOnPrimaryContainer">#FFD9DE</item>
@@ -20,27 +30,67 @@
         <item name="colorSurface">#151923</item><item name="colorSurfaceContainer">#202735</item>
         <item name="colorSurfaceContainerHigh">#2A3343</item><item name="colorSurfaceVariant">#354052</item>
         <item name="android:windowBackground">#151923</item>
-    </style>
+        <item name="colorBackground">#151923</item>
+        <item name="colorOnBackground">#F4F6FA</item>
+        <item name="colorOnSurface">#F4F6FA</item>
+        <item name="colorOnSurfaceVariant">#C2CAD8</item>
+        <item name="colorOutline">#465064</item>
+        <item name="colorOutlineVariant">#465064</item>
+        <item name="android:statusBarColor">#151923</item>
+        <item name="android:navigationBarColor">#151923</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+</style>
     <style name="Theme.ColorOSDisplayTuner.MaterialBlack" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">#D62839</item><item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">#FADADD</item><item name="colorOnPrimaryContainer">#410008</item>
         <item name="colorSurface">#FFFFFF</item><item name="colorSurfaceContainer">#F2F2F2</item>
         <item name="colorSurfaceContainerHigh">#E8E8E8</item><item name="colorSurfaceVariant">#E2E2E2</item>
         <item name="android:windowBackground">#FFFFFF</item>
-    </style>
+        <item name="colorBackground">#FFFFFF</item>
+        <item name="colorOnBackground">#171717</item>
+        <item name="colorOnSurface">#171717</item>
+        <item name="colorOnSurfaceVariant">#5F6368</item>
+        <item name="colorOutline">#DADCE0</item>
+        <item name="colorOutlineVariant">#DADCE0</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+</style>
     <style name="Theme.ColorOSDisplayTuner.MaterialBlack_Dark" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorSurface">#000000</item><item name="colorSurfaceContainerLowest">#000000</item>
         <item name="colorSurfaceContainerLow">#080808</item><item name="colorSurfaceContainer">#101010</item>
         <item name="colorSurfaceContainerHigh">#171717</item><item name="colorSurfaceVariant">#202020</item>
         <item name="android:windowBackground">#000000</item>
-    </style>
+        <item name="colorBackground">#171717</item>
+        <item name="colorOnBackground">#F5F5F5</item>
+        <item name="colorOnSurface">#F5F5F5</item>
+        <item name="colorOnSurfaceVariant">#C2C2C2</item>
+        <item name="colorOutline">#4A4A4A</item>
+        <item name="colorOutlineVariant">#4A4A4A</item>
+        <item name="android:statusBarColor">#171717</item>
+        <item name="android:navigationBarColor">#171717</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+</style>
     <style name="Theme.ColorOSDisplayTuner.Monochrome" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">#303030</item><item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">#E0E0E0</item><item name="colorOnPrimaryContainer">#171717</item>
         <item name="colorSurface">#F7F7F7</item><item name="colorSurfaceContainer">#EEEEEE</item>
         <item name="colorSurfaceContainerHigh">#E5E5E5</item><item name="colorSurfaceVariant">#DDDDDD</item>
         <item name="android:windowBackground">#F7F7F7</item>
-    </style>
+        <item name="colorBackground">#F7F7F7</item>
+        <item name="colorOnBackground">#171717</item>
+        <item name="colorOnSurface">#171717</item>
+        <item name="colorOnSurfaceVariant">#5F5F5F</item>
+        <item name="colorOutline">#D6D6D6</item>
+        <item name="colorOutlineVariant">#D6D6D6</item>
+        <item name="android:statusBarColor">#F7F7F7</item>
+        <item name="android:navigationBarColor">#F7F7F7</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+</style>
     <style name="Theme.ColorOSDisplayTuner.Monochrome_Dark" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">#BDBDBD</item><item name="colorOnPrimary">#101010</item>
         <item name="colorPrimaryContainer">#303030</item><item name="colorOnPrimaryContainer">#F5F5F5</item>
@@ -48,7 +98,17 @@
         <item name="colorSurfaceContainerLow">#121212</item><item name="colorSurfaceContainer">#1C1C1C</item>
         <item name="colorSurfaceContainerHigh">#262626</item><item name="colorSurfaceVariant">#303030</item>
         <item name="android:windowBackground">#101010</item>
-    </style>
+        <item name="colorBackground">#101010</item>
+        <item name="colorOnBackground">#F5F5F5</item>
+        <item name="colorOnSurface">#F5F5F5</item>
+        <item name="colorOnSurfaceVariant">#BDBDBD</item>
+        <item name="colorOutline">#454545</item>
+        <item name="colorOutlineVariant">#454545</item>
+        <item name="android:statusBarColor">#101010</item>
+        <item name="android:navigationBarColor">#101010</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+</style>
     <style name="Widget.ColorOSDisplayTuner.Slider" parent="Widget.Material3.Slider">
         <item name="trackColorActive">?attr/colorPrimary</item><item name="trackColorInactive">?attr/colorOutlineVariant</item>
         <item name="thumbColor">?attr/colorOnPrimary</item><item name="haloColor">?attr/colorPrimaryContainer</item>
