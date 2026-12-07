@@ -21,6 +21,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -60,6 +61,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var scrollView: NestedScrollView
     private lateinit var tabWithoutShizuku: LinearLayout
     private lateinit var tabWithShizuku: LinearLayout
+    private lateinit var pageStatusBar: LinearLayout
+    private lateinit var pageDock: LinearLayout
+    private lateinit var pageDisplay: LinearLayout
+    private lateinit var pageAbout: LinearLayout
     private lateinit var btnMasterReset: MaterialButton
 
     private lateinit var tvHeaderVersion: TextView
@@ -97,6 +102,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sliderDockCornerRadius: Slider
     private lateinit var switchDockBorder: MaterialSwitch
     private lateinit var switchDockHomeOnly: MaterialSwitch
+    private lateinit var switchDockIconsForeground: MaterialSwitch
     private lateinit var switchDockHideInAppDrawer: MaterialSwitch
     private lateinit var switchDockAutoHideLandscape: MaterialSwitch
 
@@ -264,7 +270,7 @@ class MainActivity : AppCompatActivity() {
         bindViews()
         setupPresets()
         setupListeners()
-        applyShizukuTabVisibility()
+        setupFeaturePages()
 
         Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
         Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
@@ -318,6 +324,10 @@ class MainActivity : AppCompatActivity() {
         scrollView = findViewById(R.id.scrollView)
         tabWithoutShizuku = findViewById(R.id.tabWithoutShizuku)
         tabWithShizuku = findViewById(R.id.tabWithShizuku)
+        pageStatusBar = findViewById(R.id.pageStatusBar)
+        pageDock = findViewById(R.id.pageDock)
+        pageDisplay = findViewById(R.id.pageDisplay)
+        pageAbout = findViewById(R.id.pageAbout)
         btnMasterReset = findViewById(R.id.btnMasterReset)
 
         tvSnapshot = findViewById(R.id.tvSnapshot)
@@ -347,6 +357,7 @@ class MainActivity : AppCompatActivity() {
         sliderDockCornerRadius = findViewById(R.id.sliderDockCornerRadius)
         switchDockBorder = findViewById(R.id.switchDockBorder)
         switchDockHomeOnly = findViewById(R.id.switchDockHomeOnly)
+        switchDockIconsForeground = findViewById(R.id.switchDockIconsForeground)
         switchDockHideInAppDrawer = findViewById(R.id.switchDockHideInAppDrawer)
         switchDockAutoHideLandscape = findViewById(R.id.switchDockAutoHideLandscape)
 
@@ -513,14 +524,12 @@ class MainActivity : AppCompatActivity() {
 
         tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
-                val showShizuku = tab.position == 1
-                tabWithoutShizuku.visibility = if (showShizuku) View.GONE else View.VISIBLE
-                tabWithShizuku.visibility = if (showShizuku) View.VISIBLE else View.GONE
+                showFeaturePage(tab.position)
+            }
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) {
                 scrollView.smoothScrollTo(0, 0)
             }
-
-            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
-            override fun onTabReselected(tab: TabLayout.Tab) = Unit
         })
 
         btnMasterReset.setOnClickListener {
@@ -874,6 +883,21 @@ class MainActivity : AppCompatActivity() {
         switchDockHomeOnly.setOnCheckedChangeListener { _, isChecked ->
             if (!suppressDockEvents) updateDockConfig { it.copy(homeScreenOnly = isChecked) }
         }
+        switchDockIconsForeground.setOnCheckedChangeListener { _, isChecked ->
+            if (!suppressDockEvents) {
+                updateDockConfig {
+                    it.copy(
+                        iconsForeground = isChecked,
+                        renderMode = if (isChecked) DockRenderMode.WALLPAPER else DockRenderMode.OVERLAY,
+                        homeScreenOnly = if (isChecked) true else it.homeScreenOnly
+                    )
+                }
+                if (isChecked) {
+                    toast("Original launcher icons will render above the dock. Tap Apply Live Wallpaper to activate this mode.")
+                }
+                syncDockOverlayUi()
+            }
+        }
         switchDockHideInAppDrawer.setOnCheckedChangeListener { _, isChecked ->
             if (!suppressDockEvents) updateDockConfig { it.copy(hideInAppDrawer = isChecked) }
         }
@@ -1095,25 +1119,161 @@ class MainActivity : AppCompatActivity() {
         ThemePaletteManager.applyDialogGlassBlur(dialog)
     }
 
-    private fun applyShizukuTabVisibility() {
-        if (!::tabLayout.isInitialized || !::tabWithShizuku.isInitialized) return
-        val show = getSharedPreferences("ui_preferences", MODE_PRIVATE)
-            .getBoolean("show_shizuku_tab", true)
-        val shizukuTab = tabLayout.getTabAt(1)
-        shizukuTab?.view?.visibility = if (show) View.VISIBLE else View.GONE
-        tabWithShizuku.visibility = View.GONE
-        if (!show && tabLayout.selectedTabPosition == 1) {
-            tabLayout.getTabAt(0)?.select()
+    /**
+     * Move the existing cards into four independent pages. Existing controls are reused,
+     * retaining their listeners and preference bindings while removing the old Shizuku split.
+     */
+    private fun setupFeaturePages() {
+        val content = findViewById<LinearLayout>(R.id.contentContainer)
+        listOf(tabWithoutShizuku, tabWithShizuku).forEach { source ->
+            val cards = (0 until source.childCount).map { source.getChildAt(it) }
+            cards.forEach { card ->
+                source.removeView(card)
+                val destination = when {
+                    card.findViewById<View>(R.id.switchDockEnabled) != null -> pageDock
+                    card.findViewById<View>(R.id.switchStatusBarEnabled) != null -> pageStatusBar
+                    else -> pageDisplay
+                }
+                destination.addView(card)
+            }
+            content.removeView(source)
         }
-        shizukuTab?.view?.layoutParams = shizukuTab?.view?.layoutParams?.apply {
-            width = if (show) 0 else 0
+
+        // Move the live system snapshot and master reset card into About.
+        var sharedCard: View = tvSnapshot
+        while (sharedCard.parent is ViewGroup && sharedCard.parent !== content) {
+            sharedCard = sharedCard.parent as View
         }
-        tabLayout.getTabAt(0)?.view?.let { first ->
-            first.layoutParams = first.layoutParams.apply {
-                width = if (show) 0 else android.view.ViewGroup.LayoutParams.MATCH_PARENT
+        (sharedCard.parent as? ViewGroup)?.removeView(sharedCard)
+        pageAbout.addView(sharedCard, 0)
+
+        addFeaturePreviewCard(
+            pageStatusBar, "Status bar preview",
+            "Preview the status-bar glass treatment before enabling it.",
+            "9:41     ● ● ●                                      5G  100%",
+            StatusBarOverlayPrefs.resolveBaseColor(this, StatusBarOverlayPrefs.load(this).style),
+            "Preview status bar"
+        ) { showPreviewDialog() }
+
+        val dockCfg = LauncherDockPrefs.load(this)
+        addFeaturePreviewCard(
+            pageDock, "Dock preview",
+            if (dockCfg.iconsForeground) "Launcher icons stay in the foreground, above the glass dock."
+            else "Preview the glass dock style and placement before applying it.",
+            "▣       ▣       ▣       ▣       ▣",
+            LauncherDockPrefs.resolveGradientColors(this, dockCfg.style, dockCfg.opacityPercent)[0],
+            "Preview dock"
+        ) { showPreviewDialog() }
+
+        addFeaturePreviewCard(
+            pageDisplay, "Display preview",
+            "Sample text preview for font scale and display tuning.",
+            "Aa  Bb  123\nThe quick brown fox jumps over the lazy dog",
+            com.google.android.material.color.MaterialColors.getColor(
+                this, com.google.android.material.R.attr.colorSurfaceContainer, android.graphics.Color.DKGRAY
+            ),
+            "Preview display"
+        ) {
+            val sample = TextView(this).apply {
+                text = "Aa  Bb  123\nThe quick brown fox jumps over the lazy dog"
+                textSize = 20f
+                setPadding(dpToPx(24), dpToPx(28), dpToPx(24), dpToPx(28))
+            }
+            val dialog = MaterialAlertDialogBuilder(this)
+                .setTitle("Display preview")
+                .setMessage("Sample only. System font and density changes apply after you press Apply.")
+                .setView(sample)
+                .setPositiveButton("Done", null)
+                .create()
+            dialog.show()
+            ThemePaletteManager.applyDialogGlassBlur(dialog)
+        }
+
+        addFeaturePreviewCard(
+            pageAbout, "About this app",
+            "ColorOS Display & Font Tuner • Version ${BuildConfig.VERSION_NAME}",
+            "Display tuning  •  Launcher dock  •  Status bar",
+            com.google.android.material.color.MaterialColors.getColor(
+                this, com.google.android.material.R.attr.colorSurfaceContainer, android.graphics.Color.DKGRAY
+            ),
+            "About details"
+        ) { showAboutDialog() }
+
+        showFeaturePage(0)
+        tabLayout.getTabAt(0)?.select()
+    }
+
+    private fun addFeaturePreviewCard(
+        page: LinearLayout,
+        heading: String,
+        description: String,
+        previewText: String,
+        previewColor: Int,
+        actionLabel: String,
+        action: () -> Unit
+    ) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dpToPx(14) }
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(com.google.android.material.color.MaterialColors.getColor(
+                    this@MainActivity, com.google.android.material.R.attr.colorSurfaceContainer, android.graphics.Color.DKGRAY
+                ))
+                cornerRadius = dpToPx(20).toFloat()
+                setStroke(dpToPx(1), com.google.android.material.color.MaterialColors.getColor(
+                    this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, android.graphics.Color.GRAY
+                ))
             }
         }
+        card.addView(TextView(this).apply {
+            text = heading
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(
+                this@MainActivity, com.google.android.material.R.attr.colorOnSurface, android.graphics.Color.WHITE
+            ))
+        })
+        card.addView(TextView(this).apply {
+            text = description
+            textSize = 12f
+            setPadding(0, dpToPx(4), 0, dpToPx(10))
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(
+                this@MainActivity, com.google.android.material.R.attr.colorOnSurfaceVariant, android.graphics.Color.LTGRAY
+            ))
+        })
+        card.addView(TextView(this).apply {
+            text = previewText
+            textSize = if (heading.contains("Display")) 18f else 13f
+            gravity = android.view.Gravity.CENTER
+            setPadding(dpToPx(12), dpToPx(16), dpToPx(12), dpToPx(16))
+            setTextColor(android.graphics.Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(previewColor or (0xCC shl 24))
+                cornerRadius = dpToPx(14).toFloat()
+            }
+        })
+        card.addView(MaterialButton(this).apply {
+            text = actionLabel
+            setOnClickListener { action() }
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dpToPx(8) })
+        page.addView(card, 0)
     }
+
+    private fun showFeaturePage(position: Int) {
+        pageStatusBar.visibility = if (position == 0) View.VISIBLE else View.GONE
+        pageDock.visibility = if (position == 1) View.VISIBLE else View.GONE
+        pageDisplay.visibility = if (position == 2) View.VISIBLE else View.GONE
+        pageAbout.visibility = if (position == 3) View.VISIBLE else View.GONE
+        scrollView.smoothScrollTo(0, 0)
+    }
+
+    @Deprecated("Shizuku is a permission shared by feature pages, not a top-level page.")
+    private fun applyShizukuTabVisibility() = Unit
 
     private fun showPreviewDialog() {
         val dock = LauncherDockPrefs.load(this)
@@ -1491,6 +1651,7 @@ class MainActivity : AppCompatActivity() {
 
             switchDockBorder.isChecked = cfg.glassBorder
             switchDockHomeOnly.isChecked = cfg.homeScreenOnly
+            switchDockIconsForeground.isChecked = cfg.iconsForeground
             switchDockHideInAppDrawer.isChecked = cfg.hideInAppDrawer
             switchDockAutoHideLandscape.isChecked = cfg.autoHideLandscape
 

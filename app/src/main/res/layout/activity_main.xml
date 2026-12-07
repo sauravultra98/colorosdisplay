@@ -124,12 +124,22 @@
                 <com.google.android.material.tabs.TabItem
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Without Shizuku" />
+                    android:text="Status bar" />
 
                 <com.google.android.material.tabs.TabItem
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="With Shizuku" />
+                    android:text="Dock" />
+
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Display" />
+
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="About" />
             </com.google.android.material.tabs.TabLayout>
         </FrameLayout>
 
@@ -568,6 +578,12 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="Luminous Glass Border Rim" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchDockIconsForeground"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Keep Original Launcher Icons in Foreground" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchDockHomeOnly"
@@ -1441,6 +1457,16 @@
                             android:text="Inspect ColorOS Font &amp; DPI Keys" />
                     </LinearLayout>
                 </LinearLayout>
+                <!-- Four independent feature pages; setting cards are moved here by MainActivity. -->
+                <LinearLayout android:id="@+id/pageStatusBar" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
+                <LinearLayout android:id="@+id/pageDock" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
+                <LinearLayout android:id="@+id/pageDisplay" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
+                <LinearLayout android:id="@+id/pageAbout" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
+
 
                 <!-- Shared Saved Profiles Card -->
                 <LinearLayout

@@ -41,6 +41,7 @@ data class LauncherDockConfig(
     val cornerRadiusDp: Int = 28,
     val glassBorder: Boolean = true,
     val homeScreenOnly: Boolean = true,
+    val iconsForeground: Boolean = false,
     val hideInAppDrawer: Boolean = true,
     val autoHideLandscape: Boolean = true
 )
@@ -58,6 +59,7 @@ object LauncherDockPrefs {
     private const val KEY_CORNER_RADIUS = "dock_corner_radius_dp"
     private const val KEY_GLASS_BORDER = "dock_glass_border"
     private const val KEY_HOME_ONLY = "dock_home_only"
+    private const val KEY_ICONS_FOREGROUND = "dock_icons_foreground"
     private const val KEY_HIDE_APP_DRAWER = "dock_hide_app_drawer"
     private const val KEY_AUTO_HIDE_LANDSCAPE = "dock_auto_hide_landscape"
     private const val KEY_HOME_VISIBLE = "dock_home_visible"
@@ -72,14 +74,16 @@ object LauncherDockPrefs {
     fun load(context: Context): LauncherDockConfig {
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val homeScreenOnly = sp.getBoolean(KEY_HOME_ONLY, true)
+        val iconsForeground = sp.getBoolean(KEY_ICONS_FOREGROUND, false)
         val storedRenderMode = DockRenderMode.fromId(
             sp.getString(KEY_RENDER_MODE, DockRenderMode.OVERLAY.id)
         )
-        // A live wallpaper is visible behind every app window. Use an accessibility
-        // overlay whenever strict home-screen-only behavior is requested.
-        val safeRenderMode = if (homeScreenOnly) DockRenderMode.OVERLAY else storedRenderMode
-        if (homeScreenOnly && storedRenderMode != DockRenderMode.OVERLAY) {
-            sp.edit().putString(KEY_RENDER_MODE, DockRenderMode.OVERLAY.id).apply()
+        // Wallpaper rendering places the glass beneath launcher icons. The wallpaper engine
+        // gates drawing on launcher visibility, so home-only mode remains supported.
+        val safeRenderMode = when {
+            iconsForeground -> DockRenderMode.WALLPAPER
+            homeScreenOnly -> DockRenderMode.OVERLAY
+            else -> storedRenderMode
         }
         return LauncherDockConfig(
             enabled = sp.getBoolean(KEY_ENABLED, false),
@@ -93,13 +97,18 @@ object LauncherDockPrefs {
             cornerRadiusDp = sp.getInt(KEY_CORNER_RADIUS, 28).coerceIn(0, 100),
             glassBorder = sp.getBoolean(KEY_GLASS_BORDER, true),
             homeScreenOnly = homeScreenOnly,
+            iconsForeground = iconsForeground,
             hideInAppDrawer = sp.getBoolean(KEY_HIDE_APP_DRAWER, true),
             autoHideLandscape = sp.getBoolean(KEY_AUTO_HIDE_LANDSCAPE, true)
         )
     }
 
     fun save(context: Context, config: LauncherDockConfig) {
-        val safeRenderMode = if (config.homeScreenOnly) DockRenderMode.OVERLAY else config.renderMode
+        val safeRenderMode = when {
+            config.iconsForeground -> DockRenderMode.WALLPAPER
+            config.homeScreenOnly -> DockRenderMode.OVERLAY
+            else -> config.renderMode
+        }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_ENABLED, config.enabled)
@@ -113,6 +122,7 @@ object LauncherDockPrefs {
             .putInt(KEY_CORNER_RADIUS, config.cornerRadiusDp.coerceIn(0, 100))
             .putBoolean(KEY_GLASS_BORDER, config.glassBorder)
             .putBoolean(KEY_HOME_ONLY, config.homeScreenOnly)
+            .putBoolean(KEY_ICONS_FOREGROUND, config.iconsForeground)
             .putBoolean(KEY_HIDE_APP_DRAWER, config.hideInAppDrawer)
             .putBoolean(KEY_AUTO_HIDE_LANDSCAPE, config.autoHideLandscape)
             .apply()

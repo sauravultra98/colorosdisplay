@@ -16,14 +16,15 @@
     </style>
 
     <style name="Widget.ColorOSDisplayTuner.Slider" parent="Widget.Material3.Slider">
-        <item name="trackColorActive">@color/red_primary</item>
-        <item name="trackColorInactive">#5594A3B8</item>
-        <item name="thumbColor">@android:color/white</item>
-        <item name="haloColor">#33C51F2B</item>
-        <item name="trackHeight">8dp</item>
-        <item name="thumbRadius">9dp</item>
-        <item name="thumbStrokeColor">@color/red_primary</item>
-        <item name="thumbStrokeWidth">3dp</item>
+        <!-- Resolve from the active app palette instead of forcing UltraMx Red in every theme. -->
+        <item name="trackColorActive">?attr/colorPrimary</item>
+        <item name="trackColorInactive">?attr/colorOutlineVariant</item>
+        <item name="thumbColor">?attr/colorOnPrimary</item>
+        <item name="haloColor">?attr/colorPrimaryContainer</item>
+        <item name="trackHeight">7dp</item>
+        <item name="thumbRadius">10dp</item>
+        <item name="thumbStrokeColor">?attr/colorPrimary</item>
+        <item name="thumbStrokeWidth">2dp</item>
     </style>
 
     <style name="Theme.ColorOSDisplayTuner.Aqua" parent="Theme.ColorOSDisplayTuner">
