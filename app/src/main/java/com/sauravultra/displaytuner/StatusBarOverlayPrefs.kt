@@ -108,6 +108,7 @@ object StatusBarOverlayPrefs {
                 AppPalette.VIOLET -> Color.rgb(59, 7, 100)
                 AppPalette.SLATE -> Color.rgb(30, 41, 59)
                 AppPalette.AQUA, AppPalette.MONET -> Color.rgb(7, 45, 84)
+                AppPalette.ULTRAMX_RED -> Color.rgb(120, 18, 28)
             }
         }
     }

@@ -192,6 +192,7 @@ object LauncherDockPrefs {
                     AppPalette.VIOLET -> Color.rgb(109, 40, 217)
                     AppPalette.SLATE -> Color.rgb(51, 65, 85)
                     AppPalette.AQUA, AppPalette.MONET -> Color.rgb(10, 132, 255)
+                    AppPalette.ULTRAMX_RED -> Color.rgb(120, 18, 28)
                 }
                 intArrayOf(
                     Color.argb(topAlpha, Color.red(base), Color.green(base), Color.blue(base)),
