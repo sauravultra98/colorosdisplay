@@ -205,7 +205,6 @@ object LauncherDockPrefs {
                     AccentColor.PINK -> Color.rgb(194, 24, 91)
                     AccentColor.CYAN -> Color.rgb(0, 124, 145)
                 }
-                }
                 intArrayOf(
                     Color.argb(topAlpha, Color.red(base), Color.green(base), Color.blue(base)),
                     Color.argb(bottomAlpha, Color.red(base), Color.green(base), Color.blue(base))
