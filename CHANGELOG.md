@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.5.8
+- **Dock Glass Theme Presets:** Added Liquid Glass, Material, and Monochrome styles with updated style rendering.
+- **Live Dock Preview:** Added an in-page preview above the dock appearance controls so style changes can be checked without returning to the launcher.
+- **Liquid Glass Blur Strength:** Clarified and exposed the blur-strength control in the dock preview/settings flow.
+- **Release and OTA version alignment:** Bumped Android version code/name so devices on v1.5.7 can receive this update through the in-app OTA updater.
+
 ## v1.5.1
 - **Blur Dock Behind Your Real ColorOS Icons (No Duplicate Icons):**
   - Removed the duplicate custom dock app icons & mini widget overlay so only **your real ColorOS Launcher icons and widgets** sit cleanly on top of the blurred dock.
