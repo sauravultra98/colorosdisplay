@@ -1,3 +1,9 @@
+## v1.6.2 (2026-12-08)
+- Fixed appearance mode to follow Android's system light/dark setting by default, with optional forced Light or Dark modes.
+- Added a Dark-mode AMOLED pitch-black toggle that applies consistently to app surfaces and the Fluid Glass backdrop.
+- Corrected light/dark surface, text, outline, status-bar and navigation-bar colour tokens.
+- Added separate light and dark accent palettes to preserve readable contrast.
+
 ## v1.6.1 (2026-12-08)
 - Added independent Light and Dark appearance modes for all three app themes.
 - Replaced accent-name chips with selectable circular colour swatches.
