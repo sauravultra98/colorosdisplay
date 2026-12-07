@@ -1278,6 +1278,8 @@ class MainActivity : AppCompatActivity() {
         )
         val stage = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(-1, dpToPx(196))
+            clipChildren = true
+            clipToPadding = true
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(Color.rgb(25, 43, 67), Color.rgb(74, 49, 82), Color.rgb(28, 77, 76))
@@ -1441,8 +1443,9 @@ class MainActivity : AppCompatActivity() {
             rightMargin = margin
             bottomMargin = bottom
         }
-        icons?.translationZ = dpToPx(if (cfg.iconsForeground) 12 else 4).toFloat()
-        pill.translationZ = dpToPx(2).toFloat()
+        icons?.translationZ = dpToPx(if (cfg.iconsForeground) 12 else 0).toFloat()
+        pill.translationZ = dpToPx(if (cfg.iconsForeground) 2 else 6).toFloat()
+        dockPreviewWallpaper?.clipToOutline = true
         dockPreviewStatus?.text = "${cfg.style.label}  •  ${cfg.blurRadius}px blur  •  ${cfg.opacityPercent}% tint"
         applyPreviewBlur(dockPreviewWallpaper, cfg.blurRadius)
     }
@@ -1693,12 +1696,17 @@ class MainActivity : AppCompatActivity() {
         }
         val statusText = TextView(this).apply {
             text = "Connecting to GitHub..."
+            textSize = 12f
         }
-        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        val progressBar = LinearProgressIndicator(this).apply {
             isIndeterminate = false
             max = 100
             progress = 0
-            setPadding(0, dpToPx(10), 0, 0)
+            trackThickness = dpToPx(7)
+            trackCornerRadius = dpToPx(4)
+            setIndicatorColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorPrimary, Color.WHITE))
+            trackColor = com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorSurfaceVariant, 0x44777777)
+            setPadding(0, dpToPx(12), 0, dpToPx(4))
         }
         box.addView(statusText)
         box.addView(progressBar)

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="fluid_background">#EEF3FB</color>
     <color name="seed_primary">#C51F2B</color>
     <color name="red_primary">#C51F2B</color>
     <color name="red_container">#FCE4E6</color>

@@ -1,3 +1,12 @@
+## v1.6.0 (2026-12-08)
+- Fixed dock preview icon layering so the foreground toggle visibly changes which layer is on top.
+- Added app-only UI density and font-size controls in About; system DPI and font scale are untouched.
+- Replaced the old theme list with exactly three themes: Fluid Glass (ColorOS 17), Material (pitch black), and Monochrome.
+- Added independent accent colour selection.
+- Moved app appearance and app tools into About; update controls remain in About.
+- Standardized buttons to a compact, consistent height and shape.
+- Reworked OTA download progress with a compact, themed Material progress indicator.
+
 # Changelog
 
 ## v1.5.9
