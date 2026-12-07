@@ -58,6 +58,16 @@ class StatusBarOverlayService : AccessibilityService() {
         applyDockConfig()
     }
 
+    // OnePlus/ColorOS launchers briefly report stale active-window data during home transitions.
+    // Debounce only ambiguous launcher handoffs; real apps, drawers, Recents, IME and shade hide now.
+    private val transientDockHideRunnable = Runnable {
+        updateDockVisibility(LauncherDockPrefs.load(this), allowTransientHide = true)
+    }
+
+    private fun cancelTransientDockHide() {
+        mainHandler.removeCallbacks(transientDockHideRunnable)
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
@@ -113,6 +123,7 @@ class StatusBarOverlayService : AccessibilityService() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(endPreviewRunnable)
+        cancelTransientDockHide()
         AppLogger.log(this, "ACC", "Service destroyed")
         if (instance === this) instance = null
         detachAllOverlays()
@@ -364,20 +375,26 @@ class StatusBarOverlayService : AccessibilityService() {
         logStatusDecision("VISIBLE: h=${statusLayoutParams?.height}px blur=${cfg.blurRadius}px r=${cfg.bottomCornerRadiusDp}dp")
     }
 
-    private fun updateDockVisibility(cfg: LauncherDockConfig) {
+    private fun updateDockVisibility(
+        cfg: LauncherDockConfig,
+        allowTransientHide: Boolean = false
+    ) {
         val root = dockRootContainer ?: return
         if (isPreviewActive()) {
+            cancelTransientDockHide()
             root.visibility = View.VISIBLE
             logDockDecision("VISIBLE: previewActive (${dockLayoutParams?.width}x${dockLayoutParams?.height} y=${dockLayoutParams?.y})")
             return
         }
         if (!cfg.enabled || cfg.renderMode != DockRenderMode.OVERLAY) {
+            cancelTransientDockHide()
             root.visibility = View.GONE
             logDockDecision(if (!cfg.enabled) "HIDDEN: disabled" else "HIDDEN: wallpaperModeActive")
             return
         }
         val km = getSystemService(KEYGUARD_SERVICE) as? KeyguardManager
         if (km?.isKeyguardLocked == true) {
+            cancelTransientDockHide()
             root.visibility = View.GONE
             logDockDecision("HIDDEN: keyguardLocked")
             return
@@ -385,12 +402,14 @@ class StatusBarOverlayService : AccessibilityService() {
         if (cfg.autoHideLandscape &&
             resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         ) {
+            cancelTransientDockHide()
             root.visibility = View.GONE
             logDockDecision("HIDDEN: landscape")
             return
         }
         val blockingOverlayReason = findBlockingSystemWindowReason()
         if (blockingOverlayReason != null) {
+            cancelTransientDockHide()
             root.visibility = View.GONE
             logDockDecision("HIDDEN: $blockingOverlayReason")
             return
@@ -398,11 +417,22 @@ class StatusBarOverlayService : AccessibilityService() {
         if (cfg.homeScreenOnly) {
             val nonHomeReason = checkStrictHomeScreenOnlyReason(cfg)
             if (nonHomeReason != null) {
+                val isTransientLauncherHandoff =
+                    nonHomeReason.startsWith("noFocusedFullLauncherWindow") ||
+                    nonHomeReason.startsWith("activeRootNotLauncher")
+                if (isTransientLauncherHandoff && !allowTransientHide) {
+                    mainHandler.removeCallbacks(transientDockHideRunnable)
+                    mainHandler.postDelayed(transientDockHideRunnable, TRANSIENT_DOCK_HIDE_DELAY_MS)
+                    logDockDecision("HOLD: launcherWindowHandoff ($nonHomeReason)")
+                    return
+                }
+                cancelTransientDockHide()
                 root.visibility = View.GONE
                 logDockDecision("HIDDEN: $nonHomeReason")
                 return
             }
         }
+        cancelTransientDockHide()
         root.visibility = View.VISIBLE
         logDockDecision(
             "VISIBLE: strictHome size=${dockLayoutParams?.width}x${dockLayoutParams?.height} y=${dockLayoutParams?.y} blur=${cfg.blurRadius}"
@@ -876,6 +906,7 @@ class StatusBarOverlayService : AccessibilityService() {
 
     companion object {
         private const val PKG_SYSTEMUI = "com.android.systemui"
+        private const val TRANSIENT_DOCK_HIDE_DELAY_MS = 180L
 
         @Volatile
         private var instance: StatusBarOverlayService? = null
