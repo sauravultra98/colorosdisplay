@@ -1178,7 +1178,7 @@ class MainActivity : AppCompatActivity() {
             })
         }
         container.addView(progressGroup)
-        val dialog = MaterialAlertDialogBuilder(this).setTitle("App appearance").setView(container)
+        val dialog = MaterialAlertDialogBuilder(this).setTitle("App appearance").setView(ScrollView(this).apply { addView(container) })
             .setPositiveButton("Apply") { _, _ ->
                 ThemePaletteManager.setSelectedPalette(this, selectedTheme)
                 ThemePaletteManager.setThemeMode(this, selectedMode)
@@ -1691,9 +1691,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun showFeaturePage(position: Int) {
         selectedFeaturePage = position.coerceIn(0, 3)
-        pageStatusBar.visibility = if (position == 0) View.VISIBLE else View.GONE
-        pageDock.visibility = if (position == 1) View.VISIBLE else View.GONE
-        pageDisplay.visibility = if (position == 2) View.VISIBLE else View.GONE
+        pageStatusBar.visibility = if (selectedFeaturePage == 0) View.VISIBLE else View.GONE
+        pageDock.visibility = if (selectedFeaturePage == 1) View.VISIBLE else View.GONE
+        pageDisplay.visibility = if (selectedFeaturePage == 2) View.VISIBLE else View.GONE
         pageAbout.visibility = if (selectedFeaturePage == 3) View.VISIBLE else View.GONE
         if (::featureNavigationBar.isInitialized) {
             updateFeatureNavigationMode()
