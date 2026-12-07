@@ -1151,6 +1151,7 @@ class MainActivity : AppCompatActivity() {
         OtaUpdateManager.downloadApk(
             context = this,
             apkUrl = info.apkUrl,
+            expectedSha256 = info.sha256,
             onProgress = { pct, down, total ->
                 if (pct >= 0) {
                     progressBar.isIndeterminate = false

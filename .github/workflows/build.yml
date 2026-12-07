@@ -2,7 +2,7 @@ name: Build & Push OTA Release
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "main", "master", "Clone-Gpt" ]
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch:
@@ -125,6 +125,22 @@ jobs:
         run: |
           gradle assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk "${{ steps.meta.outputs.apk_name }}"
+
+      - name: Add APK SHA-256 to OTA manifest
+        run: |
+          python3 - <<'PY'
+          import hashlib, json
+          apk = "${{ steps.meta.outputs.apk_name }}"
+          digest = hashlib.sha256()
+          with open(apk, "rb") as stream:
+              for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(chunk)
+          with open("update.json", "r", encoding="utf-8") as stream:
+              metadata = json.load(stream)
+          metadata["sha256"] = digest.hexdigest()
+          with open("update.json", "w", encoding="utf-8") as stream:
+              json.dump(metadata, stream, indent=2)
+          PY
 
       - name: Remove Older APK Assets from Latest Release
         if: github.event_name != 'pull_request'
