@@ -1063,7 +1063,8 @@ class MainActivity : AppCompatActivity() {
         val currentAccent = ThemePaletteManager.getSelectedAccent(this)
         val currentMode = ThemePaletteManager.getThemeMode(this)
         val currentPitchBlack = ThemePaletteManager.isPitchBlackEnabled(this)
-        val currentSlider = ThemePaletteManager.getSliderStyle(this)\n        val currentProgressBar = ThemePaletteManager.getProgressBarStyle(this)
+        val currentSlider = ThemePaletteManager.getSliderStyle(this)
+        val currentProgressBar = ThemePaletteManager.getProgressBarStyle(this)
         val currentNavigationMode = getFeatureNavigationMode()
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
