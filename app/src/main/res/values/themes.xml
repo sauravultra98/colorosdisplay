@@ -27,6 +27,7 @@
         <item name="trackHeight">7dp</item><item name="thumbRadius">10dp</item>
         <item name="thumbStrokeColor">?attr/colorPrimary</item><item name="thumbStrokeWidth">2dp</item>
     </style>
+    <style name="ThemeOverlay.ColorOSDisplayTuner.Accent" parent="Theme.Material3.DayNight.NoActionBar" />
     <style name="ThemeOverlay.ColorOSDisplayTuner.Accent.Red"><item name="colorPrimary">#D62839</item><item name="colorOnPrimary">#FFFFFF</item><item name="colorPrimaryContainer">#FADADD</item><item name="colorOnPrimaryContainer">#410008</item><item name="colorSecondary">#D62839</item><item name="colorSecondaryContainer">#FADADD</item></style>
     <style name="ThemeOverlay.ColorOSDisplayTuner.Accent.Blue"><item name="colorPrimary">#2979FF</item><item name="colorOnPrimary">#FFFFFF</item><item name="colorPrimaryContainer">#D7E5FF</item><item name="colorOnPrimaryContainer">#001B3D</item><item name="colorSecondary">#2979FF</item><item name="colorSecondaryContainer">#D7E5FF</item></style>
     <style name="ThemeOverlay.ColorOSDisplayTuner.Accent.Purple"><item name="colorPrimary">#9C5CFF</item><item name="colorOnPrimary">#FFFFFF</item><item name="colorPrimaryContainer">#EBDDFF</item><item name="colorOnPrimaryContainer">#2D005D</item><item name="colorSecondary">#9C5CFF</item><item name="colorSecondaryContainer">#EBDDFF</item></style>
