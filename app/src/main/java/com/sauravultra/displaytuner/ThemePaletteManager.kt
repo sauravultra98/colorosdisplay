@@ -47,7 +47,17 @@ object ThemePaletteManager {
     fun setSelectedPalette(context: Context, palette: AppPalette) { prefs(context).edit().putString("selected_palette", palette.id).apply() }
     fun getSelectedAccent(context: Context): AccentColor = AccentColor.fromId(prefs(context).getString("selected_accent", AccentColor.RED.id))
     fun setSelectedAccent(context: Context, accent: AccentColor) { prefs(context).edit().putString("selected_accent", accent.id).apply() }
-    fun getThemeMode(context: Context): AppThemeMode = AppThemeMode.fromId(prefs(context).getString("theme_mode", AppThemeMode.SYSTEM.id))
+    fun getThemeMode(context: Context): AppThemeMode {
+        val preferences = prefs(context)
+        if (!preferences.getBoolean("theme_mode_migrated", false)) {
+            preferences.edit()
+                .putString("theme_mode", AppThemeMode.SYSTEM.id)
+                .putBoolean("theme_mode_migrated", true)
+                .apply()
+            return AppThemeMode.SYSTEM
+        }
+        return AppThemeMode.fromId(preferences.getString("theme_mode", AppThemeMode.SYSTEM.id))
+    }
     fun setThemeMode(context: Context, mode: AppThemeMode) { prefs(context).edit().putString("theme_mode", mode.id).apply() }
     fun isPitchBlackEnabled(context: Context): Boolean = prefs(context).getBoolean("pitch_black", false)
     fun setPitchBlackEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean("pitch_black", enabled).apply() }
