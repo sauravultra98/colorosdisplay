@@ -513,12 +513,48 @@
                             android:layout_height="wrap_content"
                             android:text="Auto-Hide in Landscape / Keyboard / Shade" />
 
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchDockShowTopApps"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Crisp Untinted Dock App Icons ON TOP of Blur" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchDockMiniWidget"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Crisp Clock &amp; Battery Pill ON TOP of Blur" />
+
+                        <TextView
+                            android:id="@+id/tvDockTopIconSize"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Top Dock Icon Size: 46 dp"
+                            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderDockTopIconSize"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:stepSize="2"
+                            android:value="46"
+                            android:valueFrom="30"
+                            android:valueTo="64" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPickDockApps"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Pick Dock Apps (Up to 6)" />
+
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:alpha="0.82"
-                            android:text="Note: After updating, re-toggle Accessibility Service once so App Drawer detection activates. Negative Bottom Offset shifts below bezel; +84..120 dp places the frosted pill above a bottom search bar."
+                            android:text="Tip: Enable 'Crisp Untinted Dock App Icons ON TOP of Blur' to place crystal-clear, untinted icons right above your blurred glass dock (so heavy blur only blurs wallpaper underneath, never your icons)."
                             android:textAppearance="?attr/textAppearanceBodySmall" />
 
                         <LinearLayout
@@ -669,6 +705,22 @@
                             android:value="0"
                             android:valueFrom="-24"
                             android:valueTo="250" />
+
+                        <TextView
+                            android:id="@+id/tvStatusBarCornerRadius"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Bottom Corner Radius: 0 dp"
+                            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderStatusBarCornerRadius"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:stepSize="2"
+                            android:value="0"
+                            android:valueFrom="0"
+                            android:valueTo="48" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchStatusBarDivider"

@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -21,6 +22,9 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import kotlin.math.roundToInt
 
 class StatusBarOverlayService : AccessibilityService() {
@@ -33,19 +37,25 @@ class StatusBarOverlayService : AccessibilityService() {
     private var statusScrimView: View? = null
     private var statusDividerView: View? = null
     private var statusLayoutParams: WindowManager.LayoutParams? = null
+    private var statusBottomRadiusPx: Float = 0f
 
     // Home Screen Blur Dock Overlay Views
     private var dockRootContainer: FrameLayout? = null
     private var dockBlurView: View? = null
-    private var dockPillView: View? = null
+    private var dockGlassBgView: View? = null
+    private var dockTopContentLayout: LinearLayout? = null
+    private var dockMiniWidgetView: TextView? = null
+    private var dockIconsRow: LinearLayout? = null
     private var dockLayoutParams: WindowManager.LayoutParams? = null
     private var dockOutlineRadiusPx: Float = 0f
     private var dockBlurDrawable: Drawable? = null
     private var backgroundBlurDrawableSupported: Boolean? = null
 
-    // Foreground app tracking (ignoring transient/self-overlay events)
+    // Foreground app & drawer tracking
     private var lastForegroundPackage: String? = null
     private var lastForegroundClass: String? = null
+    private var lastDrawerOpenSticky: Boolean = false
+    private var lastRenderedTopContentSig: String = ""
     private var dockPreviewUntilMs: Long = 0L
     private var lastDockDecisionLog: String? = null
     private var lastStatusDecisionLog: String? = null
@@ -87,13 +97,24 @@ class StatusBarOverlayService : AccessibilityService() {
                 cls.contains("InputMethod", ignoreCase = true)
 
             if (!isOurNonActivityOverlay && !isTransientSystem) {
-                if (pkg != lastForegroundPackage || cls != lastForegroundClass) {
-                    AppLogger.log(this, "ACC", "WindowState: pkg=$pkg cls=$cls")
+                val liveWinPkg = resolveLiveWindowPackageOnly()
+                val candidates = LauncherDockPrefs.getCandidateLauncherPackages(this)
+                // Do not let background Launcher ListView/RecyclerView events overwrite a real active non-launcher app
+                val isBackgroundLauncherList = pkg in candidates &&
+                    !cls.contains("Launcher", ignoreCase = true) &&
+                    liveWinPkg != null &&
+                    liveWinPkg !in candidates
+
+                if (!isBackgroundLauncherList) {
+                    if (pkg != lastForegroundPackage || cls != lastForegroundClass) {
+                        AppLogger.log(this, "ACC", "WindowState: pkg=$pkg cls=$cls (liveWin=$liveWinPkg)")
+                    }
+                    lastForegroundPackage = pkg
+                    lastForegroundClass = cls
+                    if (pkg !in candidates) {
+                        lastDrawerOpenSticky = false
+                    }
                 }
-                lastForegroundPackage = pkg
-                lastForegroundClass = cls
-            } else if (pkg == packageName && !cls.contains("Activity", ignoreCase = true)) {
-                AppLogger.log(this, "ACC", "Ignored self-overlay WindowState: cls=$cls")
             }
         }
         updateDynamicVisibility()
@@ -150,26 +171,59 @@ class StatusBarOverlayService : AccessibilityService() {
         params.height = targetHeight
         applyWindowBlurParams(params, cfg.blurRadius)
 
+        val bottomRadiusPx = dpToPx(cfg.bottomCornerRadiusDp).toFloat()
+        statusBottomRadiusPx = bottomRadiusPx
+        root.invalidateOutline()
+
         val alpha = ((cfg.opacityPercent / 100f) * 255f).roundToInt().coerceIn(0, 240)
         val baseColor = StatusBarOverlayPrefs.resolveBaseColor(this, cfg.style)
-        val topColor = Color.argb(alpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+        val radii = floatArrayOf(0f, 0f, 0f, 0f, bottomRadiusPx, bottomRadiusPx, bottomRadiusPx, bottomRadiusPx)
 
-        if (cfg.style == StatusBarStyle.GRADIENT_FADE) {
-            val bottomAlpha = (alpha * 0.45f).roundToInt().coerceIn(0, 240)
-            val bottomColor = Color.argb(bottomAlpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
-            scrim.background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(topColor, bottomColor)
-            )
-        } else {
-            scrim.setBackgroundColor(topColor)
+        val bgDrawable = when (cfg.style) {
+            StatusBarStyle.COLOROS_GLASS -> {
+                val topAlpha = (alpha + 14).coerceIn(0, 240)
+                val botAlpha = (alpha * 0.78f).roundToInt().coerceIn(0, 235)
+                GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(
+                        Color.argb(topAlpha, 84, 90, 104),
+                        Color.argb(botAlpha, 38, 44, 56)
+                    )
+                )
+            }
+            StatusBarStyle.GRADIENT_FADE -> {
+                val bottomAlpha = (alpha * 0.45f).roundToInt().coerceIn(0, 240)
+                GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(
+                        Color.argb(alpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor)),
+                        Color.argb(bottomAlpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+                    )
+                )
+            }
+            else -> GradientDrawable().apply {
+                setColor(Color.argb(alpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor)))
+            }
+        }.apply {
+            cornerRadii = radii
         }
+        scrim.background = bgDrawable
 
         divider.visibility = if (cfg.bottomDivider) View.VISIBLE else View.GONE
         divider.setBackgroundColor(
-            if (cfg.style == StatusBarStyle.FROSTED_LIGHT) Color.argb(45, 0, 0, 0)
-            else Color.argb(48, 255, 255, 255)
+            when (cfg.style) {
+                StatusBarStyle.FROSTED_LIGHT -> Color.argb(45, 0, 0, 0)
+                StatusBarStyle.COLOROS_GLASS -> Color.argb(66, 255, 255, 255)
+                else -> Color.argb(48, 255, 255, 255)
+            }
         )
+        val dividerLp = (divider.layoutParams as? FrameLayout.LayoutParams)
+        if (dividerLp != null) {
+            val inset = (bottomRadiusPx * 0.65f).roundToInt()
+            dividerLp.leftMargin = inset
+            dividerLp.rightMargin = inset
+            divider.layoutParams = dividerLp
+        }
 
         runCatching { wm.updateViewLayout(root, params) }
             .onFailure { AppLogger.log(this, "SB", "updateViewLayout failed: ${it.message}") }
@@ -189,7 +243,7 @@ class StatusBarOverlayService : AccessibilityService() {
         val wm = windowManager ?: return
         val root = dockRootContainer ?: return
         val params = dockLayoutParams ?: return
-        val pill = dockPillView ?: return
+        val glassBg = dockGlassBgView ?: return
         val blurView = dockBlurView ?: return
 
         val screenWidth = readScreenSizePx().first
@@ -201,11 +255,22 @@ class StatusBarOverlayService : AccessibilityService() {
         params.height = dpToPx(cfg.heightDp).coerceAtLeast(dpToPx(20))
         params.y = dpToPx(cfg.bottomOffsetDp)
 
+        val resolvedTopPkgs = if (cfg.showTopApps) {
+            cfg.topAppPackages.ifEmpty { DockAppsHelper.pickDefaultDockPackages(this) }
+        } else {
+            emptyList()
+        }
+        val wantsInteractiveTop = resolvedTopPkgs.isNotEmpty()
+        if (wantsInteractiveTop) {
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        } else {
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        }
+
         val radiusPx = dpToPx(cfg.cornerRadiusDp).toFloat()
         dockOutlineRadiusPx = radiusPx
         root.invalidateOutline()
 
-        // Try native Android/ColorOS rounded BackgroundBlurDrawable first; fallback to WindowManager blurBehind
         val blurActive = applyDockBlurDrawable(blurView, cfg, radiusPx)
         if (blurActive) {
             applyWindowBlurParams(params, 0)
@@ -218,7 +283,7 @@ class StatusBarOverlayService : AccessibilityService() {
         val strokeWidthPx = if (cfg.glassBorder) dpToPx(1).coerceAtLeast(1) else 0
         val strokeColor = if (cfg.glassBorder) LauncherDockPrefs.resolveBorderColor(cfg.style) else Color.TRANSPARENT
 
-        pill.background = GradientDrawable(
+        glassBg.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             gradientColors
         ).apply {
@@ -227,6 +292,8 @@ class StatusBarOverlayService : AccessibilityService() {
                 setStroke(strokeWidthPx, strokeColor)
             }
         }
+
+        renderTopContentRow(cfg)
 
         runCatching { wm.updateViewLayout(root, params) }
             .onFailure { AppLogger.log(this, "DOCK", "updateViewLayout failed: ${it.message}") }
@@ -237,6 +304,52 @@ class StatusBarOverlayService : AccessibilityService() {
             }
         }
         updateDockVisibility(cfg)
+    }
+
+    private fun renderTopContentRow(cfg: LauncherDockConfig) {
+        val topLayout = dockTopContentLayout ?: return
+        val miniWidget = dockMiniWidgetView ?: return
+        val iconsRow = dockIconsRow ?: return
+
+        val showAny = cfg.showTopApps || cfg.showMiniWidget
+        topLayout.visibility = if (showAny) View.VISIBLE else View.GONE
+        if (!showAny) return
+
+        if (cfg.showMiniWidget) {
+            miniWidget.visibility = View.VISIBLE
+            miniWidget.text = DockAppsHelper.formatMiniWidgetText(this)
+        } else {
+            miniWidget.visibility = View.GONE
+        }
+
+        val pkgs = if (cfg.showTopApps) {
+            cfg.topAppPackages.ifEmpty { DockAppsHelper.pickDefaultDockPackages(this) }
+        } else {
+            emptyList()
+        }
+        iconsRow.visibility = if (pkgs.isNotEmpty()) View.VISIBLE else View.GONE
+
+        val sig = "${pkgs.joinToString(",")}|${cfg.topIconSizeDp}"
+        if (sig != lastRenderedTopContentSig) {
+            lastRenderedTopContentSig = sig
+            iconsRow.removeAllViews()
+            val iconPx = dpToPx(cfg.topIconSizeDp)
+            for (pkg in pkgs) {
+                val entry = DockAppsHelper.loadAppEntry(this, pkg) ?: continue
+                val iv = ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, iconPx, 1f).apply {
+                        gravity = Gravity.CENTER
+                    }
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setImageDrawable(entry.icon)
+                    contentDescription = entry.label
+                    setOnClickListener {
+                        DockAppsHelper.launchApp(this@StatusBarOverlayService, pkg)
+                    }
+                }
+                iconsRow.addView(iv)
+            }
+        }
     }
 
     private fun applyDockBlurDrawable(
@@ -323,7 +436,7 @@ class StatusBarOverlayService : AccessibilityService() {
             return
         }
         root.visibility = View.VISIBLE
-        logStatusDecision("VISIBLE: h=${statusLayoutParams?.height}px blur=${cfg.blurRadius}px")
+        logStatusDecision("VISIBLE: h=${statusLayoutParams?.height}px blur=${cfg.blurRadius}px r=${cfg.bottomCornerRadiusDp}dp")
     }
 
     private fun updateDockVisibility(cfg: LauncherDockConfig) {
@@ -365,22 +478,42 @@ class StatusBarOverlayService : AccessibilityService() {
                 return
             }
         }
+        if (cfg.showMiniWidget) {
+            dockMiniWidgetView?.text = DockAppsHelper.formatMiniWidgetText(this)
+        }
         root.visibility = View.VISIBLE
         logDockDecision(
-            "VISIBLE: pkg=$lastForegroundPackage cls=$lastForegroundClass size=${dockLayoutParams?.width}x${dockLayoutParams?.height} y=${dockLayoutParams?.y} blur=${cfg.blurRadius}"
+            "VISIBLE: livePkg=${resolveLiveWindowPackageOnly() ?: lastForegroundPackage} size=${dockLayoutParams?.width}x${dockLayoutParams?.height} y=${dockLayoutParams?.y} blur=${cfg.blurRadius}"
         )
     }
 
     private fun isPreviewActive(): Boolean =
         dockPreviewUntilMs > SystemClock.elapsedRealtime()
 
-    private fun checkHomeLauncherReason(cfg: LauncherDockConfig): String? {
-        val pkg = lastForegroundPackage ?: return "noForegroundPkgYet"
-        val candidates = LauncherDockPrefs.getCandidateLauncherPackages(this)
-        if (pkg !in candidates) {
-            return "notLauncher(pkg=$pkg,cls=$lastForegroundClass)"
+    private fun resolveLiveWindowPackageOnly(): String? {
+        val wins = runCatching { windows }.getOrNull()
+        if (!wins.isNullOrEmpty()) {
+            val focusedApp = wins.firstOrNull {
+                it.type == AccessibilityWindowInfo.TYPE_APPLICATION && (it.isActive || it.isFocused)
+            } ?: wins.lastOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            val winPkg = runCatching { focusedApp?.root?.packageName?.toString() }.getOrNull()
+            if (!winPkg.isNullOrBlank()) return winPkg
         }
-        val cls = lastForegroundClass.orEmpty()
+        val rootPkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        if (!rootPkg.isNullOrBlank()) return rootPkg
+        return null
+    }
+
+    private fun checkHomeLauncherReason(cfg: LauncherDockConfig): String? {
+        val candidates = LauncherDockPrefs.getCandidateLauncherPackages(this)
+        val livePkg = resolveLiveWindowPackageOnly() ?: lastForegroundPackage ?: return "noForegroundPkgYet"
+
+        if (livePkg !in candidates) {
+            lastDrawerOpenSticky = false
+            return "notLiveLauncher(live=$livePkg,last=$lastForegroundPackage)"
+        }
+
+        val cls = if (lastForegroundPackage == livePkg) lastForegroundClass.orEmpty() else ""
         if (cls.contains("Setting", ignoreCase = true) ||
             cls.contains("Preference", ignoreCase = true) ||
             cls.contains("Wallpaper", ignoreCase = true) ||
@@ -390,37 +523,63 @@ class StatusBarOverlayService : AccessibilityService() {
             cls.contains("AllApps", ignoreCase = true) ||
             cls.contains("Search", ignoreCase = true)
         ) {
+            lastDrawerOpenSticky = true
             return "launcherSubscreen(cls=$cls)"
         }
+
         if (cfg.hideInAppDrawer) {
-            val drawerReason = detectLauncherDrawerOrOverlay()
+            val drawerReason = detectLauncherDrawerOrOverlay(candidates)
             if (drawerReason != null) {
+                lastDrawerOpenSticky = true
                 return drawerReason
             }
         }
         return null
     }
 
-    private fun detectLauncherDrawerOrOverlay(): String? {
-        val root = runCatching { rootInActiveWindow }.getOrNull() ?: return null
+    private fun detectLauncherDrawerOrOverlay(candidates: Set<String>): String? {
+        val root = runCatching { rootInActiveWindow }.getOrNull()
+            ?: run {
+                // Keep sticky drawer state across transient null-root scroll frames
+                return if (lastDrawerOpenSticky) "appDrawerSticky(nullRoot)" else null
+            }
         val rootPkg = root.packageName?.toString()
-        val candidates = LauncherDockPrefs.getCandidateLauncherPackages(this)
         if (rootPkg != null && rootPkg !in candidates) {
-            return null
+            lastDrawerOpenSticky = false
+            return "notRootLauncher(rootPkg=$rootPkg)"
         }
 
         val (screenW, screenH) = readScreenSizePx()
         val rect = Rect()
+
+        // Fast native C++ text scan for ColorOS 17 App Drawer top tabs ("All" & "Categories")
+        val hasAllTab = runCatching {
+            root.findAccessibilityNodeInfosByText("All").any { node ->
+                node.isVisibleToUser && run {
+                    node.getBoundsInScreen(rect)
+                    rect.top in 0..(screenH * 0.35f).toInt() && rect.height() > 0
+                }
+            }
+        }.getOrDefault(false)
+        val hasCatTab = runCatching {
+            root.findAccessibilityNodeInfosByText("Categories").any { node ->
+                node.isVisibleToUser && run {
+                    node.getBoundsInScreen(rect)
+                    rect.top in 0..(screenH * 0.35f).toInt() && rect.height() > 0
+                }
+            }
+        }.getOrDefault(false)
+        if (hasAllTab && hasCatTab) {
+            return "appDrawerTabs(All+Categories)"
+        }
+
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
-
         var visited = 0
-        var hasTopAllPill = false
-        var hasTopCategoriesPill = false
         var drawerHint: String? = null
         val sampleIds = mutableListOf<String>()
 
-        while (queue.isNotEmpty() && visited < 110) {
+        while (queue.isNotEmpty() && visited < 240) {
             val node = queue.removeFirst()
             visited++
 
@@ -434,19 +593,11 @@ class StatusBarOverlayService : AccessibilityService() {
                 if (visibleOnScreen) {
                     val resId = node.viewIdResourceName?.substringAfterLast('/').orEmpty()
                     val clsName = node.className?.toString()?.substringAfterLast('.').orEmpty()
-                    val text = node.text?.toString()?.trim().orEmpty()
 
-                    if (sampleIds.size < 12 && (resId.isNotEmpty() || text in listOf("All", "Categories"))) {
-                        sampleIds += "${resId.ifEmpty { clsName }}(${rect.top}..${rect.bottom})"
+                    if (sampleIds.size < 10 && resId.isNotEmpty()) {
+                        sampleIds += "$resId(${rect.top}..${rect.bottom})"
                     }
 
-                    // Signal 1: ColorOS 17 App Drawer top pill tabs ("All" + "Categories")
-                    if (rect.top in 0..(screenH * 0.30f).toInt()) {
-                        if (text.equals("All", ignoreCase = true)) hasTopAllPill = true
-                        if (text.equals("Categories", ignoreCase = true)) hasTopCategoriesPill = true
-                    }
-
-                    // Signal 2: Visible App Drawer / AZ Index / Category / Search container
                     if (resId.isNotEmpty()) {
                         val lowerId = resId.lowercase()
                         val matchesDrawerId = lowerId.contains("all_apps") ||
@@ -467,10 +618,9 @@ class StatusBarOverlayService : AccessibilityService() {
                         }
                     }
 
-                    // Signal 3: Full-height scrollable app list (RecyclerView/GridView covering >48% screen height)
                     if (node.isScrollable &&
                         (clsName.contains("RecyclerView") || clsName.contains("GridView") || clsName.contains("ListView")) &&
-                        rect.height() > (screenH * 0.48f) &&
+                        rect.height() > (screenH * 0.45f) &&
                         rect.width() > (screenW * 0.65f)
                     ) {
                         drawerHint = "appDrawerList($clsName ${rect.width()}x${rect.height()})"
@@ -488,7 +638,6 @@ class StatusBarOverlayService : AccessibilityService() {
             }
         }
 
-        // Recycle any unvisited queued nodes on pre-Android 13
         while (queue.isNotEmpty()) {
             val rem = queue.removeFirst()
             if (rem !== root && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -501,14 +650,15 @@ class StatusBarOverlayService : AccessibilityService() {
             runCatching { root.recycle() }
         }
 
-        if (drawerHint == null && hasTopAllPill && hasTopCategoriesPill) {
-            drawerHint = "appDrawerTabs(All+Categories)"
+        if (drawerHint == null) {
+            // Confirmed clean home workspace on valid non-null root
+            lastDrawerOpenSticky = false
         }
 
         val sampleJoined = sampleIds.joinToString(", ")
         if (sampleJoined.isNotEmpty() && sampleJoined != lastHierarchySampleLog) {
             lastHierarchySampleLog = sampleJoined
-            AppLogger.log(this, "LAUNCHER_UI", "hint=${drawerHint ?: "home"} | nodes=[$sampleJoined]")
+            AppLogger.log(this, "LAUNCHER_UI", "hint=${drawerHint ?: "home"} | ids=[$sampleJoined]")
         }
         return drawerHint
     }
@@ -567,6 +717,17 @@ class StatusBarOverlayService : AccessibilityService() {
 
         val container = FrameLayout(this).apply {
             visibility = View.GONE
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    val r = statusBottomRadiusPx
+                    if (r > 0f) {
+                        outline.setRoundRect(0, -r.roundToInt(), view.width, view.height, r)
+                    } else {
+                        outline.setRect(0, 0, view.width, view.height)
+                    }
+                }
+            }
         }
         val scrim = View(this).apply {
             layoutParams = FrameLayout.LayoutParams(
@@ -621,14 +782,45 @@ class StatusBarOverlayService : AccessibilityService() {
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         }
-        val pill = View(this).apply {
+        val glassBg = View(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         }
+        val topContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        val miniWidget = TextView(this).apply {
+            textSize = 12f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(Color.WHITE)
+            setShadowLayer(4f, 0f, 1f, Color.argb(140, 0, 0, 0))
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setPadding(0, 0, 0, dpToPx(4))
+        }
+        val iconsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        topContent.addView(miniWidget)
+        topContent.addView(iconsRow)
+
         container.addView(blurView)
-        container.addView(pill)
+        container.addView(glassBg)
+        container.addView(topContent)
 
         container.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
@@ -657,7 +849,10 @@ class StatusBarOverlayService : AccessibilityService() {
             wm.addView(container, params)
             dockRootContainer = container
             dockBlurView = blurView
-            dockPillView = pill
+            dockGlassBgView = glassBg
+            dockTopContentLayout = topContent
+            dockMiniWidgetView = miniWidget
+            dockIconsRow = iconsRow
             dockLayoutParams = params
             AppLogger.log(this, "DOCK", "Dock overlay view attached")
         }.onFailure {
@@ -718,9 +913,13 @@ class StatusBarOverlayService : AccessibilityService() {
 
         dockRootContainer = null
         dockBlurView = null
-        dockPillView = null
+        dockGlassBgView = null
+        dockTopContentLayout = null
+        dockMiniWidgetView = null
+        dockIconsRow = null
         dockBlurDrawable = null
         dockLayoutParams = null
+        lastRenderedTopContentSig = ""
     }
 
     private fun buildDebugSnapshot(): String {
@@ -728,13 +927,14 @@ class StatusBarOverlayService : AccessibilityService() {
             val rect = Rect()
             windows.joinToString("\n") { w ->
                 w.getBoundsInScreen(rect)
-                "  win type=${w.type} active=${w.isActive} focused=${w.isFocused} bounds=$rect title=${w.title}"
+                val wPkg = runCatching { w.root?.packageName }.getOrNull()
+                "  win type=${w.type} pkg=$wPkg active=${w.isActive} focused=${w.isFocused} bounds=$rect title=${w.title}"
             }
         }.getOrElse { "  windows_error=${it.message}" }
 
         return buildString {
-            appendLine("lastForegroundPkg=$lastForegroundPackage, lastForegroundCls=$lastForegroundClass")
-            appendLine("bgBlurDrawableSupported=$backgroundBlurDrawableSupported")
+            appendLine("liveWindowPkg=${resolveLiveWindowPackageOnly()}, lastForegroundPkg=$lastForegroundPackage, lastForegroundCls=$lastForegroundClass")
+            appendLine("lastDrawerOpenSticky=$lastDrawerOpenSticky, bgBlurDrawableSupported=$backgroundBlurDrawableSupported")
             appendLine("lastDockState=${lastDockDecisionLog ?: "none"}")
             appendLine("lastStatusState=${lastStatusDecisionLog ?: "none"}")
             appendLine("lastLauncherSample=${lastHierarchySampleLog ?: "none"}")

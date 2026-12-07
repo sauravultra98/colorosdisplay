@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.5.0
+- **Fix Dock Staying Visible Inside Apps & App Drawer:**
+  - Switched foreground detection to live focused `AccessibilityWindowInfo` (`windows` + `rootInActiveWindow`) so delayed `com.android.launcher` `ListView` events can no longer cause the Dock to appear inside apps.
+  - Added fast native `findAccessibilityNodeInfosByText` (*All* + *Categories*) scan + sticky drawer state so the Dock stays reliably hidden across the entire App Drawer even during rapid scrolling.
+- **Crisp Untinted Dock Icons & Mini-Widget ON TOP of Blur Dock:**
+  - Added **Crisp Untinted Dock App Icons ON TOP of Blur** + **Pick Dock Apps (Up to 6)** + **Top Dock Icon Size** (`30–64 dp`) + **Crisp Clock & Battery Pill ON TOP of Blur**.
+  - Renders your selected app icons & mini clock/battery widget cleanly *above* the blurred frosted glass layer so heavy blur only blurs the wallpaper underneath and never tints or blurs your icons.
+- **Status Bar Overlay — ColorOS 17 Glass & Bottom Rounded Corners:**
+  - Added **ColorOS 17 Glass** tint style and **Bottom Corner Radius** slider (`0–48 dp`) for curved frosted glass edges at the bottom of the status bar strip.
+
 ## v1.4.2
 - **ColorOS 17 Folder-Style Blur & Tint Preset:** Added **ColorOS 17 Glass** preset (smoky neutral frosted glass like ColorOS folders) and integrated Android/ColorOS rounded **`BackgroundBlurDrawable`** hardware blur (`0–150 px`, default `72 px`) with automatic `FLAG_BLUR_BEHIND` fallback.
 - **Hide in App Drawer / All Apps Only Home Visibility:** Enabled Launcher hierarchy inspection (`canRetrieveWindowContent="true"`) strictly for the active Launcher so the Dock automatically hides when opening the **App Drawer** (*All / Categories* tabs, A–Z index, scrollable app grid) or Recents/Search and stays visible only on the **Home Screen**. *(Re-toggle Accessibility Service once after updating so App Drawer detection activates.)*

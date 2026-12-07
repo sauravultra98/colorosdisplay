@@ -31,7 +31,11 @@ data class LauncherDockConfig(
     val glassBorder: Boolean = true,
     val homeScreenOnly: Boolean = true,
     val hideInAppDrawer: Boolean = true,
-    val autoHideLandscape: Boolean = true
+    val autoHideLandscape: Boolean = true,
+    val showTopApps: Boolean = false,
+    val showMiniWidget: Boolean = false,
+    val topIconSizeDp: Int = 46,
+    val topAppPackages: List<String> = emptyList()
 )
 
 object LauncherDockPrefs {
@@ -48,6 +52,10 @@ object LauncherDockPrefs {
     private const val KEY_HOME_ONLY = "dock_home_only"
     private const val KEY_HIDE_APP_DRAWER = "dock_hide_app_drawer"
     private const val KEY_AUTO_HIDE_LANDSCAPE = "dock_auto_hide_landscape"
+    private const val KEY_SHOW_TOP_APPS = "dock_show_top_apps"
+    private const val KEY_SHOW_MINI_WIDGET = "dock_show_mini_widget"
+    private const val KEY_TOP_ICON_SIZE = "dock_top_icon_size_dp"
+    private const val KEY_TOP_APP_PACKAGES = "dock_top_app_packages"
 
     private val KNOWN_COLOROS_LAUNCHERS = setOf(
         "com.android.launcher",
@@ -58,6 +66,12 @@ object LauncherDockPrefs {
 
     fun load(context: Context): LauncherDockConfig {
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val rawPkgs = sp.getString(KEY_TOP_APP_PACKAGES, "").orEmpty()
+        val parsedPkgs = if (rawPkgs.isBlank()) {
+            emptyList()
+        } else {
+            rawPkgs.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(6)
+        }
         return LauncherDockConfig(
             enabled = sp.getBoolean(KEY_ENABLED, false),
             style = DockGlassStyle.fromId(sp.getString(KEY_STYLE, DockGlassStyle.COLOROS_FOLDER.id)),
@@ -70,11 +84,16 @@ object LauncherDockPrefs {
             glassBorder = sp.getBoolean(KEY_GLASS_BORDER, true),
             homeScreenOnly = sp.getBoolean(KEY_HOME_ONLY, true),
             hideInAppDrawer = sp.getBoolean(KEY_HIDE_APP_DRAWER, true),
-            autoHideLandscape = sp.getBoolean(KEY_AUTO_HIDE_LANDSCAPE, true)
+            autoHideLandscape = sp.getBoolean(KEY_AUTO_HIDE_LANDSCAPE, true),
+            showTopApps = sp.getBoolean(KEY_SHOW_TOP_APPS, false),
+            showMiniWidget = sp.getBoolean(KEY_SHOW_MINI_WIDGET, false),
+            topIconSizeDp = sp.getInt(KEY_TOP_ICON_SIZE, 46).coerceIn(30, 64),
+            topAppPackages = parsedPkgs
         )
     }
 
     fun save(context: Context, config: LauncherDockConfig) {
+        val joinedPkgs = config.topAppPackages.distinct().take(6).joinToString(",")
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_ENABLED, config.enabled)
@@ -89,6 +108,10 @@ object LauncherDockPrefs {
             .putBoolean(KEY_HOME_ONLY, config.homeScreenOnly)
             .putBoolean(KEY_HIDE_APP_DRAWER, config.hideInAppDrawer)
             .putBoolean(KEY_AUTO_HIDE_LANDSCAPE, config.autoHideLandscape)
+            .putBoolean(KEY_SHOW_TOP_APPS, config.showTopApps)
+            .putBoolean(KEY_SHOW_MINI_WIDGET, config.showMiniWidget)
+            .putInt(KEY_TOP_ICON_SIZE, config.topIconSizeDp.coerceIn(30, 64))
+            .putString(KEY_TOP_APP_PACKAGES, joinedPkgs)
             .apply()
         StatusBarOverlayService.refreshIfRunning()
     }

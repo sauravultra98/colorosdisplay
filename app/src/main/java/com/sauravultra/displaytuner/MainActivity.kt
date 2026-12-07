@@ -95,6 +95,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var switchDockHomeOnly: MaterialSwitch
     private lateinit var switchDockHideInAppDrawer: MaterialSwitch
     private lateinit var switchDockAutoHideLandscape: MaterialSwitch
+    private lateinit var switchDockShowTopApps: MaterialSwitch
+    private lateinit var switchDockMiniWidget: MaterialSwitch
+    private lateinit var tvDockTopIconSize: TextView
+    private lateinit var sliderDockTopIconSize: Slider
 
     private lateinit var tvStatusBarOverlayState: TextView
     private lateinit var switchStatusBarEnabled: MaterialSwitch
@@ -105,6 +109,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sliderStatusBarBlur: Slider
     private lateinit var tvStatusBarHeightOffset: TextView
     private lateinit var sliderStatusBarHeightOffset: Slider
+    private lateinit var tvStatusBarCornerRadius: TextView
+    private lateinit var sliderStatusBarCornerRadius: Slider
     private lateinit var switchStatusBarDivider: MaterialSwitch
     private lateinit var switchStatusBarAutoHide: MaterialSwitch
 
@@ -310,6 +316,10 @@ class MainActivity : AppCompatActivity() {
         switchDockHomeOnly = findViewById(R.id.switchDockHomeOnly)
         switchDockHideInAppDrawer = findViewById(R.id.switchDockHideInAppDrawer)
         switchDockAutoHideLandscape = findViewById(R.id.switchDockAutoHideLandscape)
+        switchDockShowTopApps = findViewById(R.id.switchDockShowTopApps)
+        switchDockMiniWidget = findViewById(R.id.switchDockMiniWidget)
+        tvDockTopIconSize = findViewById(R.id.tvDockTopIconSize)
+        sliderDockTopIconSize = findViewById(R.id.sliderDockTopIconSize)
 
         tvStatusBarOverlayState = findViewById(R.id.tvStatusBarOverlayState)
         switchStatusBarEnabled = findViewById(R.id.switchStatusBarEnabled)
@@ -320,6 +330,8 @@ class MainActivity : AppCompatActivity() {
         sliderStatusBarBlur = findViewById(R.id.sliderStatusBarBlur)
         tvStatusBarHeightOffset = findViewById(R.id.tvStatusBarHeightOffset)
         sliderStatusBarHeightOffset = findViewById(R.id.sliderStatusBarHeightOffset)
+        tvStatusBarCornerRadius = findViewById(R.id.tvStatusBarCornerRadius)
+        sliderStatusBarCornerRadius = findViewById(R.id.sliderStatusBarCornerRadius)
         switchStatusBarDivider = findViewById(R.id.switchStatusBarDivider)
         switchStatusBarAutoHide = findViewById(R.id.switchStatusBarAutoHide)
 
@@ -673,6 +685,14 @@ class MainActivity : AppCompatActivity() {
                 StatusBarOverlayPrefs.save(this, cur.copy(heightOffsetDp = offset))
             }
         }
+        sliderStatusBarCornerRadius.addOnChangeListener { _, value, fromUser ->
+            val radius = value.roundToInt()
+            tvStatusBarCornerRadius.text = "Bottom Corner Radius: $radius dp"
+            if (fromUser && !suppressStatusBarEvents) {
+                val cur = StatusBarOverlayPrefs.load(this)
+                StatusBarOverlayPrefs.save(this, cur.copy(bottomCornerRadiusDp = radius))
+            }
+        }
         switchStatusBarDivider.setOnCheckedChangeListener { _, isChecked ->
             if (suppressStatusBarEvents) return@setOnCheckedChangeListener
             val cur = StatusBarOverlayPrefs.load(this)
@@ -808,6 +828,28 @@ class MainActivity : AppCompatActivity() {
         }
         switchDockAutoHideLandscape.setOnCheckedChangeListener { _, isChecked ->
             if (!suppressDockEvents) updateDockConfig { it.copy(autoHideLandscape = isChecked) }
+        }
+        switchDockShowTopApps.setOnCheckedChangeListener { _, isChecked ->
+            if (!suppressDockEvents) {
+                val cur = LauncherDockPrefs.load(this)
+                val nextPkgs = if (isChecked && cur.topAppPackages.isEmpty()) {
+                    DockAppsHelper.pickDefaultDockPackages(this)
+                } else {
+                    cur.topAppPackages
+                }
+                LauncherDockPrefs.save(this, cur.copy(showTopApps = isChecked, topAppPackages = nextPkgs))
+            }
+        }
+        switchDockMiniWidget.setOnCheckedChangeListener { _, isChecked ->
+            if (!suppressDockEvents) updateDockConfig { it.copy(showMiniWidget = isChecked) }
+        }
+        sliderDockTopIconSize.addOnChangeListener { _, value, fromUser ->
+            val size = value.roundToInt()
+            tvDockTopIconSize.text = "Top Dock Icon Size: $size dp"
+            if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(topIconSizeDp = size) }
+        }
+        findViewById<MaterialButton>(R.id.btnPickDockApps).setOnClickListener {
+            showDockAppPickerDialog()
         }
         findViewById<MaterialButton>(R.id.btnPreviewDock).setOnClickListener {
             if (!StatusBarOverlayPrefs.isAccessibilityEnabled(this)) {
@@ -1189,6 +1231,12 @@ class MainActivity : AppCompatActivity() {
             switchDockHomeOnly.isChecked = cfg.homeScreenOnly
             switchDockHideInAppDrawer.isChecked = cfg.hideInAppDrawer
             switchDockAutoHideLandscape.isChecked = cfg.autoHideLandscape
+            switchDockShowTopApps.isChecked = cfg.showTopApps
+            switchDockMiniWidget.isChecked = cfg.showMiniWidget
+
+            val snappedIconSize = ((cfg.topIconSizeDp / 2f).roundToInt() * 2).coerceIn(30, 64)
+            sliderDockTopIconSize.value = snappedIconSize.toFloat()
+            tvDockTopIconSize.text = "Top Dock Icon Size: $snappedIconSize dp"
 
             for (i in 0 until chipsDockStyle.childCount) {
                 val chip = chipsDockStyle.getChildAt(i) as? Chip ?: continue
@@ -1200,6 +1248,58 @@ class MainActivity : AppCompatActivity() {
         } finally {
             suppressDockEvents = false
         }
+    }
+
+    private fun showDockAppPickerDialog() {
+        val apps = DockAppsHelper.loadLaunchableApps(this)
+        if (apps.isEmpty()) {
+            toast("No launchable apps found.")
+            return
+        }
+        val cur = LauncherDockPrefs.load(this)
+        val initialSelected = (if (cur.topAppPackages.isEmpty()) {
+            DockAppsHelper.pickDefaultDockPackages(this)
+        } else {
+            cur.topAppPackages
+        }).toMutableList()
+
+        val labels = apps.map { it.label }.toTypedArray()
+        val checked = BooleanArray(apps.size) { idx -> apps[idx].packageName in initialSelected }
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Pick Dock Apps (Up to 6)")
+            .setMultiChoiceItems(labels, checked) { d, which, isChecked ->
+                val pkg = apps[which].packageName
+                if (isChecked) {
+                    if (initialSelected.size >= 6) {
+                        checked[which] = false
+                        (d as AlertDialog).listView.setItemChecked(which, false)
+                        toast("Maximum 6 dock apps allowed.")
+                    } else if (pkg !in initialSelected) {
+                        initialSelected += pkg
+                    }
+                } else {
+                    initialSelected.remove(pkg)
+                }
+            }
+            .setPositiveButton("Apply") { _, _ ->
+                LauncherDockPrefs.save(
+                    this,
+                    cur.copy(showTopApps = initialSelected.isNotEmpty(), topAppPackages = initialSelected)
+                )
+                syncDockOverlayUi()
+                toast("Updated ${initialSelected.size} crisp dock apps.")
+            }
+            .setNeutralButton("Auto 5") { _, _ ->
+                val auto = DockAppsHelper.pickDefaultDockPackages(this)
+                LauncherDockPrefs.save(this, cur.copy(showTopApps = true, topAppPackages = auto))
+                syncDockOverlayUi()
+                toast("Picked ${auto.size} default dock apps.")
+            }
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.show()
+        ThemePaletteManager.applyDialogGlassBlur(dialog)
     }
 
     private fun syncAnimationScaleUi() {
@@ -1232,6 +1332,10 @@ class MainActivity : AppCompatActivity() {
             sliderStatusBarHeightOffset.value = offset.toFloat()
             val sign = if (offset > 0) "+" else ""
             tvStatusBarHeightOffset.text = "Height Offset: ${sign}${offset} dp"
+
+            val snappedCorner = ((cfg.bottomCornerRadiusDp / 2f).roundToInt() * 2).coerceIn(0, 48)
+            sliderStatusBarCornerRadius.value = snappedCorner.toFloat()
+            tvStatusBarCornerRadius.text = "Bottom Corner Radius: $snappedCorner dp"
 
             switchStatusBarDivider.isChecked = cfg.bottomDivider
             switchStatusBarAutoHide.isChecked = cfg.autoHideFullscreen || cfg.autoHideLandscape
