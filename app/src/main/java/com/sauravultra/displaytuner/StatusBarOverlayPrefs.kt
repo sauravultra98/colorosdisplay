@@ -102,13 +102,14 @@ object StatusBarOverlayPrefs {
             StatusBarStyle.COLOROS_GLASS -> Color.rgb(68, 74, 88)
             StatusBarStyle.DARK_SCRIM, StatusBarStyle.GRADIENT_FADE -> Color.BLACK
             StatusBarStyle.FROSTED_LIGHT -> Color.WHITE
-            StatusBarStyle.ACCENT_TINT -> when (ThemePaletteManager.getSelectedPalette(context)) {
-                AppPalette.EMERALD -> Color.rgb(6, 78, 59)
-                AppPalette.AMBER -> Color.rgb(120, 53, 15)
-                AppPalette.VIOLET -> Color.rgb(59, 7, 100)
-                AppPalette.SLATE -> Color.rgb(30, 41, 59)
-                AppPalette.AQUA, AppPalette.MONET -> Color.rgb(7, 45, 84)
-                AppPalette.ULTRAMX_RED -> Color.rgb(120, 18, 28)
+            StatusBarStyle.ACCENT_TINT -> when (ThemePaletteManager.getSelectedAccent(context)) {
+                AccentColor.RED -> Color.rgb(120, 18, 28)
+                AccentColor.BLUE -> Color.rgb(7, 45, 110)
+                AccentColor.PURPLE -> Color.rgb(59, 7, 100)
+                AccentColor.GREEN -> Color.rgb(6, 78, 59)
+                AccentColor.ORANGE -> Color.rgb(120, 53, 15)
+                AccentColor.PINK -> Color.rgb(120, 15, 65)
+                AccentColor.CYAN -> Color.rgb(0, 75, 88)
             }
         }
     }

@@ -1695,18 +1695,16 @@ class MainActivity : AppCompatActivity() {
             text = "Connecting to GitHub..."
             textSize = 12f
         }
-        val progressBar = LinearProgressIndicator(this).apply {
+        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = false
             max = 100
             progress = 0
-            trackThickness = dpToPx(7)
-            trackCornerRadius = dpToPx(4)
-            setIndicatorColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorPrimary, Color.WHITE))
-            trackColor = com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorSurfaceVariant, 0x44777777)
-            setPadding(0, dpToPx(12), 0, dpToPx(4))
+            val track = GradientDrawable().apply { setColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorSurfaceVariant, 0x44777777)); cornerRadius = dpToPx(5).toFloat() }
+            val fill = GradientDrawable().apply { setColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorPrimary, Color.WHITE)); cornerRadius = dpToPx(5).toFloat() }
+            progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(track, android.graphics.drawable.ClipDrawable(fill, android.view.Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL))).apply { setId(0, android.R.id.background); setId(1, android.R.id.progress) }
         }
         box.addView(statusText)
-        box.addView(progressBar)
+        box.addView(progressBar, LinearLayout.LayoutParams(-1, dpToPx(8)).apply { topMargin = dpToPx(12) })
 
         val progressDialog = MaterialAlertDialogBuilder(this)
             .setTitle("Downloading v${info.versionName}")
