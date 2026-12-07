@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.1
+- **Fix Home Screen Blur Dock Blinking / Auto-Hiding:**
+  - Ignored self-overlay `TYPE_ACCESSIBILITY_OVERLAY` window-state events so the Dock no longer overwrites foreground launcher detection and disappears after blinking.
+  - Ignored transient `android` / Toast / PopupWindow events and background non-focused `TYPE_SYSTEM` layers (like ColorOS gesture/sidebar layers) so the Dock stays visible on the ColorOS Home Screen.
+  - Expanded **Bottom Offset** slider range to `0–160 dp` so you can position the Blur Dock cleanly above a bottom Google Search widget or behind the dock icons.
+- **Built-In App Logs & Diagnostics Saver:** Added `AppLogger` + **View Logs**, **Save `.txt`**, **Share Logs**, **Copy**, and **Clear** controls capturing Accessibility overlay transitions, `WindowManager` cross-window blur status, active launcher package, and window bounds for easy troubleshooting.
+
 ## v1.4.0
 - **ColorOS 17 Launcher • Home Screen Blur Dock (No Root / No Shizuku):**
   - Renders a customizable Liquid Glass / Frosted capsule dock background behind your Home Screen dock area using the existing Accessibility Service (`TYPE_ACCESSIBILITY_OVERLAY`) with pass-through touches.

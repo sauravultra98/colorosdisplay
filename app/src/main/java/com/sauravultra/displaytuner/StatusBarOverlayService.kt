@@ -38,13 +38,16 @@ class StatusBarOverlayService : AccessibilityService() {
     private var dockLayoutParams: WindowManager.LayoutParams? = null
     private var dockOutlineRadiusPx: Float = 0f
 
-    // Track foreground app without requiring canRetrieveWindowContent
+    // Foreground app tracking (ignoring transient/self-overlay events)
     private var lastForegroundPackage: String? = null
     private var lastForegroundClass: String? = null
     private var dockPreviewUntilMs: Long = 0L
+    private var lastDockDecisionLog: String? = null
+    private var lastStatusDecisionLog: String? = null
 
     private val endPreviewRunnable = Runnable {
         dockPreviewUntilMs = 0L
+        AppLogger.log(this, "DOCK", "Preview timer ended")
         applyDockConfig()
     }
 
@@ -52,29 +55,57 @@ class StatusBarOverlayService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val blurOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { windowManager?.isCrossWindowBlurEnabled }.getOrNull()
+        } else {
+            null
+        }
+        AppLogger.log(
+            this,
+            "ACC",
+            "Service connected | launcher=${LauncherDockPrefs.resolveDefaultLauncherPackage(this)} | crossWindowBlur=$blurOk"
+        )
         applyAllConfigs()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString()
-            if (!pkg.isNullOrBlank() && pkg != PKG_SYSTEMUI) {
+            val cls = event.className?.toString().orEmpty()
+            val isOurNonActivityOverlay = (pkg == packageName) && !cls.contains("Activity", ignoreCase = true)
+            val isTransientSystem = pkg.isNullOrBlank() ||
+                pkg == PKG_SYSTEMUI ||
+                pkg == "android" ||
+                cls == "android.widget.Toast" ||
+                cls.contains("PopupWindow", ignoreCase = true) ||
+                cls.contains("InputMethod", ignoreCase = true)
+
+            if (!isOurNonActivityOverlay && !isTransientSystem) {
+                if (pkg != lastForegroundPackage || cls != lastForegroundClass) {
+                    AppLogger.log(this, "ACC", "WindowState: pkg=$pkg cls=$cls")
+                }
                 lastForegroundPackage = pkg
-                lastForegroundClass = event.className?.toString()
+                lastForegroundClass = cls
+            } else if (pkg == packageName && !cls.contains("Activity", ignoreCase = true)) {
+                AppLogger.log(this, "ACC", "Ignored self-overlay WindowState: cls=$cls")
             }
         }
         updateDynamicVisibility()
     }
 
-    override fun onInterrupt() = Unit
+    override fun onInterrupt() {
+        AppLogger.log(this, "ACC", "Service interrupted")
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        AppLogger.log(this, "ACC", "Configuration changed: orientation=${newConfig.orientation}")
         applyAllConfigs()
     }
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(endPreviewRunnable)
+        AppLogger.log(this, "ACC", "Service destroyed")
         if (instance === this) instance = null
         detachAllOverlays()
         super.onDestroy()
@@ -88,6 +119,7 @@ class StatusBarOverlayService : AccessibilityService() {
     fun triggerDockPreview(durationMs: Long = 6000L) {
         mainHandler.removeCallbacks(endPreviewRunnable)
         dockPreviewUntilMs = SystemClock.elapsedRealtime() + durationMs
+        AppLogger.log(this, "DOCK", "Preview triggered for ${durationMs}ms")
         applyDockConfig()
         mainHandler.postDelayed(endPreviewRunnable, durationMs + 50L)
     }
@@ -96,6 +128,7 @@ class StatusBarOverlayService : AccessibilityService() {
         val cfg = StatusBarOverlayPrefs.load(this)
         if (!cfg.enabled) {
             statusRootContainer?.visibility = View.GONE
+            logStatusDecision("HIDDEN: disabled")
             return
         }
 
@@ -133,6 +166,7 @@ class StatusBarOverlayService : AccessibilityService() {
         )
 
         runCatching { wm.updateViewLayout(root, params) }
+            .onFailure { AppLogger.log(this, "SB", "updateViewLayout failed: ${it.message}") }
         updateStatusBarVisibility(cfg)
     }
 
@@ -141,6 +175,7 @@ class StatusBarOverlayService : AccessibilityService() {
         val previewing = isPreviewActive()
         if (!cfg.enabled && !previewing) {
             dockRootContainer?.visibility = View.GONE
+            logDockDecision("HIDDEN: disabled")
             return
         }
 
@@ -178,6 +213,7 @@ class StatusBarOverlayService : AccessibilityService() {
         }
 
         runCatching { wm.updateViewLayout(root, params) }
+            .onFailure { AppLogger.log(this, "DOCK", "updateViewLayout failed: ${it.message}") }
         updateDockVisibility(cfg)
     }
 
@@ -190,61 +226,79 @@ class StatusBarOverlayService : AccessibilityService() {
         val root = statusRootContainer ?: return
         if (!cfg.enabled) {
             root.visibility = View.GONE
+            logStatusDecision("HIDDEN: disabled")
             return
         }
         if (cfg.autoHideLandscape &&
             resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         ) {
             root.visibility = View.GONE
+            logStatusDecision("HIDDEN: landscape")
             return
         }
         if (cfg.autoHideFullscreen && isFullscreenImmersiveActive()) {
             root.visibility = View.GONE
+            logStatusDecision("HIDDEN: fullscreen")
             return
         }
         root.visibility = View.VISIBLE
+        logStatusDecision("VISIBLE: h=${statusLayoutParams?.height}px blur=${cfg.blurRadius}px")
     }
 
     private fun updateDockVisibility(cfg: LauncherDockConfig) {
         val root = dockRootContainer ?: return
         if (isPreviewActive()) {
             root.visibility = View.VISIBLE
+            logDockDecision("VISIBLE: previewActive (${dockLayoutParams?.width}x${dockLayoutParams?.height} y=${dockLayoutParams?.y})")
             return
         }
         if (!cfg.enabled) {
             root.visibility = View.GONE
+            logDockDecision("HIDDEN: disabled")
             return
         }
         val km = getSystemService(KEYGUARD_SERVICE) as? KeyguardManager
         if (km?.isKeyguardLocked == true) {
             root.visibility = View.GONE
+            logDockDecision("HIDDEN: keyguardLocked")
             return
         }
         if (cfg.autoHideLandscape &&
             resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         ) {
             root.visibility = View.GONE
+            logDockDecision("HIDDEN: landscape")
             return
         }
-        if (hasImeOrLargeSystemShadeOpen()) {
+        val blockingOverlayReason = findBlockingSystemWindowReason()
+        if (blockingOverlayReason != null) {
             root.visibility = View.GONE
+            logDockDecision("HIDDEN: $blockingOverlayReason")
             return
         }
-        if (cfg.homeScreenOnly && !isForegroundHomeLauncher()) {
-            root.visibility = View.GONE
-            return
+        if (cfg.homeScreenOnly) {
+            val nonHomeReason = checkHomeLauncherReason()
+            if (nonHomeReason != null) {
+                root.visibility = View.GONE
+                logDockDecision("HIDDEN: $nonHomeReason")
+                return
+            }
         }
         root.visibility = View.VISIBLE
+        logDockDecision(
+            "VISIBLE: pkg=$lastForegroundPackage cls=$lastForegroundClass size=${dockLayoutParams?.width}x${dockLayoutParams?.height} y=${dockLayoutParams?.y} blur=${cfg.blurRadius}"
+        )
     }
 
     private fun isPreviewActive(): Boolean =
         dockPreviewUntilMs > SystemClock.elapsedRealtime()
 
-    private fun isForegroundHomeLauncher(): Boolean {
-        val pkg = lastForegroundPackage ?: return false
+    private fun checkHomeLauncherReason(): String? {
+        val pkg = lastForegroundPackage ?: return "noForegroundPkgYet"
         val candidates = LauncherDockPrefs.getCandidateLauncherPackages(this)
-        if (pkg !in candidates) return false
-
+        if (pkg !in candidates) {
+            return "notLauncher(pkg=$pkg,cls=$lastForegroundClass)"
+        }
         val cls = lastForegroundClass.orEmpty()
         if (cls.contains("Setting", ignoreCase = true) ||
             cls.contains("Preference", ignoreCase = true) ||
@@ -252,33 +306,35 @@ class StatusBarOverlayService : AccessibilityService() {
             cls.contains("Theme", ignoreCase = true) ||
             cls.contains("About", ignoreCase = true)
         ) {
-            return false
+            return "launcherSubscreen(cls=$cls)"
         }
-        return true
+        return null
     }
 
-    private fun hasImeOrLargeSystemShadeOpen(): Boolean {
-        val wins = runCatching { windows }.getOrNull() ?: return false
-        if (wins.isEmpty()) return false
+    private fun findBlockingSystemWindowReason(): String? {
+        val wins = runCatching { windows }.getOrNull() ?: return null
+        if (wins.isEmpty()) return null
         val (screenW, screenH) = readScreenSizePx()
-        val statusHeight = readStatusBarHeightPx()
         val rect = Rect()
 
         for (w in wins) {
             if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
-                return true
+                w.getBoundsInScreen(rect)
+                if (rect.height() > dpToPx(80)) {
+                    return "IME(${rect.width()}x${rect.height()})"
+                }
             }
             if (w.type == AccessibilityWindowInfo.TYPE_SYSTEM) {
                 w.getBoundsInScreen(rect)
-                val coversShadeArea =
-                    rect.height() > (statusHeight * 4) && rect.width() > (screenW * 0.5f)
-                val fullHeightOverlay = rect.height() > (screenH * 0.35f) && rect.width() > (screenW * 0.5f)
-                if (coversShadeArea && fullHeightOverlay) {
-                    return true
+                val fullWidth = rect.width() > (screenW * 0.5f)
+                val tallOverlay = rect.height() > (screenH * 0.35f)
+                // Only block when the system window (shade/control center/power dialog) is actually focused/active
+                if (fullWidth && tallOverlay && (w.isActive || w.isFocused)) {
+                    return "SystemShade(active=${w.isActive},focused=${w.isFocused},${rect.width()}x${rect.height()},title=${w.title})"
                 }
             }
         }
-        return false
+        return null
     }
 
     private fun isFullscreenImmersiveActive(): Boolean {
@@ -308,7 +364,9 @@ class StatusBarOverlayService : AccessibilityService() {
         if (statusRootContainer != null) return
         val wm = windowManager ?: return
 
-        val container = FrameLayout(this)
+        val container = FrameLayout(this).apply {
+            visibility = View.GONE
+        }
         val scrim = View(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -337,6 +395,9 @@ class StatusBarOverlayService : AccessibilityService() {
             statusScrimView = scrim
             statusDividerView = divider
             statusLayoutParams = params
+            AppLogger.log(this, "SB", "StatusBar overlay view attached")
+        }.onFailure {
+            AppLogger.log(this, "SB", "addView failed: ${it.message}")
         }
     }
 
@@ -345,6 +406,7 @@ class StatusBarOverlayService : AccessibilityService() {
         val wm = windowManager ?: return
 
         val container = FrameLayout(this).apply {
+            visibility = View.GONE
             clipToOutline = true
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
@@ -371,6 +433,9 @@ class StatusBarOverlayService : AccessibilityService() {
             dockRootContainer = container
             dockPillView = pill
             dockLayoutParams = params
+            AppLogger.log(this, "DOCK", "Dock overlay view attached")
+        }.onFailure {
+            AppLogger.log(this, "DOCK", "addView failed: ${it.message}")
         }
     }
 
@@ -430,6 +495,40 @@ class StatusBarOverlayService : AccessibilityService() {
         dockLayoutParams = null
     }
 
+    private fun buildDebugSnapshot(): String {
+        val winsText = runCatching {
+            val rect = Rect()
+            windows.joinToString("\n") { w ->
+                w.getBoundsInScreen(rect)
+                "  win type=${w.type} active=${w.isActive} focused=${w.isFocused} bounds=$rect title=${w.title}"
+            }
+        }.getOrElse { "  windows_error=${it.message}" }
+
+        return buildString {
+            appendLine("lastForegroundPkg=$lastForegroundPackage, lastForegroundCls=$lastForegroundClass")
+            appendLine("lastDockState=${lastDockDecisionLog ?: "none"}")
+            appendLine("lastStatusState=${lastStatusDecisionLog ?: "none"}")
+            appendLine("dockAttached=${dockRootContainer != null}, dockVis=${dockRootContainer?.visibility}")
+            appendLine("statusAttached=${statusRootContainer != null}, statusVis=${statusRootContainer?.visibility}")
+            appendLine("Windows:")
+            append(winsText.ifBlank { "  (none)" })
+        }
+    }
+
+    private fun logDockDecision(msg: String) {
+        if (msg != lastDockDecisionLog) {
+            lastDockDecisionLog = msg
+            AppLogger.log(this, "DOCK", msg)
+        }
+    }
+
+    private fun logStatusDecision(msg: String) {
+        if (msg != lastStatusDecisionLog) {
+            lastStatusDecisionLog = msg
+            AppLogger.log(this, "SB", msg)
+        }
+    }
+
     private fun readScreenSizePx(): Pair<Int, Int> {
         val wm = windowManager
         if (wm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -471,5 +570,7 @@ class StatusBarOverlayService : AccessibilityService() {
             svc.mainHandler.post { svc.triggerDockPreview(durationMs) }
             return true
         }
+
+        fun debugSnapshot(): String = instance?.buildDebugSnapshot().orEmpty()
     }
 }

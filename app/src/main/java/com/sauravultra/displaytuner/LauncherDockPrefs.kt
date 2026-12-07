@@ -61,7 +61,7 @@ object LauncherDockPrefs {
             opacityPercent = sp.getInt(KEY_OPACITY, 28).coerceIn(0, 85),
             blurRadius = sp.getInt(KEY_BLUR, 12).coerceIn(0, 36),
             heightDp = sp.getInt(KEY_HEIGHT, 84).coerceIn(56, 112),
-            bottomOffsetDp = sp.getInt(KEY_BOTTOM_OFFSET, 18).coerceIn(0, 48),
+            bottomOffsetDp = sp.getInt(KEY_BOTTOM_OFFSET, 18).coerceIn(0, 160),
             horizontalMarginDp = sp.getInt(KEY_HORIZONTAL_MARGIN, 14).coerceIn(0, 40),
             cornerRadiusDp = sp.getInt(KEY_CORNER_RADIUS, 28).coerceIn(8, 40),
             glassBorder = sp.getBoolean(KEY_GLASS_BORDER, true),
@@ -78,7 +78,7 @@ object LauncherDockPrefs {
             .putInt(KEY_OPACITY, config.opacityPercent.coerceIn(0, 85))
             .putInt(KEY_BLUR, config.blurRadius.coerceIn(0, 36))
             .putInt(KEY_HEIGHT, config.heightDp.coerceIn(56, 112))
-            .putInt(KEY_BOTTOM_OFFSET, config.bottomOffsetDp.coerceIn(0, 48))
+            .putInt(KEY_BOTTOM_OFFSET, config.bottomOffsetDp.coerceIn(0, 160))
             .putInt(KEY_HORIZONTAL_MARGIN, config.horizontalMarginDp.coerceIn(0, 40))
             .putInt(KEY_CORNER_RADIUS, config.cornerRadiusDp.coerceIn(8, 40))
             .putBoolean(KEY_GLASS_BORDER, config.glassBorder)

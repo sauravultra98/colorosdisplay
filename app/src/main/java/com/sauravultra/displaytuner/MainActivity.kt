@@ -32,6 +32,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
@@ -46,6 +47,8 @@ import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputEditText
 import rikka.shizuku.Shizuku
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -191,6 +194,11 @@ class MainActivity : AppCompatActivity() {
             if (uri != null) loadPreviewFont(uri)
         }
 
+    private val saveLogLauncher =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri: Uri? ->
+            if (uri != null) saveLogsToUri(uri)
+        }
+
     private val unknownAppsLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             val pending = pendingOtaApkFile ?: return@registerForActivityResult
@@ -207,6 +215,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        AppLogger.log(this, "APP", "MainActivity onCreate v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
 
         ThemePaletteManager.applyLiquidGlassBackdrop(
             this,
@@ -846,6 +855,30 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnInspectLauncherKeys).setOnClickListener {
             inspectLauncherSettings()
         }
+
+        findViewById<MaterialButton>(R.id.btnViewAppLogs).setOnClickListener {
+            showDiagnosticsDialog(
+                "App Diagnostic Logs",
+                "ColorOS Tuner Logs",
+                AppLogger.buildFullReport(this)
+            )
+        }
+        findViewById<MaterialButton>(R.id.btnSaveAppLogs).setOnClickListener {
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            saveLogLauncher.launch("coloros_tuner_log_$stamp.txt")
+        }
+        findViewById<MaterialButton>(R.id.btnShareAppLogs).setOnClickListener {
+            shareLogsFile()
+        }
+        findViewById<MaterialButton>(R.id.btnCopyAppLogs).setOnClickListener {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("ColorOS Tuner Logs", AppLogger.buildFullReport(this)))
+            toast("Copied full logs to clipboard.")
+        }
+        findViewById<MaterialButton>(R.id.btnClearAppLogs).setOnClickListener {
+            AppLogger.clear(this)
+            toast("Cleared saved logs.")
+        }
     }
 
     private fun showThemePaletteDialog() {
@@ -1133,7 +1166,7 @@ class MainActivity : AppCompatActivity() {
             sliderDockHeight.value = snappedHeight.toFloat()
             tvDockHeight.text = "Dock Pill Height: $snappedHeight dp"
 
-            val snappedOffset = ((cfg.bottomOffsetDp / 2f).roundToInt() * 2).coerceIn(0, 48)
+            val snappedOffset = ((cfg.bottomOffsetDp / 2f).roundToInt() * 2).coerceIn(0, 160)
             sliderDockBottomOffset.value = snappedOffset.toFloat()
             tvDockBottomOffset.text = "Bottom Offset (above gesture bar): $snappedOffset dp"
 
@@ -1657,18 +1690,62 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showDiagnosticsDialog(title: String, clipLabel: String, report: String) {
+        val tv = TextView(this).apply {
+            text = report
+            typeface = Typeface.MONOSPACE
+            textSize = 11.5f
+            setTextIsSelectable(true)
+            setPadding(dpToPx(20), dpToPx(12), dpToPx(20), dpToPx(8))
+        }
+        val scroll = ScrollView(this).apply { addView(tv) }
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(title)
-            .setMessage(report)
+            .setView(scroll)
             .setPositiveButton("Copy") { _, _ ->
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText(clipLabel, report))
-                toast("Copied diagnostics.")
+                toast("Copied to clipboard.")
+            }
+            .setNeutralButton("Save .txt") { _, _ ->
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                saveLogLauncher.launch("coloros_tuner_log_$stamp.txt")
             }
             .setNegativeButton("Close", null)
             .create()
         dialog.show()
         ThemePaletteManager.applyDialogGlassBlur(dialog)
+    }
+
+    private fun saveLogsToUri(uri: Uri) {
+        val report = AppLogger.buildFullReport(this)
+        runCatching {
+            contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(report.toByteArray(Charsets.UTF_8))
+            } ?: error("Cannot open output stream.")
+        }.onSuccess {
+            toast("Saved diagnostic log file.")
+        }.onFailure { err ->
+            toast("Failed to save log: ${err.message}")
+        }
+    }
+
+    private fun shareLogsFile() {
+        val report = AppLogger.buildFullReport(this)
+        runCatching {
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val outFile = File(cacheDir, "coloros_tuner_log_$stamp.txt")
+            outFile.writeText(report, Charsets.UTF_8)
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", outFile)
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "ColorOS Display Tuner Diagnostic Log")
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(shareIntent, "Share Diagnostic Logs"))
+        }.onFailure { err ->
+            toast("Could not share logs: ${err.message}")
+        }
     }
 
     private fun dpToPx(dp: Int): Int =
