@@ -1055,7 +1055,7 @@ class MainActivity : AppCompatActivity() {
         val currentAccent = ThemePaletteManager.getSelectedAccent(this)
         val currentMode = ThemePaletteManager.getThemeMode(this)
         val currentPitchBlack = ThemePaletteManager.isPitchBlackEnabled(this)
-        val currentSlider = ThemePaletteManager.getSliderStyle(this)
+        val currentSlider = ThemePaletteManager.getSliderStyle(this)\n        val currentProgressBar = ThemePaletteManager.getProgressBarStyle(this)
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dpToPx(18), dpToPx(8), dpToPx(18), dpToPx(8))
@@ -1825,7 +1825,15 @@ class MainActivity : AppCompatActivity() {
             progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(track, android.graphics.drawable.ClipDrawable(fill, android.view.Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL))).apply { setId(0, android.R.id.background); setId(1, android.R.id.progress) }
         }
         box.addView(statusText)
-        box.addView(progressBar, LinearLayout.LayoutParams(-1, dpToPx(8)).apply { topMargin = dpToPx(12) })
+        val progressBarHeight = if (ThemePaletteManager.getProgressBarStyle(this) == ProgressBarStyle.THICK) 16 else 8
+        val progressCornerRadius = dpToPx(if (progressBarHeight > 8) 8 else 5).toFloat()
+        (progressBar.progressDrawable as? android.graphics.drawable.LayerDrawable)?.let { drawable ->
+            (drawable.getDrawable(0) as? GradientDrawable)?.cornerRadius = progressCornerRadius
+            (drawable.getDrawable(1) as? android.graphics.drawable.ClipDrawable)?.drawable?.let { fill ->
+                (fill as? GradientDrawable)?.cornerRadius = progressCornerRadius
+            }
+        }
+        box.addView(progressBar, LinearLayout.LayoutParams(-1, dpToPx(progressBarHeight)).apply { topMargin = dpToPx(12) })
 
         val progressDialog = MaterialAlertDialogBuilder(this)
             .setTitle("Downloading v${info.versionName}")
