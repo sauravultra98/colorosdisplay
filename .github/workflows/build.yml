@@ -1,16 +1,17 @@
 name: Build & Push OTA Release
 
 on:
-  push:
-    branches: [ "main", "master", "Clone-Gpt" ]
-  pull_request:
-    branches: [ "main", "master" ]
   workflow_dispatch:
     inputs:
       changelog:
         description: "Optional OTA changelog override (leave empty to use CHANGELOG.md)"
         required: false
         default: ""
+
+# Release builds are started manually after changes are ready.
+concurrency:
+  group: colorosdisplay-release-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
