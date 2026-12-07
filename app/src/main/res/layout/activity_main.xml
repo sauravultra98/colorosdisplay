@@ -591,7 +591,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:alpha="0.82"
-                            android:text="Recommended: Select 'Live Wallpaper (Behind Your Icons)' -&gt; Pick Photo -&gt; Set Wallpaper. Your ColorOS 17 Glass blur dock renders directly behind your real launcher icons &amp; widgets and never leaks into apps or the app drawer."
+                            android:text="For a dock that appears ONLY on the home screen, keep 'Show Only on Home Screen Launcher' enabled and use Accessibility Overlay (enable the Accessibility Service below). Live Wallpaper is available only when home-screen-only is OFF; Android wallpapers can remain visible behind other apps."
                             android:textAppearance="?attr/textAppearanceBodySmall" />
 
                         <LinearLayout
