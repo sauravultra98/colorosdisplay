@@ -88,3 +88,57 @@ object ThemePaletteManager {
         }
     }
 
+    fun applyLiquidGlassBackdrop(activity: Activity, backdropLayer: View, orbTop: View, orbBottom: View) {
+        val mode = getThemeMode(activity)
+        val systemNight = (activity.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val dark = when (mode) {
+            AppThemeMode.SYSTEM -> systemNight
+            AppThemeMode.LIGHT -> false
+            AppThemeMode.DARK -> true
+        }
+        if (dark && isPitchBlackEnabled(activity)) {
+            orbTop.visibility = View.GONE
+            orbBottom.visibility = View.GONE
+            backdropLayer.setBackgroundColor(android.graphics.Color.BLACK)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) backdropLayer.setRenderEffect(null)
+            return
+        }
+        when (getSelectedPalette(activity)) {
+            AppPalette.MATERIAL_BLACK -> {
+                orbTop.visibility = View.GONE
+                orbBottom.visibility = View.GONE
+                backdropLayer.setBackgroundColor(resolveColor(activity, com.google.android.material.R.attr.colorSurface))
+            }
+            AppPalette.MONOCHROME -> {
+                orbTop.visibility = View.VISIBLE
+                orbBottom.visibility = View.VISIBLE
+                orbTop.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x223F3F3F) }
+                orbBottom.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x22303030) }
+                backdropLayer.setBackgroundColor(resolveColor(activity, com.google.android.material.R.attr.colorSurface))
+            }
+            AppPalette.FLUID_GLASS -> {
+                orbTop.visibility = View.VISIBLE
+                orbBottom.visibility = View.VISIBLE
+                backdropLayer.setBackgroundColor(resolveColor(activity, com.google.android.material.R.attr.colorSurface))
+                val top = resolveColor(activity, com.google.android.material.R.attr.colorPrimaryContainer)
+                val bottom = resolveColor(activity, com.google.android.material.R.attr.colorSecondaryContainer)
+                orbTop.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(top, 0x00000000)).apply { shape = GradientDrawable.OVAL }
+                orbBottom.background = GradientDrawable(GradientDrawable.Orientation.BR_TL, intArrayOf(bottom, 0x00000000)).apply { shape = GradientDrawable.OVAL }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) backdropLayer.setRenderEffect(RenderEffect.createBlurEffect(96f, 96f, Shader.TileMode.CLAMP))
+            }
+        }
+    }
+
+    fun applyDialogGlassBlur(dialog: Dialog) {
+        if (getSelectedPalette(dialog.context) != AppPalette.FLUID_GLASS || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val window = dialog.window ?: return
+        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        window.setBackgroundBlurRadius(48)
+    }
+
+    private fun resolveColor(context: Context, attr: Int): Int {
+        val array = context.obtainStyledAttributes(intArrayOf(attr))
+        val color = array.getColor(0, 0xFF777777.toInt())
+        array.recycle()
+        return color
+    }
