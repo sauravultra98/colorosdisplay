@@ -59,10 +59,10 @@
         <item name="android:windowLightNavigationBar">true</item>
 </style>
     <style name="Theme.ColorOSDisplayTuner.MaterialBlack_Dark" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorSurface">#000000</item><item name="colorSurfaceContainerLowest">#000000</item>
-        <item name="colorSurfaceContainerLow">#080808</item><item name="colorSurfaceContainer">#101010</item>
-        <item name="colorSurfaceContainerHigh">#171717</item><item name="colorSurfaceVariant">#202020</item>
-        <item name="android:windowBackground">#000000</item>
+        <item name="colorSurface">#171717</item><item name="colorSurfaceContainerLowest">#101010</item>
+        <item name="colorSurfaceContainerLow">#1D1D1D</item><item name="colorSurfaceContainer">#242424</item>
+        <item name="colorSurfaceContainerHigh">#2E2E2E</item><item name="colorSurfaceVariant">#383838</item>
+        <item name="android:windowBackground">#171717</item>
         <item name="colorBackground">#171717</item>
         <item name="colorOnBackground">#F5F5F5</item>
         <item name="colorOnSurface">#F5F5F5</item>
