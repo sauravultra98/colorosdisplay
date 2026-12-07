@@ -47,8 +47,10 @@ object ThemePaletteManager {
     fun setSelectedPalette(context: Context, palette: AppPalette) { prefs(context).edit().putString("selected_palette", palette.id).apply() }
     fun getSelectedAccent(context: Context): AccentColor = AccentColor.fromId(prefs(context).getString("selected_accent", AccentColor.RED.id))
     fun setSelectedAccent(context: Context, accent: AccentColor) { prefs(context).edit().putString("selected_accent", accent.id).apply() }
-    fun getThemeMode(context: Context): AppThemeMode = AppThemeMode.fromId(prefs(context).getString("theme_mode", AppThemeMode.DARK.id))
-    fun setThemeMode(context: Context, mode: AppThemeMode) { prefs(context).edit().putString("theme_mode", mode.id).apply() }\n    fun isPitchBlackEnabled(context: Context): Boolean = prefs(context).getBoolean("pitch_black", false)\n    fun setPitchBlackEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean("pitch_black", enabled).apply() }
+    fun getThemeMode(context: Context): AppThemeMode = AppThemeMode.fromId(prefs(context).getString("theme_mode", AppThemeMode.SYSTEM.id))
+    fun setThemeMode(context: Context, mode: AppThemeMode) { prefs(context).edit().putString("theme_mode", mode.id).apply() }
+    fun isPitchBlackEnabled(context: Context): Boolean = prefs(context).getBoolean("pitch_black", false)
+    fun setPitchBlackEnabled(context: Context, enabled: Boolean) { prefs(context).edit().putBoolean("pitch_black", enabled).apply() }
     fun getSliderStyle(context: Context): SliderStyle = SliderStyle.fromId(prefs(context).getString("slider_style", SliderStyle.MATERIAL.id))
     fun setSliderStyle(context: Context, style: SliderStyle) { prefs(context).edit().putString("slider_style", style.id).apply() }
 
