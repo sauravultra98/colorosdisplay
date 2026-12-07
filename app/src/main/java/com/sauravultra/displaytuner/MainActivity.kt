@@ -1443,7 +1443,7 @@ class MainActivity : AppCompatActivity() {
         }
         icons?.translationZ = dpToPx(if (cfg.iconsForeground) 12 else 4).toFloat()
         pill.translationZ = dpToPx(2).toFloat()
-        dockPreviewStatus?.text = "\${cfg.style.label}  •  \${cfg.blurRadius}px blur  •  \${cfg.opacityPercent}% tint"
+        dockPreviewStatus?.text = "${cfg.style.label}  •  ${cfg.blurRadius}px blur  •  ${cfg.opacityPercent}% tint"
         applyPreviewBlur(dockPreviewWallpaper, cfg.blurRadius)
     }
 
@@ -1457,7 +1457,7 @@ class MainActivity : AppCompatActivity() {
             tvFontPreviewSample.typeface ?: Typeface.DEFAULT,
             if (weight > 100) Typeface.BOLD else Typeface.NORMAL
         )
-        displayPreviewMeta?.text = "Preview settings  •  DPI $dpi  •  Font scale \${String.format(Locale.US, "%.2fx", scale)}  •  Weight $weight"
+        displayPreviewMeta?.text = "Preview settings  •  DPI $dpi  •  Font scale ${String.format(Locale.US, "%.2fx", scale)}  •  Weight $weight"
     }
 
     private fun showFeaturePage(position: Int) {
