@@ -1054,6 +1054,7 @@ class MainActivity : AppCompatActivity() {
         val currentTheme = ThemePaletteManager.getSelectedPalette(this)
         val currentAccent = ThemePaletteManager.getSelectedAccent(this)
         val currentMode = ThemePaletteManager.getThemeMode(this)
+        val currentPitchBlack = ThemePaletteManager.isPitchBlackEnabled(this)
         val currentSlider = ThemePaletteManager.getSliderStyle(this)
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1087,6 +1088,18 @@ class MainActivity : AppCompatActivity() {
             })
         }
         container.addView(modeGroup)
+        val pitchBlackSwitch = androidx.appcompat.widget.SwitchCompat(this).apply {
+            text = "Pitch-black surfaces (AMOLED)"
+            isChecked = currentPitchBlack
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE))
+        }
+        container.addView(pitchBlackSwitch)
+        container.addView(TextView(this).apply {
+            text = "Applies when Dark mode is active, including when following Android's system theme."
+            textSize = 12f
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY))
+            setPadding(0, dpToPx(2), 0, dpToPx(4))
+        })
         heading("ACCENT COLOUR")
         val accentRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1136,6 +1149,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Apply") { _, _ ->
                 ThemePaletteManager.setSelectedPalette(this, selectedTheme)
                 ThemePaletteManager.setThemeMode(this, selectedMode)
+                ThemePaletteManager.setPitchBlackEnabled(this, pitchBlackSwitch.isChecked)
                 ThemePaletteManager.setSelectedAccent(this, selectedAccent)
                 ThemePaletteManager.setSliderStyle(this, selectedSlider)
                 recreate()
