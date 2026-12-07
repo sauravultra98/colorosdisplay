@@ -1145,6 +1145,18 @@ class MainActivity : AppCompatActivity() {
             })
         }
         container.addView(sliderGroup)
+        heading("PROGRESS BAR STYLE")
+        val progressGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        var selectedProgressBar = currentProgressBar
+        ProgressBarStyle.entries.forEach { style ->
+            progressGroup.addView(Chip(this).apply {
+                text = style.label
+                isCheckable = true
+                isChecked = style == currentProgressBar
+                setOnClickListener { selectedProgressBar = style }
+            })
+        }
+        container.addView(progressGroup)
         val dialog = MaterialAlertDialogBuilder(this).setTitle("App appearance").setView(container)
             .setPositiveButton("Apply") { _, _ ->
                 ThemePaletteManager.setSelectedPalette(this, selectedTheme)
@@ -1152,6 +1164,7 @@ class MainActivity : AppCompatActivity() {
                 ThemePaletteManager.setPitchBlackEnabled(this, pitchBlackSwitch.isChecked)
                 ThemePaletteManager.setSelectedAccent(this, selectedAccent)
                 ThemePaletteManager.setSliderStyle(this, selectedSlider)
+                ThemePaletteManager.setProgressBarStyle(this, selectedProgressBar)
                 recreate()
             }
             .setNegativeButton("Cancel", null).create()
