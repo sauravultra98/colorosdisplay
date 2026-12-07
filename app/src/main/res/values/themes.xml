@@ -63,3 +63,26 @@
     <style name="AccentColorPink"><item name="colorPrimary">#C2185B</item><item name="colorOnPrimary">#FFFFFF</item><item name="colorPrimaryContainer">#FFD9E5</item><item name="colorOnPrimaryContainer">#3E001D</item><item name="colorSecondary">#C2185B</item><item name="colorSecondaryContainer">#FFD9E5</item></style>
     <style name="AccentColorCyan"><item name="colorPrimary">#007C91</item><item name="colorOnPrimary">#FFFFFF</item><item name="colorPrimaryContainer">#B5ECF4</item><item name="colorOnPrimaryContainer">#001F25</item><item name="colorSecondary">#007C91</item><item name="colorSecondaryContainer">#B5ECF4</item></style>
 </resources>
+    <style name="AccentColorRedDark"><item name="colorPrimary">#FF9AA5</item><item name="colorOnPrimary">#510014</item><item name="colorPrimaryContainer">#7B2434</item><item name="colorOnPrimaryContainer">#FFD9DE</item><item name="colorSecondary">#FF9AA5</item><item name="colorSecondaryContainer">#7B2434</item></style>
+    <style name="AccentColorBlueDark"><item name="colorPrimary">#A8C7FF</item><item name="colorOnPrimary">#002F65</item><item name="colorPrimaryContainer">#174A86</item><item name="colorOnPrimaryContainer">#D7E5FF</item><item name="colorSecondary">#A8C7FF</item><item name="colorSecondaryContainer">#174A86</item></style>
+    <style name="AccentColorPurpleDark"><item name="colorPrimary">#D0B5FF</item><item name="colorOnPrimary">#3B0875</item><item name="colorPrimaryContainer">#5725A0</item><item name="colorOnPrimaryContainer">#EBDDFF</item><item name="colorSecondary">#D0B5FF</item><item name="colorSecondaryContainer">#5725A0</item></style>
+    <style name="AccentColorGreenDark"><item name="colorPrimary">#7BE4B8</item><item name="colorOnPrimary">#003D2B</item><item name="colorPrimaryContainer">#005B40</item><item name="colorOnPrimaryContainer">#B9F2DA</item><item name="colorSecondary">#7BE4B8</item><item name="colorSecondaryContainer">#005B40</item></style>
+    <style name="AccentColorOrangeDark"><item name="colorPrimary">#FFB787</item><item name="colorOnPrimary">#4A1F00</item><item name="colorPrimaryContainer">#713300</item><item name="colorOnPrimaryContainer">#FFDEC8</item><item name="colorSecondary">#FFB787</item><item name="colorSecondaryContainer">#713300</item></style>
+    <style name="AccentColorPinkDark"><item name="colorPrimary">#FFB1C8</item><item name="colorOnPrimary">#5C0028</item><item name="colorPrimaryContainer">#85003B</item><item name="colorOnPrimaryContainer">#FFD9E5</item><item name="colorSecondary">#FFB1C8</item><item name="colorSecondaryContainer">#85003B</item></style>
+    <style name="AccentColorCyanDark"><item name="colorPrimary">#7DD8E8</item><item name="colorOnPrimary">#003640</item><item name="colorPrimaryContainer">#00505F</item><item name="colorOnPrimaryContainer">#B5ECF4</item><item name="colorSecondary">#7DD8E8</item><item name="colorSecondaryContainer">#00505F</item></style>
+    <style name="ThemeOverlay.ColorOSDisplayTuner.PitchBlack">
+        <item name="colorSurface">#000000</item>
+        <item name="colorSurfaceDim">#000000</item>
+        <item name="colorSurfaceBright">#242424</item>
+        <item name="colorSurfaceContainerLowest">#000000</item>
+        <item name="colorSurfaceContainerLow">#050505</item>
+        <item name="colorSurfaceContainer">#090909</item>
+        <item name="colorSurfaceContainerHigh">#111111</item>
+        <item name="colorSurfaceContainerHighest">#181818</item>
+        <item name="colorSurfaceVariant">#202020</item>
+        <item name="colorOnSurface">#F5F5F5</item>
+        <item name="colorOnSurfaceVariant">#C2C2C2</item>
+        <item name="colorOutline">#777777</item>
+        <item name="colorOutlineVariant">#3A3A3A</item>
+        <item name="android:windowBackground">#000000</item>
+    </style>
