@@ -30,6 +30,8 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.Spinner
+import android.widget.ArrayAdapter
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
@@ -73,6 +75,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var bottomNavigation: BottomNavigationView
+    private lateinit var featureNavigationBar: LinearLayout
+    private lateinit var featureNavigationTitle: TextView
+    private lateinit var featureNavigationSpinner: Spinner
+    private lateinit var featurePreviousButton: MaterialButton
+    private lateinit var featureNextButton: MaterialButton
+    private var selectedFeaturePage: Int = 0
     private lateinit var scrollView: NestedScrollView
     private lateinit var tabWithoutShizuku: LinearLayout
     private lateinit var tabWithShizuku: LinearLayout
@@ -1056,6 +1064,7 @@ class MainActivity : AppCompatActivity() {
         val currentMode = ThemePaletteManager.getThemeMode(this)
         val currentPitchBlack = ThemePaletteManager.isPitchBlackEnabled(this)
         val currentSlider = ThemePaletteManager.getSliderStyle(this)\n        val currentProgressBar = ThemePaletteManager.getProgressBarStyle(this)
+        val currentNavigationMode = getFeatureNavigationMode()
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dpToPx(18), dpToPx(8), dpToPx(18), dpToPx(8))
@@ -1088,6 +1097,18 @@ class MainActivity : AppCompatActivity() {
             })
         }
         container.addView(modeGroup)
+        heading("FEATURE NAVIGATION")
+        val navigationModeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        var selectedNavigationMode = currentNavigationMode
+        listOf("dropdown" to "Dropdown-based", "page" to "Page-based").forEach { (mode, label) ->
+            navigationModeGroup.addView(Chip(this).apply {
+                text = label
+                isCheckable = true
+                isChecked = mode == currentNavigationMode
+                setOnClickListener { selectedNavigationMode = mode }
+            })
+        }
+        container.addView(navigationModeGroup)
         val pitchBlackSwitch = androidx.appcompat.widget.SwitchCompat(this).apply {
             text = "Pitch-black surfaces (AMOLED)"
             isChecked = currentPitchBlack
@@ -1165,6 +1186,7 @@ class MainActivity : AppCompatActivity() {
                 ThemePaletteManager.setSelectedAccent(this, selectedAccent)
                 ThemePaletteManager.setSliderStyle(this, selectedSlider)
                 ThemePaletteManager.setProgressBarStyle(this, selectedProgressBar)
+                getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).edit().putString("feature_navigation_mode", selectedNavigationMode).apply()
                 recreate()
             }
             .setNegativeButton("Cancel", null).create()
@@ -1306,6 +1328,7 @@ class MainActivity : AppCompatActivity() {
         normalizeButtonSizes(findViewById(R.id.rootContainer))
 
         bottomNavigation.selectedItemId = R.id.nav_status_bar
+        setupFeatureNavigation()
         showFeaturePage(0)
         syncStatusBarPreview()
         syncDockPreview()
@@ -1594,11 +1617,90 @@ class MainActivity : AppCompatActivity() {
         displayPreviewMeta?.text = "Preview settings  •  DPI $dpi  •  Font scale ${String.format(Locale.US, "%.2fx", scale)}  •  Weight $weight"
     }
 
+    private fun getFeatureNavigationMode(): String =
+        getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).getString("feature_navigation_mode", "page") ?: "page"
+
+    private fun setupFeatureNavigation() {
+        val host = scrollView.parent as? LinearLayout ?: return
+        featureNavigationBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6))
+            background = GradientDrawable().apply {
+                setColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorSurfaceContainer, Color.DKGRAY))
+                cornerRadius = dpToPx(18).toFloat()
+                setStroke(dpToPx(1), com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY))
+            }
+            layoutParams = LinearLayout.LayoutParams(-1, dpToPx(58)).apply {
+                leftMargin = dpToPx(16); rightMargin = dpToPx(16); topMargin = dpToPx(4); bottomMargin = dpToPx(8)
+            }
+        }
+        featureNavigationTitle = TextView(this).apply {
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE))
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        featureNavigationSpinner = Spinner(this).apply {
+            val labels = listOf("Status bar", "Dock", "Display", "About")
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, labels)
+            setSelection(0, false)
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    if (getFeatureNavigationMode() == "dropdown") showFeaturePage(position)
+                }
+            }
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        featurePreviousButton = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "‹"
+            textSize = 24f
+            minWidth = dpToPx(44); minimumWidth = dpToPx(44)
+            setPadding(0, 0, 0, 0)
+            contentDescription = "Previous section"
+            setOnClickListener { showFeaturePage((selectedFeaturePage - 1).coerceAtLeast(0)) }
+        }
+        featureNextButton = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "›"
+            textSize = 24f
+            minWidth = dpToPx(44); minimumWidth = dpToPx(44)
+            setPadding(0, 0, 0, 0)
+            contentDescription = "Next section"
+            setOnClickListener { showFeaturePage((selectedFeaturePage + 1).coerceAtMost(3)) }
+        }
+        featureNavigationBar.addView(featureNavigationTitle)
+        featureNavigationBar.addView(featureNavigationSpinner)
+        featureNavigationBar.addView(featurePreviousButton)
+        featureNavigationBar.addView(featureNextButton)
+        host.addView(featureNavigationBar, host.indexOfChild(scrollView))
+        bottomNavigation.visibility = View.GONE
+        updateFeatureNavigationMode()
+    }
+
+    private fun updateFeatureNavigationMode() {
+        val dropdown = getFeatureNavigationMode() == "dropdown"
+        featureNavigationTitle.visibility = if (dropdown) View.GONE else View.VISIBLE
+        featureNavigationSpinner.visibility = if (dropdown) View.VISIBLE else View.GONE
+        featurePreviousButton.visibility = if (dropdown) View.GONE else View.VISIBLE
+        featureNextButton.visibility = if (dropdown) View.GONE else View.VISIBLE
+        featurePreviousButton.isEnabled = selectedFeaturePage > 0
+        featureNextButton.isEnabled = selectedFeaturePage < 3
+        featureNavigationTitle.text = listOf("Status bar", "Dock", "Display", "About")[selectedFeaturePage]
+    }
+
     private fun showFeaturePage(position: Int) {
+        selectedFeaturePage = position.coerceIn(0, 3)
         pageStatusBar.visibility = if (position == 0) View.VISIBLE else View.GONE
         pageDock.visibility = if (position == 1) View.VISIBLE else View.GONE
         pageDisplay.visibility = if (position == 2) View.VISIBLE else View.GONE
-        pageAbout.visibility = if (position == 3) View.VISIBLE else View.GONE
+        pageAbout.visibility = if (selectedFeaturePage == 3) View.VISIBLE else View.GONE
+        if (::featureNavigationBar.isInitialized) {
+            updateFeatureNavigationMode()
+            if (getFeatureNavigationMode() == "dropdown" && featureNavigationSpinner.selectedItemPosition != selectedFeaturePage) {
+                featureNavigationSpinner.setSelection(selectedFeaturePage, false)
+            }
+        }
         scrollView.smoothScrollTo(0, 0)
     }
 
