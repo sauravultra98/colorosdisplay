@@ -203,6 +203,7 @@ class MainActivity : AppCompatActivity() {
 
     private var shellService: IShellService? = null
     private var shizukuBound = false
+    private val shizukuFeatureCards = mutableListOf<View>()
     private var lastSnapshot: DisplaySnapshot? = null
     private var suppressDpiTextWatcher = false
     private var suppressStatusBarEvents = false
@@ -1302,11 +1303,11 @@ class MainActivity : AppCompatActivity() {
         val shizukuToggle = MaterialSwitch(this).apply {
             text = "Show Shizuku features"
             isChecked = getSharedPreferences("ui_preferences", MODE_PRIVATE)
-                .getBoolean("show_shizuku_tab", true)
+                .getBoolean("show_shizuku_features", false)
             setPadding(0, dpToPx(12), 0, dpToPx(8))
             setOnCheckedChangeListener { _, checked ->
                 getSharedPreferences("ui_preferences", MODE_PRIVATE)
-                    .edit().putBoolean("show_shizuku_tab", checked).apply()
+                    .edit().putBoolean("show_shizuku_features", checked).apply()
                 applyShizukuTabVisibility()
             }
         }
@@ -1334,6 +1335,7 @@ class MainActivity : AppCompatActivity() {
             val cards = (0 until source.childCount).map { source.getChildAt(it) }
             cards.forEach { card ->
                 source.removeView(card)
+                if (source === tabWithShizuku) shizukuFeatureCards.add(card)
                 val destination = when {
                     card.findViewById<View>(R.id.switchDockEnabled) != null -> pageDock
                     card.findViewById<View>(R.id.switchStatusBarEnabled) != null -> pageStatusBar
@@ -1359,6 +1361,7 @@ class MainActivity : AppCompatActivity() {
         btnCheckUpdate.visibility = View.GONE
         buildAppSettingsCard()
         setupFeatureOptionSelectors()
+        applyShizukuTabVisibility()
         normalizeButtonSizes(findViewById(R.id.rootContainer))
 
         bottomNavigation.selectedItemId = R.id.nav_status_bar
@@ -1963,8 +1966,13 @@ class MainActivity : AppCompatActivity() {
         scrollView.smoothScrollTo(0, 0)
     }
 
-    @Deprecated("Shizuku is a permission shared by feature pages, not a top-level page.")
-    private fun applyShizukuTabVisibility() = Unit
+    private fun applyShizukuTabVisibility() {
+        val show = getSharedPreferences("ui_preferences", MODE_PRIVATE)
+            .getBoolean("show_shizuku_features", false)
+        shizukuFeatureCards.forEach { card ->
+            card.visibility = if (show) View.VISIBLE else View.GONE
+        }
+    }
 
     private fun showPreviewDialog() {
         val dock = LauncherDockPrefs.load(this)
