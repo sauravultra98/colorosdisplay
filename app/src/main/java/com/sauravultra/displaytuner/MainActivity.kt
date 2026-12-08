@@ -1608,7 +1608,7 @@ class MainActivity : AppCompatActivity() {
         val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
         val percent = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null
-        val charging = battery?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) in listOf(
+        val charging = (battery?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) ?: -1) in listOf(
             android.os.BatteryManager.BATTERY_STATUS_CHARGING,
             android.os.BatteryManager.BATTERY_STATUS_FULL
         )
