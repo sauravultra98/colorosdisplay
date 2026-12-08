@@ -16,6 +16,8 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.os.CountDownTimer
@@ -37,6 +39,7 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.TextClock
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -110,6 +113,8 @@ class MainActivity : AppCompatActivity() {
     private var statusPreviewWallpaper: FrameLayout? = null
     private var statusPreviewScrim: FrameLayout? = null
     private var statusPreviewText: TextView? = null
+    private var statusPreviewClock: TextClock? = null
+    private var statusPreviewIndicators: TextView? = null
     private var statusPreviewDivider: View? = null
     private var displayPreviewSample: TextView? = null
     private var displayPreviewMeta: TextView? = null
@@ -1433,24 +1438,39 @@ class MainActivity : AppCompatActivity() {
             )
         }
         val scrim = FrameLayout(this)
-        val statusText = TextView(this).apply {
-            text = "9:41     ●  ●  ●                              5G  ▮▮ 100%"
-            textSize = 11f
+        val statusContent = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dpToPx(12), 0, dpToPx(12), 0)
+        }
+        val statusClock = TextClock(this).apply {
+            format12Hour = "h:mm"
+            format24Hour = "HH:mm"
+            textSize = 12f
+            gravity = android.view.Gravity.CENTER_VERTICAL
             setTypeface(typeface, Typeface.BOLD)
         }
+        val statusIndicators = TextView(this).apply {
+            textSize = 10f
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setTypeface(typeface, Typeface.BOLD)
+            maxLines = 1
+        }
+        statusContent.addView(statusClock, LinearLayout.LayoutParams(0, -1, 1f))
+        statusContent.addView(statusIndicators, LinearLayout.LayoutParams(-2, -1))
         val divider = View(this).apply {
             layoutParams = FrameLayout.LayoutParams(-1, dpToPx(1), android.view.Gravity.BOTTOM)
         }
-        scrim.addView(statusText, FrameLayout.LayoutParams(-1, -1))
+        scrim.addView(statusContent, FrameLayout.LayoutParams(-1, -1))
         scrim.addView(divider)
         stage.addView(wallpaper, FrameLayout.LayoutParams(-1, -1))
         stage.addView(scrim, FrameLayout.LayoutParams(-1, dpToPx(46), android.view.Gravity.TOP))
         card.addView(stage)
         statusPreviewWallpaper = wallpaper
         statusPreviewScrim = scrim
-        statusPreviewText = statusText
+        statusPreviewText = statusIndicators
+        statusPreviewClock = statusClock
+        statusPreviewIndicators = statusIndicators
         statusPreviewDivider = divider
     }
 
@@ -1522,9 +1542,14 @@ class MainActivity : AppCompatActivity() {
     private fun refreshDockPreviewWallpaperAndIcons() {
         val wallpaper = dockPreviewWallpaper ?: return
         runCatching { WallpaperManager.getInstance(this).drawable }.onSuccess { drawable ->
-            if (drawable != null) wallpaper.background =
-                drawable.constantState?.newDrawable(resources)?.mutate() ?: drawable
+            if (drawable != null) {
+                val current = drawable.constantState?.newDrawable(resources)?.mutate() ?: drawable
+                wallpaper.background = current
+                statusPreviewWallpaper?.background =
+                    drawable.constantState?.newDrawable(resources)?.mutate() ?: drawable
+            }
         }
+        updateStatusBarPreviewIndicators()
         val row = dockPreviewIcons ?: return
         row.removeAllViews()
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -1561,6 +1586,38 @@ class MainActivity : AppCompatActivity() {
                 marginStart = dpToPx(5)
                 marginEnd = dpToPx(5)
             })
+        }
+    }
+
+    /** Mirrors live device time, active network transport and battery level in the preview. */
+    private fun updateStatusBarPreviewIndicators() {
+        val indicators = statusPreviewIndicators ?: return
+        val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val capabilities = runCatching {
+            connectivity?.getNetworkCapabilities(connectivity.activeNetwork)
+        }.getOrNull()
+        val networkLabel = when {
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi"
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "Cell"
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "Ethernet"
+            else -> "Offline"
+        }
+        val battery = runCatching {
+            registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        }.getOrNull()
+        val level = battery?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val percent = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null
+        val charging = battery?.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1) in listOf(
+            android.os.BatteryManager.BATTERY_STATUS_CHARGING,
+            android.os.BatteryManager.BATTERY_STATUS_FULL
+        )
+        indicators.text = buildString {
+            append(if (networkLabel == "Wi-Fi") "◉ " else if (networkLabel == "Cell") "▮ " else "○ ")
+            append(networkLabel)
+            append("   ")
+            append(if (charging) "⚡ " else "▰ ")
+            append(percent?.let { "$it%" } ?: "—")
         }
     }
 
@@ -1625,6 +1682,9 @@ class MainActivity : AppCompatActivity() {
         scrim.layoutParams = (scrim.layoutParams ?: FrameLayout.LayoutParams(-1, dpToPx(46))).apply {
             height = dpToPx((46 + cfg.heightOffsetDp).coerceIn(30, 100))
         }
+        statusPreviewClock?.setTextColor(
+            if (cfg.style == StatusBarStyle.FROSTED_LIGHT) Color.DKGRAY else Color.WHITE
+        )
         statusPreviewText?.setTextColor(
             if (cfg.style == StatusBarStyle.FROSTED_LIGHT) Color.DKGRAY else Color.WHITE
         )
