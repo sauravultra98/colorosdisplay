@@ -82,6 +82,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var featurePreviousButton: MaterialButton
     private lateinit var featureNextButton: MaterialButton
     private var selectedFeaturePage: Int = 0
+    private data class OptionSelector(
+        val group: ChipGroup,
+        val wrapper: LinearLayout,
+        val spinner: Spinner,
+        val title: TextView,
+        val previous: MaterialButton,
+        val next: MaterialButton,
+        var selectedIndex: Int
+    )
+    private val optionSelectors = mutableListOf<OptionSelector>()
     private lateinit var scrollView: NestedScrollView
     private lateinit var tabWithoutShizuku: LinearLayout
     private lateinit var tabWithShizuku: LinearLayout
@@ -1068,6 +1078,7 @@ class MainActivity : AppCompatActivity() {
         val currentSlider = ThemePaletteManager.getSliderStyle(this)
         val currentProgressBar = ThemePaletteManager.getProgressBarStyle(this)
         val currentNavigationMode = getFeatureNavigationMode()
+        val currentOptionMode = getFeatureOptionMode()
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dpToPx(18), dpToPx(8), dpToPx(18), dpToPx(8))
@@ -1112,6 +1123,18 @@ class MainActivity : AppCompatActivity() {
             })
         }
         container.addView(navigationModeGroup)
+        heading("FEATURE OPTION STYLE")
+        val optionModeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        var selectedOptionMode = currentOptionMode
+        listOf("chips" to "Chips", "dropdown" to "Dropdown", "page" to "Page").forEach { (mode, label) ->
+            optionModeGroup.addView(Chip(this).apply {
+                text = label
+                isCheckable = true
+                isChecked = mode == currentOptionMode
+                setOnClickListener { selectedOptionMode = mode }
+            })
+        }
+        container.addView(optionModeGroup)
         val pitchBlackSwitch = androidx.appcompat.widget.SwitchCompat(this).apply {
             text = "Pitch-black surfaces (AMOLED)"
             isChecked = currentPitchBlack
@@ -1190,6 +1213,7 @@ class MainActivity : AppCompatActivity() {
                 ThemePaletteManager.setSliderStyle(this, selectedSlider)
                 ThemePaletteManager.setProgressBarStyle(this, selectedProgressBar)
                 getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).edit().putString("feature_navigation_mode", selectedNavigationMode).apply()
+                getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).edit().putString("feature_option_mode", selectedOptionMode).apply()
                 recreate()
             }
             .setNegativeButton("Cancel", null).create()
@@ -1328,6 +1352,7 @@ class MainActivity : AppCompatActivity() {
         btnMoreTools.visibility = View.GONE
         btnCheckUpdate.visibility = View.GONE
         buildAppSettingsCard()
+        setupFeatureOptionSelectors()
         normalizeButtonSizes(findViewById(R.id.rootContainer))
 
         bottomNavigation.selectedItemId = R.id.nav_status_bar
@@ -1651,6 +1676,117 @@ class MainActivity : AppCompatActivity() {
             if (weight > 100) Typeface.BOLD else Typeface.NORMAL
         )
         displayPreviewMeta?.text = "Preview settings  •  DPI $dpi  •  Font scale ${String.format(Locale.US, "%.2fx", scale)}  •  Weight $weight"
+    }
+
+    private fun getFeatureOptionMode(): String =
+        getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).getString("feature_option_mode", "chips") ?: "chips"
+
+    /**
+     * Adds a per-setting selector presentation without replacing the original ChipGroups.
+     * Existing chip click listeners and selection logic remain the single source of truth.
+     */
+    private fun setupFeatureOptionSelectors() {
+        optionSelectors.clear()
+        val groups = listOf(
+            chipsDockRenderMode, chipsDockStyle, chipsStatusBarStyle,
+            chipsDpi, chipsFontScale, chipsFontWeight, chipsAnimScale,
+            chipsSimSlot, chipsNetworkMode
+        )
+        groups.forEach { group ->
+            val options = (0 until group.childCount).mapNotNull { group.getChildAt(it) as? Chip }
+            if (options.size < 2) return@forEach
+            val parent = group.parent as? ViewGroup ?: return@forEach
+            val originalIndex = parent.indexOfChild(group)
+            val wrapper = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dpToPx(8), dpToPx(4), dpToPx(8), dpToPx(4))
+                background = GradientDrawable().apply {
+                    setColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorSurfaceContainer, Color.DKGRAY))
+                    cornerRadius = dpToPx(14).toFloat()
+                    setStroke(dpToPx(1), com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY))
+                }
+                visibility = View.GONE
+            }
+            val spinner = Spinner(this).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options.map { it.text.toString() })
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            }
+            val title = TextView(this).apply {
+                textSize = 14f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE))
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                maxLines = 1
+            }
+            fun navButton(symbol: String, description: String) = MaterialButton(this).apply {
+                text = symbol
+                textSize = 21f
+                minWidth = dpToPx(42); minimumWidth = dpToPx(42)
+                setPadding(0, 0, 0, 0)
+                cornerRadius = dpToPx(12)
+                contentDescription = description
+            }
+            val previous = navButton("‹", "Previous option")
+            val next = navButton("›", "Next option")
+            val checkedIndex = options.indexOfFirst { it.id == group.checkedChipId }.takeIf { it >= 0 } ?: 0
+            val selector = OptionSelector(group, wrapper, spinner, title, previous, next, checkedIndex)
+            fun choose(index: Int) {
+                val safe = index.coerceIn(0, options.lastIndex)
+                selector.selectedIndex = safe
+                options[safe].performClick()
+                title.text = options[safe].text
+                previous.isEnabled = safe > 0
+                next.isEnabled = safe < options.lastIndex
+                if (spinner.selectedItemPosition != safe) spinner.setSelection(safe, false)
+            }
+            previous.setOnClickListener { choose(selector.selectedIndex - 1) }
+            next.setOnClickListener { choose(selector.selectedIndex + 1) }
+            wrapper.addView(spinner)
+            wrapper.addView(title)
+            wrapper.addView(previous, LinearLayout.LayoutParams(dpToPx(42), dpToPx(42)).apply { marginStart = dpToPx(6) })
+            wrapper.addView(next, LinearLayout.LayoutParams(dpToPx(42), dpToPx(42)).apply { marginStart = dpToPx(6) })
+            parent.addView(wrapper, originalIndex, ViewGroup.LayoutParams(group.layoutParams))
+            group.visibility = View.GONE
+            optionSelectors += selector
+            spinner.setSelection(checkedIndex, false)
+            spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    if (getFeatureOptionMode() == "dropdown" && selector.selectedIndex != position) choose(position)
+                }
+            }
+            // Initialize the displayed value without triggering a feature action.
+            title.text = options[checkedIndex].text
+            previous.isEnabled = checkedIndex > 0
+            next.isEnabled = checkedIndex < options.lastIndex
+        }
+        updateFeatureOptionMode()
+    }
+
+    private fun updateFeatureOptionMode() {
+        when (getFeatureOptionMode()) {
+            "dropdown" -> optionSelectors.forEach { selector ->
+                selector.group.visibility = View.GONE
+                selector.wrapper.visibility = View.VISIBLE
+                selector.spinner.visibility = View.VISIBLE
+                selector.title.visibility = View.GONE
+                selector.previous.visibility = View.GONE
+                selector.next.visibility = View.GONE
+            }
+            "page" -> optionSelectors.forEach { selector ->
+                selector.group.visibility = View.GONE
+                selector.wrapper.visibility = View.VISIBLE
+                selector.spinner.visibility = View.GONE
+                selector.title.visibility = View.VISIBLE
+                selector.previous.visibility = View.VISIBLE
+                selector.next.visibility = View.VISIBLE
+            }
+            else -> optionSelectors.forEach { selector ->
+                selector.wrapper.visibility = View.GONE
+                selector.group.visibility = View.VISIBLE
+            }
+        }
     }
 
     private fun getFeatureNavigationMode(): String =
