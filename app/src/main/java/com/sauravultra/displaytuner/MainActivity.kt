@@ -1266,6 +1266,27 @@ class MainActivity : AppCompatActivity() {
         card.addView(TextView(this).apply { text = "These controls affect this app only. Your phone's system DPI and font size are not changed."; textSize = 12f; setPadding(0, dpToPx(4), 0, dpToPx(12)) })
         card.addView(MaterialButton(this).apply { text = "Theme & accent"; setOnClickListener { showThemePaletteDialog() } }, LinearLayout.LayoutParams(-1, dpToPx(40)).apply { bottomMargin = dpToPx(6) })
         card.addView(MaterialButton(this).apply { text = "App tools & information"; setOnClickListener { showMoreToolsDialog() } }, LinearLayout.LayoutParams(-1, dpToPx(40)).apply { bottomMargin = dpToPx(12) })
+        card.addView(TextView(this).apply {
+            text = "Advanced controls"
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dpToPx(4), 0, dpToPx(2))
+        })
+        card.addView(TextView(this).apply {
+            text = "Show Shizuku-only controls in the Display tab. Keep this off to show only features that work without Shizuku."
+            textSize = 12f
+            setPadding(0, 0, 0, dpToPx(4))
+        })
+        card.addView(MaterialSwitch(this).apply {
+            text = "Show Shizuku features"
+            isChecked = getSharedPreferences("ui_preferences", MODE_PRIVATE)
+                .getBoolean("show_shizuku_features", false)
+            setOnCheckedChangeListener { _, checked ->
+                getSharedPreferences("ui_preferences", MODE_PRIVATE)
+                    .edit().putBoolean("show_shizuku_features", checked).apply()
+                applyShizukuTabVisibility()
+            }
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(10) })
         val densityLabel = TextView(this).apply { textSize = 13f }
         val densitySlider = Slider(this).apply { valueFrom = 85f; valueTo = 115f; stepSize = 1f; value = prefs.getInt("density_percent", 100).coerceIn(85, 115).toFloat() }
         val fontLabel = TextView(this).apply { textSize = 13f }
@@ -1300,20 +1321,6 @@ class MainActivity : AppCompatActivity() {
                 showAboutDialog()
             }
         }
-        val shizukuToggle = MaterialSwitch(this).apply {
-            text = "Show Shizuku features"
-            isChecked = getSharedPreferences("ui_preferences", MODE_PRIVATE)
-                .getBoolean("show_shizuku_features", false)
-            setPadding(0, dpToPx(12), 0, dpToPx(8))
-            setOnCheckedChangeListener { _, checked ->
-                getSharedPreferences("ui_preferences", MODE_PRIVATE)
-                    .edit().putBoolean("show_shizuku_features", checked).apply()
-                applyShizukuTabVisibility()
-            }
-        }
-        container.addView(previewButton)
-        container.addView(aboutButton)
-        container.addView(shizukuToggle)
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle("More tools")
             .setView(container)
