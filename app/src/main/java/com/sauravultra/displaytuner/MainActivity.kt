@@ -28,6 +28,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Spinner
@@ -321,6 +322,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         bindShizukuServiceIfReady()
+        refreshDockPreviewWallpaperAndIcons()
         refreshStatusUi()
     }
 
@@ -1464,7 +1466,7 @@ class MainActivity : AppCompatActivity() {
         wallpaper.addView(orb(132, 0x887C5AC7.toInt(), android.view.Gravity.BOTTOM or android.view.Gravity.END, 24, 10))
         wallpaper.addView(orb(70, 0x8870D8B5.toInt(), android.view.Gravity.CENTER, 20, 0))
         val topLabel = TextView(this).apply {
-            text = "HOME SCREEN  •  9:41"
+            text = "CURRENT HOME WALLPAPER  •  APP ICONS"
             textSize = 10f
             setTextColor(Color.WHITE)
             setPadding(dpToPx(14), dpToPx(12), dpToPx(14), 0)
@@ -1474,23 +1476,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER
         }
-        listOf("☎", "◎", "✉", "◉", "♫").forEach { glyph ->
-            icons.addView(TextView(this).apply {
-                text = glyph
-                textSize = 21f
-                gravity = android.view.Gravity.CENTER
-                setTextColor(Color.WHITE)
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(0x35FFFFFF)
-                    setStroke(dpToPx(1), 0x55FFFFFF)
-                }
-                elevation = dpToPx(3).toFloat()
-            }, LinearLayout.LayoutParams(dpToPx(38), dpToPx(38)).apply {
-                marginStart = dpToPx(5)
-                marginEnd = dpToPx(5)
-            })
-        }
+
         stage.addView(wallpaper, FrameLayout.LayoutParams(-1, -1))
         stage.addView(topLabel, FrameLayout.LayoutParams(-1, dpToPx(32), android.view.Gravity.TOP))
         stage.addView(pill)
@@ -1500,7 +1486,56 @@ class MainActivity : AppCompatActivity() {
         dockPreviewPill = pill
         dockPreviewIcons = icons
         dockPreviewStatus = topLabel
+        refreshDockPreviewWallpaperAndIcons()
         return card
+    }
+
+    /** Uses the current system wallpaper and real installed launcher app icons.
+     * Android does not expose the launcher's private dock order/positions to ordinary apps.
+     */
+    private fun refreshDockPreviewWallpaperAndIcons() {
+        val wallpaper = dockPreviewWallpaper ?: return
+        runCatching { WallpaperManager.getInstance(this).drawable }.onSuccess { drawable ->
+            if (drawable != null) wallpaper.background =
+                drawable.constantState?.newDrawable(resources)?.mutate() ?: drawable
+        }
+        val row = dockPreviewIcons ?: return
+        row.removeAllViews()
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = runCatching { packageManager.queryIntentActivities(intent, 0) }
+            .getOrDefault(emptyList())
+            .filter { it.activityInfo?.packageName != packageName }
+            .distinctBy { it.activityInfo?.packageName }
+        val preferred = listOf(
+            "com.google.android.dialer", "com.oneplus.dialer", "com.android.dialer",
+            "com.google.android.apps.messaging", "com.android.messaging",
+            "com.oneplus.camera", "com.android.camera", "com.google.android.apps.photos",
+            "com.android.chrome"
+        )
+        val sorted = apps.sortedWith(
+            compareBy<android.content.pm.ResolveInfo> {
+                val index = preferred.indexOf(it.activityInfo?.packageName)
+                if (index < 0) preferred.size else index
+            }.thenBy { it.loadLabel(packageManager).toString().lowercase(Locale.ROOT) }
+        ).take(5)
+        sorted.forEach { info ->
+            val icon = runCatching { info.loadIcon(packageManager) }.getOrNull() ?: return@forEach
+            row.addView(ImageView(this).apply {
+                setImageDrawable(icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = info.loadLabel(packageManager).toString()
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0x22FFFFFF)
+                    setStroke(dpToPx(1), 0x44FFFFFF)
+                }
+                setPadding(dpToPx(4), dpToPx(4), dpToPx(4), dpToPx(4))
+                elevation = dpToPx(3).toFloat()
+            }, LinearLayout.LayoutParams(dpToPx(38), dpToPx(38)).apply {
+                marginStart = dpToPx(5)
+                marginEnd = dpToPx(5)
+            })
+        }
     }
 
     private fun addDisplayPreviewCard(page: LinearLayout) {
