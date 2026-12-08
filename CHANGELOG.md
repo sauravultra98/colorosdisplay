@@ -1,3 +1,13 @@
+## v1.7.2 (2026-12-08)
+- **Live Status Bar & Home Dock Previews Fixed & Pinned:**
+  - Pinned the active **Live Preview** card above the scrolling controls (`Hide` / `Show` + `Expand` full-screen preview) so changes stay visible while adjusting every slider.
+  - Added real wallpaper loading (`DockWallpaperService` picked photo -> system wallpaper -> ColorOS multi-orb artwork) and **per-region StackBlurred frosted glass clipping** inside the Dock pill and Status Bar scrim so blur, height, bottom offset, margins, corner radius, divider, border, and icon layering update accurately.
+- **UltraMx-Inspired Theme Studio & Coherent Color System:**
+  - Replaced inconsistent static card/background XML tints with dynamic `ThemeEngine` palette resolution across cards, inner boxes, buttons, switches, sliders, chips, Dual-Tone Glass Header, and Bottom Navigation Bar.
+  - Added **UltraMx Theme Studio**: Design styles (*ColorOS 17 Fluid*, *Material 3*, *Colorful*, *Monochrome*), Brightness (*Follow System*, *Light*, *Dark*, *AMOLED Black* + Pitch Black Dark), 8 curated accent presets + **Multi-Color Custom HSV Picker**, Header Blur/Liquid sliders, Card Shape (*Squircle / Round / Square*), Card Surface (*Glass / Solid / Neumorph*), Card Borders, Bottom Bar Style/Surface/Blur sliders, Progress Bar thickness, and App Font Style (*System / Modern Sans / Editorial Serif / Tech Mono*).
+- **Upgraded Themed Dropdown Buttons:**
+  - Replaced unstyled stock `Spinner` controls across Quick Actions, Option Selectors, and Section Navigation with theme-aware UltraMx capsule dropdown buttons (`ListPopupWindow` + active badge + chevron + checkmark highlight) and automatic chip-to-dropdown sync.
+
 ## v1.7.0 (2026-12-08)
 - Made the selected accent colour consistent across Material controls, switches, chips, sliders, and tonal surfaces in both Light and Dark modes.
 - Reduced the live Dock preview to the same compact 94dp preview height as the Status Bar preview while scaling dock height and offset proportionally.

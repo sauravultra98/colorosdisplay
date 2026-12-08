@@ -6,18 +6,21 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.res.Configuration
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.CountDownTimer
@@ -29,17 +32,16 @@ import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.Spinner
-import android.widget.ArrayAdapter
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.TextClock
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,13 +52,13 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
-import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.textfield.TextInputEditText
 import rikka.shizuku.Shizuku
 import java.io.File
@@ -81,21 +83,27 @@ class MainActivity : AppCompatActivity() {
     private lateinit var bottomNavigation: BottomNavigationView
     private lateinit var featureNavigationBar: LinearLayout
     private lateinit var featureNavigationTitle: TextView
-    private lateinit var featureNavigationSpinner: Spinner
+    private var featureNavigationDropdown: ThemeEngine.ThemedDropdownHandle? = null
     private lateinit var featurePreviousButton: MaterialButton
     private lateinit var featureNextButton: MaterialButton
     private var selectedFeaturePage: Int = 0
     private data class OptionSelector(
         val group: ChipGroup,
+        val options: List<Chip>,
         val wrapper: LinearLayout,
         val selectorRow: LinearLayout,
-        val spinner: Spinner,
+        val dropdown: ThemeEngine.ThemedDropdownHandle,
         val title: TextView,
         val previous: MaterialButton,
         val next: MaterialButton,
         var selectedIndex: Int
     )
     private val optionSelectors = mutableListOf<OptionSelector>()
+    private val quickActionDropdowns = mutableListOf<ThemeEngine.ThemedDropdownHandle>()
+    private val themedCards = mutableListOf<View>()
+    private val themedInnerBoxes = mutableListOf<View>()
+    private lateinit var livePreviewHost: FrameLayout
+    private var livePreviewExpanded: Boolean = true
     private lateinit var scrollView: NestedScrollView
     private lateinit var tabWithoutShizuku: LinearLayout
     private lateinit var tabWithShizuku: LinearLayout
@@ -106,18 +114,33 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnMasterReset: MaterialButton
 
     private var dockPreviewCard: View? = null
-    private var dockPreviewWallpaper: FrameLayout? = null
+    private var statusPreviewCard: View? = null
+    private var displayPreviewCard: View? = null
+    private var statusPreviewStage: FrameLayout? = null
+    private var dockPreviewStage: FrameLayout? = null
+    private var dockPreviewWallpaper: ImageView? = null
+    private var dockPreviewBlurClip: FrameLayout? = null
+    private var dockPreviewBlurImage: ImageView? = null
     private var dockPreviewPill: View? = null
     private var dockPreviewIcons: LinearLayout? = null
     private var dockPreviewStatus: TextView? = null
-    private var statusPreviewWallpaper: FrameLayout? = null
+    private var statusPreviewWallpaper: ImageView? = null
+    private var statusPreviewBlurClip: FrameLayout? = null
+    private var statusPreviewBlurImage: ImageView? = null
     private var statusPreviewScrim: FrameLayout? = null
+    private var statusPreviewTint: View? = null
     private var statusPreviewText: TextView? = null
     private var statusPreviewClock: TextClock? = null
     private var statusPreviewIndicators: TextView? = null
     private var statusPreviewDivider: View? = null
+    private var statusPreviewBadge: TextView? = null
     private var displayPreviewSample: TextView? = null
     private var displayPreviewMeta: TextView? = null
+    private var cachedPreviewWallpaper: Bitmap? = null
+    private var cachedDockBlurBitmap: Bitmap? = null
+    private var cachedDockBlurRadius: Int = -1
+    private var cachedStatusBlurBitmap: Bitmap? = null
+    private var cachedStatusBlurRadius: Int = -1
 
     private lateinit var tvHeaderVersion: TextView
     private lateinit var btnThemePalette: MaterialButton
@@ -275,6 +298,10 @@ class MainActivity : AppCompatActivity() {
                             LauncherDockPrefs.save(this, cur.copy(enabled = true))
                             syncDockOverlayUi()
                         }
+                        invalidatePreviewBitmaps()
+                        refreshDockPreviewWallpaperAndIcons()
+                        syncDockPreview()
+                        syncStatusBarPreview()
                         refreshStatusUi()
                         val msg = if (DockWallpaperService.isActive()) {
                             "Wallpaper updated behind your blurred dock!"
@@ -291,6 +318,10 @@ class MainActivity : AppCompatActivity() {
 
     private val liveWallpaperLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            invalidatePreviewBitmaps()
+            refreshDockPreviewWallpaperAndIcons()
+            syncDockPreview()
+            syncStatusBarPreview()
             refreshStatusUi()
         }
 
@@ -312,20 +343,12 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         AppLogger.log(this, "APP", "MainActivity onCreate v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
 
-        ThemePaletteManager.applyLiquidGlassBackdrop(
-            this,
-            findViewById(R.id.backdropLayer),
-            findViewById(R.id.orbTop),
-            findViewById(R.id.orbBottom)
-        )
-
         setupInsets()
         bindViews()
         setupPresets()
         setupListeners()
         setupFeaturePages()
-        applySliderStyle(findViewById(R.id.rootContainer))
-        styleBottomNavigation()
+        applyFullAppTheme()
 
         Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
         Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
@@ -340,6 +363,8 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         bindShizukuServiceIfReady()
         refreshDockPreviewWallpaperAndIcons()
+        syncDockPreview()
+        syncStatusBarPreview()
         refreshStatusUi()
     }
 
@@ -350,6 +375,7 @@ class MainActivity : AppCompatActivity() {
         if (shizukuBound) {
             runCatching { Shizuku.unbindUserService(userServiceArgs, serviceConnection, true) }
         }
+        invalidatePreviewBitmaps()
         super.onDestroy()
     }
 
@@ -359,6 +385,7 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootContainer)) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             headerBar.updatePadding(top = bars.top + dpToPx(10))
+            applyHeaderTheme(ThemeEngine.resolvePalette(this))
             contentContainer.updatePadding(bottom = dpToPx(20))
             findViewById<BottomNavigationView>(R.id.bottomNavigation)
                 .updatePadding(bottom = bars.bottom + dpToPx(4))
@@ -483,7 +510,14 @@ class MainActivity : AppCompatActivity() {
                 setOnClickListener {
                     if (!suppressDockEvents) {
                         val cur = LauncherDockPrefs.load(this@MainActivity)
-                        LauncherDockPrefs.save(this@MainActivity, cur.copy(renderMode = mode))
+                        LauncherDockPrefs.save(
+                            this@MainActivity,
+                            cur.copy(
+                                renderMode = mode,
+                                iconsForeground = mode == DockRenderMode.WALLPAPER
+                            )
+                        )
+                        syncDockOverlayUi()
                         refreshStatusUi()
                     }
                 }
@@ -983,8 +1017,11 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<MaterialButton>(R.id.btnApplyLiveWallpaper).setOnClickListener {
             val cur = LauncherDockPrefs.load(this)
-            if (!cur.enabled || cur.renderMode != DockRenderMode.WALLPAPER) {
-                LauncherDockPrefs.save(this, cur.copy(enabled = true, renderMode = DockRenderMode.WALLPAPER))
+            if (!cur.enabled || !cur.iconsForeground || cur.renderMode != DockRenderMode.WALLPAPER) {
+                LauncherDockPrefs.save(
+                    this,
+                    cur.copy(enabled = true, iconsForeground = true, renderMode = DockRenderMode.WALLPAPER)
+                )
                 syncDockOverlayUi()
             }
             val directIntent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
@@ -1004,11 +1041,23 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<MaterialButton>(R.id.btnClearDockWallpaper).setOnClickListener {
             WallpaperBlurRenderer.clearCustomWallpaper(this)
+            invalidatePreviewBitmaps()
+            refreshDockPreviewWallpaperAndIcons()
+            syncDockPreview()
+            syncStatusBarPreview()
             refreshStatusUi()
             toast("Cleared custom wallpaper photo (using ambient gradient fallback).")
         }
         findViewById<MaterialButton>(R.id.btnPreviewDock).setOnClickListener {
-            scrollView.smoothScrollTo(0, dockPreviewCard?.top ?: 0)
+            if (StatusBarOverlayPrefs.isAccessibilityEnabled(this) &&
+                StatusBarOverlayService.previewDockTemporarily(6000L)
+            ) {
+                toast("Showing live Dock overlay on screen for 6 seconds...")
+            } else {
+                livePreviewExpanded = true
+                showFeaturePage(selectedFeaturePage)
+                showPreviewDialog()
+            }
         }
         findViewById<MaterialButton>(R.id.btnResetDock).setOnClickListener {
             LauncherDockPrefs.reset(this)
@@ -1078,194 +1127,151 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showThemePaletteDialog() {
-        val currentTheme = ThemePaletteManager.getSelectedPalette(this)
-        val currentAccent = ThemePaletteManager.getSelectedAccent(this)
-        val currentMode = ThemePaletteManager.getThemeMode(this)
-        val currentPitchBlack = ThemePaletteManager.isPitchBlackEnabled(this)
-        val currentSlider = ThemePaletteManager.getSliderStyle(this)
-        val currentProgressBar = ThemePaletteManager.getProgressBarStyle(this)
-        val currentNavigationMode = getFeatureNavigationMode()
-        val currentOptionMode = getFeatureOptionMode()
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dpToPx(18), dpToPx(8), dpToPx(18), dpToPx(8))
-        }
-        fun heading(label: String) {
-            container.addView(TextView(this).apply {
-                text = label
-                textSize = 13f
-                setTypeface(typeface, Typeface.BOLD)
-                setPadding(0, dpToPx(12), 0, dpToPx(7))
-            })
-        }
-        heading("THEME")
-        val themeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
-        var selectedTheme = currentTheme
-        AppPalette.entries.forEach { theme ->
-            themeGroup.addView(Chip(this).apply {
-                text = theme.label; isCheckable = true; isChecked = theme == currentTheme
-                setOnClickListener { selectedTheme = theme }
-            })
-        }
-        container.addView(themeGroup)
-        heading("APPEARANCE")
-        val modeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
-        var selectedMode = currentMode
-        AppThemeMode.entries.forEach { mode ->
-            modeGroup.addView(Chip(this).apply {
-                text = mode.label; isCheckable = true; isChecked = mode == currentMode
-                setOnClickListener { selectedMode = mode }
-            })
-        }
-        container.addView(modeGroup)
-        heading("FEATURE NAVIGATION")
-        val navigationModeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
-        var selectedNavigationMode = currentNavigationMode
-        listOf("tabs" to "Bottom tabs (original)", "dropdown" to "Dropdown-based", "page" to "Page-based").forEach { (mode, label) ->
-            navigationModeGroup.addView(Chip(this).apply {
-                text = label
-                isCheckable = true
-                isChecked = mode == currentNavigationMode
-                setOnClickListener { selectedNavigationMode = mode }
-            })
-        }
-        container.addView(navigationModeGroup)
-        heading("FEATURE OPTION STYLE")
-        val optionModeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
-        var selectedOptionMode = currentOptionMode
-        listOf("chips" to "Chips", "dropdown" to "Dropdown", "page" to "Page").forEach { (mode, label) ->
-            optionModeGroup.addView(Chip(this).apply {
-                text = label
-                isCheckable = true
-                isChecked = mode == currentOptionMode
-                setOnClickListener { selectedOptionMode = mode }
-            })
-        }
-        container.addView(optionModeGroup)
-        val pitchBlackSwitch = androidx.appcompat.widget.SwitchCompat(this).apply {
-            text = "Pitch-black surfaces (AMOLED)"
-            isChecked = currentPitchBlack
-            setTextColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE))
-        }
-        container.addView(pitchBlackSwitch)
-        container.addView(TextView(this).apply {
-            text = "Applies when Dark mode is active, including when following Android's system theme."
-            textSize = 12f
-            setTextColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY))
-            setPadding(0, dpToPx(2), 0, dpToPx(4))
-        })
-        heading("ACCENT COLOUR")
-        val accentRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-        }
-        var selectedAccent = currentAccent
-        val accentButtons = mutableListOf<Pair<AccentColor, MaterialButton>>()
-        AccentColor.entries.forEach { accent ->
-            val button = MaterialButton(this).apply {
-                text = if (accent == currentAccent) "✓" else ""
-                contentDescription = accent.label
-                minWidth = 0; minimumWidth = 0
-                setPadding(0, 0, 0, 0)
-                cornerRadius = dpToPx(22)
-                backgroundTintList = android.content.res.ColorStateList.valueOf(accent.color)
-                strokeWidth = dpToPx(if (accent == currentAccent) 3 else 1)
-                strokeColor = android.content.res.ColorStateList.valueOf(
-                    if (accent == currentAccent) com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE)
-                    else com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOutline, Color.GRAY)
-                )
-                layoutParams = LinearLayout.LayoutParams(dpToPx(38), dpToPx(38)).apply {
-                    marginEnd = dpToPx(8)
-                }
-                setOnClickListener {
-                    selectedAccent = accent
-                    accentButtons.forEach { (choice, view) ->
-                        view.text = if (choice == accent) "✓" else ""
-                        view.strokeWidth = dpToPx(if (choice == accent) 3 else 1)
-                    }
-                }
-            }
-            accentButtons.add(accent to button)
-            accentRow.addView(button)
-        }
-        container.addView(accentRow)
-        heading("SLIDER STYLE")
-        val sliderGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
-        var selectedSlider = currentSlider
-        SliderStyle.entries.forEach { style ->
-            sliderGroup.addView(Chip(this).apply {
-                text = style.label; isCheckable = true; isChecked = style == currentSlider
-                setOnClickListener { selectedSlider = style }
-            })
-        }
-        container.addView(sliderGroup)
-        heading("PROGRESS BAR STYLE")
-        val progressGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
-        var selectedProgressBar = currentProgressBar
-        ProgressBarStyle.entries.forEach { style ->
-            progressGroup.addView(Chip(this).apply {
-                text = style.label
-                isCheckable = true
-                isChecked = style == currentProgressBar
-                setOnClickListener { selectedProgressBar = style }
-            })
-        }
-        container.addView(progressGroup)
-        val dialog = MaterialAlertDialogBuilder(this).setTitle("App appearance").setView(ScrollView(this).apply { addView(container) })
-            .setPositiveButton("Apply") { _, _ ->
-                ThemePaletteManager.setSelectedPalette(this, selectedTheme)
-                ThemePaletteManager.setThemeMode(this, selectedMode)
-                ThemePaletteManager.setPitchBlackEnabled(this, pitchBlackSwitch.isChecked)
-                ThemePaletteManager.setSelectedAccent(this, selectedAccent)
-                ThemePaletteManager.setSliderStyle(this, selectedSlider)
-                ThemePaletteManager.setProgressBarStyle(this, selectedProgressBar)
-                getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).edit().putString("feature_navigation_mode", selectedNavigationMode).apply()
-                getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).edit().putString("feature_option_mode_v2", selectedOptionMode).apply()
-                recreate()
-            }
-            .setNegativeButton("Cancel", null).create()
-        dialog.show()
-        ThemePaletteManager.applyDialogGlassBlur(dialog)
-    }
-
-    private fun applySliderStyle(root: ViewGroup) {
-        val style = ThemePaletteManager.getSliderStyle(this)
-        val (track, thumb) = when (style) {
-            SliderStyle.MATERIAL -> dpToPx(4) to dpToPx(10)
-            SliderStyle.THICK -> dpToPx(9) to dpToPx(12)
-            SliderStyle.SLIM -> dpToPx(2) to dpToPx(8)
-        }
-        for (i in 0 until root.childCount) {
-            val child = root.getChildAt(i)
-            if (child is Slider) {
-                child.trackHeight = track
-                child.thumbRadius = thumb
-                child.thumbStrokeWidth = dpToPx(if (style == SliderStyle.SLIM) 1 else 2).toFloat()
-            }
-            if (child is ViewGroup) applySliderStyle(child)
+        ThemeStudioHelper.showThemeStudioDialog(
+            context = this,
+            currentNavMode = getFeatureNavigationMode(),
+            currentOptionMode = getFeatureOptionMode()
+        ) { nextNavMode, nextOptionMode ->
+            getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).edit()
+                .putString("feature_navigation_mode", nextNavMode)
+                .putString("feature_option_mode_v2", nextOptionMode)
+                .apply()
+            recreate()
         }
     }
 
-    private fun styleBottomNavigation() {
-        bottomNavigation.apply {
-            labelVisibilityMode = com.google.android.material.bottomnavigation.LabelVisibilityMode.LABEL_VISIBILITY_LABELED
-            itemIconSize = dpToPx(23)
-            itemPaddingTop = dpToPx(8)
-            itemPaddingBottom = dpToPx(8)
-            itemActiveIndicatorColor = android.content.res.ColorStateList.valueOf(
-                com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorPrimaryContainer, 0x33FFFFFF)
+    private fun applyHeaderTheme(palette: ResolvedThemePalette) {
+        val headerBar = findViewById<LinearLayout>(R.id.headerBar) ?: return
+        ThemeEngine.applyDualToneGlassHeader(
+            view = headerBar,
+            palette = palette,
+            enabled = ThemePaletteManager.isDualToneHeaderEnabled(this),
+            window = window,
+            blurIntensity = ThemePaletteManager.getDualToneBlurIntensity(this),
+            liquidIntensity = ThemePaletteManager.getDualToneLiquidIntensity(this)
+        )
+        val headerSub = findViewById<TextView>(R.id.tvHeaderVersion)
+        headerSub?.setTextColor(palette.textSecondary)
+        val btnFill = if (palette.isDark) {
+            androidx.core.graphics.ColorUtils.setAlphaComponent(palette.primaryContainer, 225)
+        } else {
+            androidx.core.graphics.ColorUtils.setAlphaComponent(palette.surfaceGlass, 225)
+        }
+        val btnStroke = androidx.core.graphics.ColorUtils.setAlphaComponent(palette.accentText, 90)
+        listOf(btnThemePalette, btnMoreTools, btnCheckUpdate).forEach { btn ->
+            btn.backgroundTintList = android.content.res.ColorStateList.valueOf(btnFill)
+            btn.setTextColor(palette.accentText)
+            btn.strokeWidth = dpToPx(1)
+            btn.strokeColor = android.content.res.ColorStateList.valueOf(btnStroke)
+        }
+    }
+
+    private fun applyFullAppTheme() {
+        val palette = ThemeEngine.resolvePalette(this)
+        val root = findViewById<ViewGroup>(R.id.rootContainer)
+        ThemeEngine.applyRootBackdrop(
+            rootContainer = root,
+            backdropLayer = findViewById(R.id.backdropLayer),
+            orbTop = findViewById(R.id.orbTop),
+            orbBottom = findViewById(R.id.orbBottom),
+            palette = palette
+        )
+        applyHeaderTheme(palette)
+
+        val customColorfulTint = if (palette.designStyle == AppPalette.COLORFUL) palette.primary else null
+        themedCards.forEach { card ->
+            ThemeEngine.applyCardSurface(
+                view = card,
+                palette = palette,
+                cornerDp = palette.cornerRadiusDp,
+                showBorder = palette.cardBorderEnabled,
+                customTint = customColorfulTint
             )
-            elevation = dpToPx(10).toFloat()
         }
+        themedInnerBoxes.forEach { box ->
+            ThemeEngine.applyInnerSurface(box, palette)
+        }
+
+        val excluded = setOfNotNull<View>(statusPreviewStage, dockPreviewStage)
+        ThemeEngine.applyControlsRecursively(
+            root = root,
+            palette = palette,
+            sliderStyle = ThemePaletteManager.getSliderStyle(this),
+            fontStyle = ThemePaletteManager.getAppFontStyle(this),
+            excludedTreeRoots = excluded,
+            dangerViewIds = setOf(R.id.btnMasterReset)
+        )
+
+        quickActionDropdowns.forEach { it.refresh(palette) }
+        optionSelectors.forEach { selector ->
+            selector.dropdown.refresh(palette)
+            selector.title.setTextColor(palette.textPrimary)
+            selector.selectorRow.background = null
+        }
+        featureNavigationDropdown?.refresh(palette)
+        if (::featureNavigationBar.isInitialized) {
+            ThemeEngine.applyCardSurface(featureNavigationBar, palette, cornerDp = 18f, elevated = true)
+            featureNavigationTitle.setTextColor(palette.textPrimary)
+        }
+
+        styleBottomNavigation(palette)
+        ThemeEngine.applyFontRecursively(root, ThemePaletteManager.getAppFontStyle(this))
+        syncStatusBarPreview()
+        syncDockPreview()
+        syncDisplayPreview()
+    }
+
+    private fun styleBottomNavigation(palette: ResolvedThemePalette = ThemeEngine.resolvePalette(this)) {
+        bottomNavigation.labelVisibilityMode =
+            com.google.android.material.bottomnavigation.LabelVisibilityMode.LABEL_VISIBILITY_LABELED
+        bottomNavigation.itemIconSize = dpToPx(23)
+        bottomNavigation.itemPaddingTop = dpToPx(8)
+        bottomNavigation.itemPaddingBottom = dpToPx(8)
+        ThemeEngine.applyBottomNavigationStyle(
+            bar = bottomNavigation,
+            palette = palette,
+            style = ThemePaletteManager.getBottomBarStyle(this),
+            surfaceStyle = ThemePaletteManager.getBottomBarSurfaceStyle(this),
+            blurEnabled = ThemePaletteManager.isBottomBarBlurEnabled(this),
+            blurIntensity = ThemePaletteManager.getBottomBarBlurIntensity(this),
+            liquidIntensity = ThemePaletteManager.getBottomBarLiquidIntensity(this)
+        )
     }
 
     private fun buildAppSettingsCard() {
         val prefs = getSharedPreferences("app_ui_preferences", MODE_PRIVATE)
-        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16)); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(14) }; background = GradientDrawable().apply { setColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorSurfaceContainer, Color.DKGRAY)); cornerRadius = dpToPx(20).toFloat(); setStroke(dpToPx(1), com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY)) } }
-        card.addView(TextView(this).apply { text = "App appearance & behaviour"; textSize = 16f; setTypeface(typeface, Typeface.BOLD) })
-        card.addView(TextView(this).apply { text = "These controls affect this app only. Your phone's system DPI and font size are not changed."; textSize = 12f; setPadding(0, dpToPx(4), 0, dpToPx(12)) })
-        card.addView(MaterialButton(this).apply { text = "Theme & accent"; setOnClickListener { showThemePaletteDialog() } }, LinearLayout.LayoutParams(-1, dpToPx(40)).apply { bottomMargin = dpToPx(6) })
-        card.addView(MaterialButton(this).apply { text = "App tools & information"; setOnClickListener { showMoreToolsDialog() } }, LinearLayout.LayoutParams(-1, dpToPx(40)).apply { bottomMargin = dpToPx(12) })
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(14) }
+        }
+        themedCards += card
+        card.addView(TextView(this).apply {
+            text = "App appearance & behaviour"
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        card.addView(TextView(this).apply {
+            text = "Open Theme Studio to customize ColorOS 17 Fluid / Material 3 / Colorful / Monochrome, custom HSV accents, AMOLED black, dual-tone header glass, card shapes, bottom bar blur, and typography."
+            textSize = 12f
+            alpha = 0.8f
+            setPadding(0, dpToPx(4), 0, dpToPx(12))
+        })
+        card.addView(
+            MaterialButton(this).apply {
+                text = "Open Theme Studio (UltraMx Edition)"
+                setOnClickListener { showThemePaletteDialog() }
+            },
+            LinearLayout.LayoutParams(-1, dpToPx(42)).apply { bottomMargin = dpToPx(6) }
+        )
+        card.addView(
+            MaterialButton(this).apply {
+                text = "App tools & information"
+                tag = "tonal_btn"
+                setOnClickListener { showMoreToolsDialog() }
+            },
+            LinearLayout.LayoutParams(-1, dpToPx(42)).apply { bottomMargin = dpToPx(12) }
+        )
         card.addView(TextView(this).apply {
             text = "Advanced controls"
             textSize = 14f
@@ -1275,6 +1281,7 @@ class MainActivity : AppCompatActivity() {
         card.addView(TextView(this).apply {
             text = "Show Shizuku-only controls in the Display tab. Keep this off to show only features that work without Shizuku."
             textSize = 12f
+            alpha = 0.8f
             setPadding(0, 0, 0, dpToPx(4))
         })
         card.addView(MaterialSwitch(this).apply {
@@ -1288,60 +1295,133 @@ class MainActivity : AppCompatActivity() {
             }
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(10) })
         val densityLabel = TextView(this).apply { textSize = 13f }
-        val densitySlider = Slider(this).apply { valueFrom = 85f; valueTo = 115f; stepSize = 1f; value = prefs.getInt("density_percent", 100).coerceIn(85, 115).toFloat() }
+        val densitySlider = Slider(this).apply {
+            valueFrom = 85f
+            valueTo = 115f
+            stepSize = 1f
+            value = prefs.getInt("density_percent", 100).coerceIn(85, 115).toFloat()
+        }
         val fontLabel = TextView(this).apply { textSize = 13f }
-        val fontSlider = Slider(this).apply { valueFrom = 80f; valueTo = 130f; stepSize = 1f; value = prefs.getInt("font_percent", 100).coerceIn(80, 130).toFloat() }
-        fun updateLabels() { densityLabel.text = "App UI size  •  " + densitySlider.value.roundToInt() + "%"; fontLabel.text = "App font size  •  " + fontSlider.value.roundToInt() + "%" }
-        densitySlider.addOnChangeListener { _, _, _ -> updateLabels() }; fontSlider.addOnChangeListener { _, _, _ -> updateLabels() }; updateLabels()
-        card.addView(densityLabel); card.addView(densitySlider); card.addView(fontLabel); card.addView(fontSlider)
-        card.addView(MaterialButton(this).apply { text = "Apply app sizing"; setOnClickListener { prefs.edit().putInt("density_percent", densitySlider.value.roundToInt()).putInt("font_percent", fontSlider.value.roundToInt()).apply(); recreate() } }, LinearLayout.LayoutParams(-1, dpToPx(40)).apply { topMargin = dpToPx(8) })
+        val fontSlider = Slider(this).apply {
+            valueFrom = 80f
+            valueTo = 130f
+            stepSize = 1f
+            value = prefs.getInt("font_percent", 100).coerceIn(80, 130).toFloat()
+        }
+        fun updateLabels() {
+            densityLabel.text = "App UI size  •  " + densitySlider.value.roundToInt() + "%"
+            fontLabel.text = "App font size  •  " + fontSlider.value.roundToInt() + "%"
+        }
+        densitySlider.addOnChangeListener { _, _, _ -> updateLabels() }
+        fontSlider.addOnChangeListener { _, _, _ -> updateLabels() }
+        updateLabels()
+        card.addView(densityLabel)
+        card.addView(densitySlider)
+        card.addView(fontLabel)
+        card.addView(fontSlider)
+        card.addView(
+            MaterialButton(this).apply {
+                text = "Apply app sizing"
+                setOnClickListener {
+                    prefs.edit()
+                        .putInt("density_percent", densitySlider.value.roundToInt())
+                        .putInt("font_percent", fontSlider.value.roundToInt())
+                        .apply()
+                    recreate()
+                }
+            },
+            LinearLayout.LayoutParams(-1, dpToPx(42)).apply { topMargin = dpToPx(8) }
+        )
         pageAbout.addView(card, 0)
     }
 
     private fun normalizeButtonSizes(root: ViewGroup) {
-        for (index in 0 until root.childCount) { val child = root.getChildAt(index); if (child is MaterialButton) { child.minWidth = 0; child.minimumHeight = dpToPx(40); child.minHeight = dpToPx(40); child.insetTop = 0; child.insetBottom = 0; child.cornerRadius = dpToPx(12); child.textSize = 12f; child.setPadding(dpToPx(12), 0, dpToPx(12), 0) }; if (child is ViewGroup) normalizeButtonSizes(child) }
+        for (index in 0 until root.childCount) {
+            val child = root.getChildAt(index)
+            if (child is MaterialButton && child.id !in setOf(R.id.btnThemePalette, R.id.btnMoreTools, R.id.btnCheckUpdate)) {
+                child.minWidth = 0
+                child.minimumHeight = dpToPx(40)
+                child.minHeight = dpToPx(40)
+                child.insetTop = 0
+                child.insetBottom = 0
+                child.cornerRadius = dpToPx(14)
+                child.textSize = 12f
+                child.setPadding(dpToPx(12), 0, dpToPx(12), 0)
+            }
+            if (child is ViewGroup) normalizeButtonSizes(child)
+        }
     }
 
     private fun showMoreToolsDialog() {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpToPx(20), dpToPx(8), dpToPx(20), dpToPx(4))
-        }
-        val previewButton = MaterialButton(this).apply {
-            text = "Preview screen"
-            setOnClickListener {
-                (tag as? android.app.Dialog)?.dismiss()
-                showPreviewDialog()
-            }
-        }
-        val aboutButton = MaterialButton(this).apply {
-            text = "About this app"
-            setOnClickListener {
-                (tag as? android.app.Dialog)?.dismiss()
-                showAboutDialog()
-            }
+            setPadding(dpToPx(20), dpToPx(10), dpToPx(20), dpToPx(6))
         }
         val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle("More tools")
+            .setTitle("App tools & information")
             .setView(container)
             .setNegativeButton("Close", null)
             .create()
-        previewButton.tag = dialog
-        aboutButton.tag = dialog
+
+        fun addToolBtn(label: String, isTonal: Boolean = true, action: () -> Unit) {
+            container.addView(
+                MaterialButton(this).apply {
+                    text = label
+                    if (isTonal) tag = "tonal_btn"
+                    setOnClickListener {
+                        dialog.dismiss()
+                        action()
+                    }
+                },
+                LinearLayout.LayoutParams(-1, dpToPx(44)).apply { bottomMargin = dpToPx(8) }
+            )
+        }
+        addToolBtn("Open Theme Studio (UltraMx Edition)", isTonal = false) { showThemePaletteDialog() }
+        addToolBtn("Live full-screen preview") { showPreviewDialog() }
+        addToolBtn("Check OTA updates") { checkOtaInteractive() }
+        addToolBtn("About this app") { showAboutDialog() }
+
+        val palette = ThemeEngine.resolvePalette(this)
+        ThemeEngine.applyControlsRecursively(
+            container,
+            palette,
+            ThemePaletteManager.getSliderStyle(this),
+            ThemePaletteManager.getAppFontStyle(this)
+        )
         dialog.show()
         ThemePaletteManager.applyDialogGlassBlur(dialog)
     }
 
     /**
-     * Build four real feature pages and move every existing settings card into exactly one page.
-     * The navigation bar stays at the bottom; the scroll container only hosts the selected page.
+     * Build four real feature pages, pin the active Live Preview stage above the scroll view
+     * so previews remain visible while adjusting sliders, and apply the UltraMx Theme Engine.
      */
     private fun setupFeaturePages() {
+        themedCards.clear()
+        themedInnerBoxes.clear()
+        quickActionDropdowns.clear()
+
         val content = findViewById<LinearLayout>(R.id.contentContainer)
+        // Collect top-level static cards from contentContainer (Display snapshot, Profiles, Logs, OTA)
+        for (i in 0 until content.childCount) {
+            val child = content.getChildAt(i)
+            if (child !== tabWithoutShizuku && child !== tabWithShizuku && child is LinearLayout) {
+                if (child.findViewById<View>(R.id.tvSnapshot) != null ||
+                    child.findViewById<View>(R.id.layoutProfiles) != null ||
+                    child.findViewById<View>(R.id.btnViewAppLogs) != null ||
+                    child.findViewById<View>(R.id.btnCheckOtaCard) != null
+                ) {
+                    themedCards += child
+                }
+            }
+        }
+        themedInnerBoxes += findViewById<View>(R.id.tvSnapshot)
+
         listOf(tabWithoutShizuku, tabWithShizuku).forEach { source ->
             val cards = (0 until source.childCount).map { source.getChildAt(it) }
             cards.forEach { card ->
                 source.removeView(card)
+                themedCards += card
                 if (source === tabWithShizuku) shizukuFeatureCards.add(card)
                 val destination = when {
                     card.findViewById<View>(R.id.switchDockEnabled) != null -> pageDock
@@ -1360,13 +1440,25 @@ class MainActivity : AppCompatActivity() {
         moveContainingCard(content, findViewById(R.id.btnViewAppLogs), pageAbout)
         moveContainingCard(content, btnCheckOtaCard, pageAbout)
 
-        addStatusBarPreviewCard(pageStatusBar)
-        dockPreviewCard = addDockPreviewCard(pageDock)
-        addDisplayPreviewCard(pageDisplay)
+        val hostParent = scrollView.parent as LinearLayout
+        livePreviewHost = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                leftMargin = dpToPx(16)
+                rightMargin = dpToPx(16)
+                topMargin = dpToPx(2)
+                bottomMargin = dpToPx(6)
+            }
+        }
+        hostParent.addView(livePreviewHost, hostParent.indexOfChild(scrollView))
+
+        statusPreviewCard = addStatusBarPreviewCard(livePreviewHost)
+        dockPreviewCard = addDockPreviewCard(livePreviewHost)
+        displayPreviewCard = addDisplayPreviewCard(livePreviewHost)
         listOf(pageStatusBar, pageDock, pageDisplay, pageAbout).forEach { addCommonQuickActionsDropdown(it) }
-        btnThemePalette.visibility = View.GONE
-        btnMoreTools.visibility = View.GONE
-        btnCheckUpdate.visibility = View.GONE
+
+        btnThemePalette.visibility = View.VISIBLE
+        btnMoreTools.visibility = View.VISIBLE
+        btnCheckUpdate.visibility = View.VISIBLE
         buildAppSettingsCard()
         setupFeatureOptionSelectors()
         applyShizukuTabVisibility()
@@ -1380,50 +1472,54 @@ class MainActivity : AppCompatActivity() {
         syncDisplayPreview()
     }
 
-
     private fun addCommonQuickActionsDropdown(page: LinearLayout) {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12))
+            setPadding(dpToPx(14), dpToPx(11), dpToPx(14), dpToPx(11))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(12) }
-            background = GradientDrawable().apply {
-                setColor(com.google.android.material.color.MaterialColors.getColor(
-                    this@MainActivity, com.google.android.material.R.attr.colorSurfaceContainer, Color.DKGRAY
-                ))
-                cornerRadius = dpToPx(18).toFloat()
-                setStroke(dpToPx(1), com.google.android.material.color.MaterialColors.getColor(
-                    this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY
-                ))
-            }
         }
-        card.addView(TextView(this).apply {
+        themedCards += card
+        val header = TextView(this).apply {
             text = "Quick actions"
-            textSize = 14f
+            textSize = 12.5f
+            alpha = 0.8f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(com.google.android.material.color.MaterialColors.getColor(
-                this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE
-            ))
             setPadding(dpToPx(2), 0, 0, dpToPx(6))
-        })
-        val actions = listOf("Choose an action", "Accessibility settings", "Default home app")
-        val spinner = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, actions)
-            setSelection(0, false)
         }
-        spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
-            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                when (position) {
-                    1 -> runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                        .onFailure { toast("Could not open Accessibility Settings.") }
-                    2 -> if (!LauncherExtrasHelper.openDefaultHomeSettings(this@MainActivity)) {
-                        toast("Could not open Default Home Settings.")
-                    }
+        card.addView(header)
+        val actions = listOf(
+            "Accessibility settings",
+            "Default home app",
+            "App info (Allow restricted)",
+            "Theme Studio (UltraMx)",
+            "Live full-screen preview",
+            "Check OTA update"
+        )
+        val dropdown = ThemeEngine.createThemedDropdownButton(
+            context = this,
+            items = actions,
+            initialIndex = 0,
+            fixedTitle = "Quick Actions",
+            showCheckmarkInPopup = false
+        ) { position ->
+            when (position) {
+                0 -> runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    .onFailure { toast("Could not open Accessibility Settings.") }
+                1 -> if (!LauncherExtrasHelper.openDefaultHomeSettings(this@MainActivity)) {
+                    toast("Could not open Default Home Settings.")
                 }
-                if (position != 0) spinner.post { spinner.setSelection(0, false) }
+                2 -> runCatching {
+                    startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                    )
+                }.onFailure { toast("Could not open App Info.") }
+                3 -> showThemePaletteDialog()
+                4 -> showPreviewDialog()
+                5 -> checkOtaInteractive()
             }
         }
-        card.addView(spinner, LinearLayout.LayoutParams(-1, dpToPx(48)))
+        quickActionDropdowns += dropdown
+        card.addView(dropdown.root, LinearLayout.LayoutParams(-1, -2))
         page.addView(card, 0)
     }
 
@@ -1439,175 +1535,330 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun newPreviewCard(page: LinearLayout, title: String, description: String): LinearLayout {
+    private fun newPreviewCard(
+        container: ViewGroup,
+        title: String,
+        description: String,
+        onStageCreated: (LinearLayout) -> Unit
+    ): View {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpToPx(16), dpToPx(14), dpToPx(16), dpToPx(14))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dpToPx(14) }
-            background = GradientDrawable().apply {
-                setColor(com.google.android.material.color.MaterialColors.getColor(
-                    this@MainActivity, com.google.android.material.R.attr.colorSurfaceContainer, Color.DKGRAY
-                ))
-                cornerRadius = dpToPx(22).toFloat()
-                setStroke(dpToPx(1), com.google.android.material.color.MaterialColors.getColor(
-                    this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY
-                ))
-            }
+            setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12))
+            layoutParams = FrameLayout.LayoutParams(-1, -2)
         }
-        card.addView(TextView(this).apply {
+        themedCards += card
+
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        val titleTv = TextView(this).apply {
             text = title
-            textSize = 16f
+            textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(com.google.android.material.color.MaterialColors.getColor(
-                this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE
-            ))
-        })
-        card.addView(TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        val btnToggle = TextView(this).apply {
+            text = if (livePreviewExpanded) "Hide" else "Show"
+            textSize = 11.5f
+            setTypeface(typeface, Typeface.BOLD)
+            tag = "keep_text_color"
+            setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4))
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dpToPx(6) }
+        }
+        val btnExpand = TextView(this).apply {
+            text = "Expand"
+            textSize = 11.5f
+            setTypeface(typeface, Typeface.BOLD)
+            tag = "keep_text_color"
+            setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4))
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dpToPx(6) }
+            setOnClickListener { showPreviewDialog() }
+        }
+        topRow.addView(titleTv)
+        topRow.addView(btnToggle)
+        topRow.addView(btnExpand)
+        card.addView(topRow)
+
+        val descTv = TextView(this).apply {
             text = description
-            textSize = 12f
-            setPadding(0, dpToPx(4), 0, dpToPx(12))
-            setTextColor(com.google.android.material.color.MaterialColors.getColor(
-                this@MainActivity, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.LTGRAY
-            ))
-        })
-        page.addView(card, 0)
+            textSize = 11.5f
+            alpha = 0.8f
+            setPadding(0, dpToPx(2), 0, dpToPx(8))
+        }
+        card.addView(descTv)
+
+        val bodyHolder = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (livePreviewExpanded) View.VISIBLE else View.GONE
+        }
+        onStageCreated(bodyHolder)
+        card.addView(bodyHolder)
+
+        fun syncToggleChrome() {
+            val palette = ThemeEngine.resolvePalette(this)
+            btnToggle.text = if (livePreviewExpanded) "Hide" else "Show"
+            descTv.visibility = if (livePreviewExpanded) View.VISIBLE else View.GONE
+            bodyHolder.visibility = if (livePreviewExpanded) View.VISIBLE else View.GONE
+            listOf(btnToggle, btnExpand).forEach { pill ->
+                pill.setTextColor(palette.accentText)
+                ThemeEngine.applyPillSurface(
+                    pill,
+                    palette.primaryContainer,
+                    androidx.core.graphics.ColorUtils.setAlphaComponent(palette.accentText, 75),
+                    999f,
+                    palette.primary
+                )
+            }
+        }
+        card.setTag(R.id.rootContainer, Runnable { syncToggleChrome() })
+        btnToggle.setOnClickListener {
+            livePreviewExpanded = !livePreviewExpanded
+            showFeaturePage(selectedFeaturePage)
+        }
+        syncToggleChrome()
+        container.addView(card)
         return card
     }
 
-    private fun addStatusBarPreviewCard(page: LinearLayout) {
-        val card = newPreviewCard(
-            page, "Live status bar preview",
-            "Style, opacity, blur, height and divider changes appear here instantly."
-        )
-        val stage = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(-1, dpToPx(94))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(34, 53, 79), Color.rgb(82, 55, 89), Color.rgb(35, 78, 79))
-            ).apply { cornerRadius = dpToPx(16).toFloat() }
-            clipToOutline = true
-        }
-        val wallpaper = FrameLayout(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(38, 86, 115), Color.rgb(109, 67, 116), Color.rgb(38, 106, 101))
-            )
-        }
-        val scrim = FrameLayout(this)
-        val statusContent = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(dpToPx(12), 0, dpToPx(12), 0)
-        }
-        val statusClock = TextClock(this).apply {
-            format12Hour = "h:mm"
-            format24Hour = "HH:mm"
-            textSize = 12f
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            setTypeface(typeface, Typeface.BOLD)
-        }
-        val statusIndicators = TextView(this).apply {
-            textSize = 10f
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            setTypeface(typeface, Typeface.BOLD)
-            maxLines = 1
-        }
-        statusContent.addView(statusClock, LinearLayout.LayoutParams(0, -1, 1f))
-        statusContent.addView(statusIndicators, LinearLayout.LayoutParams(-2, -1))
-        val divider = View(this).apply {
-            layoutParams = FrameLayout.LayoutParams(-1, dpToPx(1), android.view.Gravity.BOTTOM)
-        }
-        scrim.addView(statusContent, FrameLayout.LayoutParams(-1, -1))
-        scrim.addView(divider)
-        stage.addView(wallpaper, FrameLayout.LayoutParams(-1, -1))
-        stage.addView(scrim, FrameLayout.LayoutParams(-1, dpToPx(46), android.view.Gravity.TOP))
-        card.addView(stage)
-        statusPreviewWallpaper = wallpaper
-        statusPreviewScrim = scrim
-        statusPreviewText = statusIndicators
-        statusPreviewClock = statusClock
-        statusPreviewIndicators = statusIndicators
-        statusPreviewDivider = divider
+    private fun invalidatePreviewBitmaps() {
+        statusPreviewWallpaper?.setImageDrawable(null)
+        dockPreviewWallpaper?.setImageDrawable(null)
+        statusPreviewBlurImage?.setImageDrawable(null)
+        dockPreviewBlurImage?.setImageDrawable(null)
+        cachedPreviewWallpaper?.let { if (!it.isRecycled) it.recycle() }
+        cachedPreviewWallpaper = null
+        cachedDockBlurBitmap?.let { if (!it.isRecycled) it.recycle() }
+        cachedDockBlurBitmap = null
+        cachedDockBlurRadius = -1
+        cachedStatusBlurBitmap?.let { if (!it.isRecycled) it.recycle() }
+        cachedStatusBlurBitmap = null
+        cachedStatusBlurRadius = -1
     }
 
-    private fun addDockPreviewCard(page: LinearLayout): View {
-        val card = newPreviewCard(
-            page, "Live home-screen dock preview",
-            "Dock shape, tint, blur, spacing and icon layering update while you adjust the controls."
-        )
-        val stage = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(-1, dpToPx(94))
-            clipChildren = true
-            clipToPadding = true
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(25, 43, 67), Color.rgb(74, 49, 82), Color.rgb(28, 77, 76))
-            ).apply { cornerRadius = dpToPx(18).toFloat() }
-            clipToOutline = true
-        }
-        val wallpaper = FrameLayout(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(25, 87, 122), Color.rgb(117, 64, 112), Color.rgb(36, 105, 94))
-            )
-        }
-        fun orb(size: Int, color: Int, gravity: Int, x: Int, y: Int): View =
-            View(this).apply {
+    private fun getOrLoadPreviewWallpaperBitmap(): Bitmap {
+        val existing = cachedPreviewWallpaper
+        if (existing != null && !existing.isRecycled) return existing
+        val loaded = WallpaperBlurRenderer.loadPreviewWallpaperBitmap(this, 560, 280)
+        cachedPreviewWallpaper = loaded
+        return loaded
+    }
+
+    private fun addStatusBarPreviewCard(container: ViewGroup): View {
+        return newPreviewCard(
+            container,
+            "Live status bar preview",
+            "Style, opacity, blur, height offset, bottom corners and divider update here live."
+        ) { bodyHolder ->
+            val stage = FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(-1, dpToPx(88))
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, dpToPx(16).toFloat())
+                    }
+                }
+            }
+            val wallpaper = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+            }
+            var scrimCornerPx = 0f
+            val blurClip = FrameLayout(this).apply {
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) {
+                        val scrim = statusPreviewScrim
+                        val h = scrim?.height ?: dpToPx(36)
+                        val r = scrimCornerPx.coerceAtLeast(0f)
+                        outline.setRoundRect(0, -r.roundToInt(), view.width, h, r)
+                    }
+                }
+            }
+            val blurImage = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+            }
+            blurClip.addView(blurImage, FrameLayout.LayoutParams(-1, -1))
+
+            val scrim = FrameLayout(this).apply {
+                addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                    blurClip.invalidateOutline()
+                }
+            }
+            val tintView = View(this)
+            val statusContent = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dpToPx(12), 0, dpToPx(12), 0)
+            }
+            val statusClock = TextClock(this).apply {
+                format12Hour = "h:mm"
+                format24Hour = "HH:mm"
+                textSize = 12f
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setTypeface(typeface, Typeface.BOLD)
+                tag = "keep_text_color"
+            }
+            val statusIndicators = TextView(this).apply {
+                textSize = 10.5f
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setTypeface(typeface, Typeface.BOLD)
+                maxLines = 1
+                tag = "keep_text_color"
+            }
+            statusContent.addView(statusClock, LinearLayout.LayoutParams(0, -1, 1f))
+            statusContent.addView(statusIndicators, LinearLayout.LayoutParams(-2, -1))
+            val divider = View(this).apply {
+                layoutParams = FrameLayout.LayoutParams(-1, dpToPx(1), android.view.Gravity.BOTTOM)
+            }
+            scrim.addView(tintView, FrameLayout.LayoutParams(-1, -1))
+            scrim.addView(statusContent, FrameLayout.LayoutParams(-1, -1))
+            scrim.addView(divider)
+
+            val badge = TextView(this).apply {
+                textSize = 10.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                tag = "keep_text_color"
+                setPadding(dpToPx(8), dpToPx(3), dpToPx(8), dpToPx(3))
                 background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(color)
-                }
-                layoutParams = FrameLayout.LayoutParams(dpToPx(size), dpToPx(size), gravity).apply {
-                    leftMargin = dpToPx(x)
-                    topMargin = dpToPx(y)
-                    rightMargin = dpToPx(x)
-                    bottomMargin = dpToPx(y)
+                    cornerRadius = dpToPx(99).toFloat()
+                    setColor(0x78000000)
                 }
             }
-        wallpaper.addView(orb(108, 0x8874C7FF.toInt(), android.view.Gravity.TOP or android.view.Gravity.START, 18, 18))
-        wallpaper.addView(orb(132, 0x887C5AC7.toInt(), android.view.Gravity.BOTTOM or android.view.Gravity.END, 24, 10))
-        wallpaper.addView(orb(70, 0x8870D8B5.toInt(), android.view.Gravity.CENTER, 20, 0))
-        val topLabel = TextView(this).apply {
-            text = "CURRENT HOME WALLPAPER  •  APP ICONS"
-            textSize = 10f
-            setTextColor(Color.WHITE)
-            setPadding(dpToPx(14), dpToPx(12), dpToPx(14), 0)
-        }
-        val pill = View(this)
-        val icons = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER
-        }
 
-        stage.addView(wallpaper, FrameLayout.LayoutParams(-1, -1))
-        stage.addView(topLabel, FrameLayout.LayoutParams(-1, dpToPx(32), android.view.Gravity.TOP))
-        stage.addView(pill)
-        stage.addView(icons)
-        card.addView(stage)
-        dockPreviewWallpaper = wallpaper
-        dockPreviewPill = pill
-        dockPreviewIcons = icons
-        dockPreviewStatus = topLabel
-        refreshDockPreviewWallpaperAndIcons()
-        return card
+            stage.addView(wallpaper, FrameLayout.LayoutParams(-1, -1))
+            stage.addView(blurClip, FrameLayout.LayoutParams(-1, -1))
+            stage.addView(scrim, FrameLayout.LayoutParams(-1, dpToPx(36), android.view.Gravity.TOP))
+            stage.addView(
+                badge,
+                FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM or android.view.Gravity.START).apply {
+                    leftMargin = dpToPx(10)
+                    bottomMargin = dpToPx(8)
+                }
+            )
+            stage.setTag(R.id.tvStatusBarOverlayState, { r: Float ->
+                scrimCornerPx = r
+                blurClip.invalidateOutline()
+            })
+
+            bodyHolder.addView(stage)
+            statusPreviewStage = stage
+            statusPreviewWallpaper = wallpaper
+            statusPreviewBlurClip = blurClip
+            statusPreviewBlurImage = blurImage
+            statusPreviewScrim = scrim
+            statusPreviewTint = tintView
+            statusPreviewText = statusIndicators
+            statusPreviewClock = statusClock
+            statusPreviewIndicators = statusIndicators
+            statusPreviewDivider = divider
+            statusPreviewBadge = badge
+        }
     }
 
-    /** Uses the current system wallpaper and real installed launcher app icons.
-     * Android does not expose the launcher's private dock order/positions to ordinary apps.
-     */
-    private fun refreshDockPreviewWallpaperAndIcons() {
-        val wallpaper = dockPreviewWallpaper ?: return
-        runCatching { WallpaperManager.getInstance(this).drawable }.onSuccess { drawable ->
-            if (drawable != null) {
-                val current = drawable.constantState?.newDrawable(resources)?.mutate() ?: drawable
-                wallpaper.background = current
-                statusPreviewWallpaper?.background =
-                    drawable.constantState?.newDrawable(resources)?.mutate() ?: drawable
+    private fun addDockPreviewCard(container: ViewGroup): View {
+        return newPreviewCard(
+            container,
+            "Live home-screen dock preview",
+            "Blur, tint, height, offset, margins, corners and icon layering update live as you slide."
+        ) { bodyHolder ->
+            val stage = FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(-1, dpToPx(126))
+                clipChildren = true
+                clipToPadding = true
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, dpToPx(18).toFloat())
+                    }
+                }
             }
+            val wallpaper = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+            }
+            var dockCornerPx = dpToPx(20).toFloat()
+            val pill = View(this)
+            val blurClip = FrameLayout(this).apply {
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) {
+                        if (pill.width > 0 && pill.height > 0) {
+                            outline.setRoundRect(
+                                pill.left,
+                                pill.top,
+                                pill.right,
+                                pill.bottom,
+                                dockCornerPx.coerceIn(0f, minOf(pill.width, pill.height) / 2f)
+                            )
+                        } else {
+                            outline.setEmpty()
+                        }
+                    }
+                }
+            }
+            pill.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                blurClip.invalidateOutline()
+            }
+            val blurImage = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+            }
+            blurClip.addView(blurImage, FrameLayout.LayoutParams(-1, -1))
+
+            val topLabel = TextView(this).apply {
+                text = "HOME WALLPAPER"
+                textSize = 10.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                tag = "keep_text_color"
+                setPadding(dpToPx(9), dpToPx(3), dpToPx(9), dpToPx(3))
+                background = GradientDrawable().apply {
+                    cornerRadius = dpToPx(99).toFloat()
+                    setColor(0x78000000)
+                }
+            }
+            val icons = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER
+            }
+
+            stage.addView(wallpaper, FrameLayout.LayoutParams(-1, -1))
+            stage.addView(blurClip, FrameLayout.LayoutParams(-1, -1))
+            stage.addView(pill)
+            stage.addView(icons)
+            stage.addView(
+                topLabel,
+                FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP or android.view.Gravity.START).apply {
+                    leftMargin = dpToPx(10)
+                    topMargin = dpToPx(8)
+                }
+            )
+            stage.setTag(R.id.tvDockOverlayState, { r: Float ->
+                dockCornerPx = r
+                blurClip.invalidateOutline()
+            })
+
+            bodyHolder.addView(stage)
+            dockPreviewStage = stage
+            dockPreviewWallpaper = wallpaper
+            dockPreviewBlurClip = blurClip
+            dockPreviewBlurImage = blurImage
+            dockPreviewPill = pill
+            dockPreviewIcons = icons
+            dockPreviewStatus = topLabel
+            refreshDockPreviewWallpaperAndIcons()
         }
+    }
+
+    /** Loads the user's picked wallpaper (or system/ambient artwork) plus real installed app icons. */
+    private fun refreshDockPreviewWallpaperAndIcons() {
+        val bmp = getOrLoadPreviewWallpaperBitmap()
+        dockPreviewWallpaper?.setImageBitmap(bmp)
+        statusPreviewWallpaper?.setImageBitmap(bmp)
+        // Force blur cache refresh if source bitmap changed
+        cachedDockBlurRadius = -1
+        cachedStatusBlurRadius = -1
         updateStatusBarPreviewIndicators()
+
         val row = dockPreviewIcons ?: return
         row.removeAllViews()
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -1633,16 +1884,10 @@ class MainActivity : AppCompatActivity() {
                 setImageDrawable(icon)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = info.loadLabel(packageManager).toString()
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(0x22FFFFFF)
-                    setStroke(dpToPx(1), 0x44FFFFFF)
-                }
-                setPadding(dpToPx(4), dpToPx(4), dpToPx(4), dpToPx(4))
                 elevation = dpToPx(3).toFloat()
-            }, LinearLayout.LayoutParams(dpToPx(38), dpToPx(38)).apply {
-                marginStart = dpToPx(5)
-                marginEnd = dpToPx(5)
+            }, LinearLayout.LayoutParams(dpToPx(34), dpToPx(34)).apply {
+                marginStart = dpToPx(6)
+                marginEnd = dpToPx(6)
             })
         }
     }
@@ -1656,8 +1901,8 @@ class MainActivity : AppCompatActivity() {
         }.getOrNull()
         val networkLabel = when {
             capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi"
-            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "Cell"
-            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "Ethernet"
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "5G"
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "LAN"
             else -> "Offline"
         }
         val battery = runCatching {
@@ -1671,7 +1916,7 @@ class MainActivity : AppCompatActivity() {
             android.os.BatteryManager.BATTERY_STATUS_FULL
         )
         indicators.text = buildString {
-            append(if (networkLabel == "Wi-Fi") "◉ " else if (networkLabel == "Cell") "▮ " else "○ ")
+            append(if (networkLabel == "Wi-Fi") "◉ " else if (networkLabel == "5G") "▮ " else "○ ")
             append(networkLabel)
             append("   ")
             append(if (charging) "⚡ " else "▰ ")
@@ -1679,111 +1924,130 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun addDisplayPreviewCard(page: LinearLayout) {
-        val card = newPreviewCard(
-            page, "Live display & typography preview",
-            "Font scale and weight update this sample as you move their sliders. DPI is shown below."
-        )
-        val sample = TextView(this).apply {
-            text = "Aa  Bb  123\nThe quick brown fox jumps over the lazy dog"
-            textSize = 18f
-            setPadding(dpToPx(16), dpToPx(18), dpToPx(16), dpToPx(18))
-            setTextColor(com.google.android.material.color.MaterialColors.getColor(
-                this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE
-            ))
-            background = GradientDrawable().apply {
-                setColor(com.google.android.material.color.MaterialColors.getColor(
-                    this@MainActivity, com.google.android.material.R.attr.colorSurfaceVariant, Color.DKGRAY
-                ))
-                cornerRadius = dpToPx(16).toFloat()
+    private fun addDisplayPreviewCard(container: ViewGroup): View {
+        return newPreviewCard(
+            container,
+            "Live display & typography preview",
+            "Font scale and weight update this sample as you move their sliders."
+        ) { bodyHolder ->
+            val sample = TextView(this).apply {
+                text = "Aa  Bb  123 • ColorOS 17\nThe quick brown fox jumps over the lazy dog"
+                textSize = 17f
+                setPadding(dpToPx(14), dpToPx(14), dpToPx(14), dpToPx(14))
             }
-        }
-        val meta = TextView(this).apply {
-            textSize = 11f
-            setPadding(0, dpToPx(8), 0, 0)
-            setTextColor(com.google.android.material.color.MaterialColors.getColor(
-                this@MainActivity, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.LTGRAY
-            ))
-        }
-        card.addView(sample)
-        card.addView(meta)
-        displayPreviewSample = sample
-        displayPreviewMeta = meta
-    }
-
-    private fun applyPreviewBlur(view: View?, radius: Int) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            view?.setRenderEffect(
-                if (radius <= 0) null else RenderEffect.createBlurEffect(
-                    (radius / 8f).coerceIn(0.5f, 18f),
-                    (radius / 8f).coerceIn(0.5f, 18f),
-                    Shader.TileMode.CLAMP
-                )
-            )
+            themedInnerBoxes += sample
+            val meta = TextView(this).apply {
+                textSize = 11.5f
+                alpha = 0.8f
+                setPadding(0, dpToPx(6), 0, 0)
+            }
+            bodyHolder.addView(sample)
+            bodyHolder.addView(meta)
+            displayPreviewSample = sample
+            displayPreviewMeta = meta
         }
     }
 
+    @Suppress("UNCHECKED_CAST")
     private fun syncStatusBarPreview() {
         val scrim = statusPreviewScrim ?: return
         val cfg = StatusBarOverlayPrefs.load(this)
         val base = StatusBarOverlayPrefs.resolveBaseColor(this, cfg.style)
         val alpha = (cfg.opacityPercent / 90f * 255f).roundToInt().coerceIn(0, 255)
         val top = Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base))
-        val bottomAlpha = (alpha * 0.78f).roundToInt()
+        val bottomAlpha = if (cfg.style == StatusBarStyle.GRADIENT_FADE) 0 else (alpha * 0.78f).roundToInt()
         val bottom = Color.argb(bottomAlpha, Color.red(base), Color.green(base), Color.blue(base))
-        val radius = dpToPx(cfg.bottomCornerRadiusDp).toFloat()
-        scrim.background = GradientDrawable(
+        val radius = dpToPx((cfg.bottomCornerRadiusDp * 0.75f).roundToInt()).toFloat()
+
+        statusPreviewTint?.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)
         ).apply {
             cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, radius, radius, radius, radius)
         }
-        scrim.layoutParams = (scrim.layoutParams ?: FrameLayout.LayoutParams(-1, dpToPx(46))).apply {
-            height = dpToPx((46 + cfg.heightOffsetDp).coerceIn(30, 100))
+        val heightDp = (34f + cfg.heightOffsetDp * 0.22f).roundToInt().coerceIn(22, 82)
+        scrim.layoutParams = FrameLayout.LayoutParams(-1, dpToPx(heightDp), android.view.Gravity.TOP)
+
+        val src = getOrLoadPreviewWallpaperBitmap()
+        if (cfg.blurRadius != cachedStatusBlurRadius) {
+            statusPreviewBlurImage?.setImageDrawable(null)
+            cachedStatusBlurBitmap?.let { if (!it.isRecycled) it.recycle() }
+            cachedStatusBlurBitmap = WallpaperBlurRenderer.createBlurredPreviewBitmap(src, cfg.blurRadius)
+            cachedStatusBlurRadius = cfg.blurRadius
         }
-        statusPreviewClock?.setTextColor(
-            if (cfg.style == StatusBarStyle.FROSTED_LIGHT) Color.DKGRAY else Color.WHITE
-        )
-        statusPreviewText?.setTextColor(
-            if (cfg.style == StatusBarStyle.FROSTED_LIGHT) Color.DKGRAY else Color.WHITE
-        )
+        statusPreviewBlurImage?.setImageBitmap(cachedStatusBlurBitmap)
+        statusPreviewBlurClip?.visibility = if (cfg.blurRadius > 0) View.VISIBLE else View.GONE
+
+        (statusPreviewStage?.getTag(R.id.tvStatusBarOverlayState) as? (Float) -> Unit)?.invoke(radius)
+        statusPreviewBlurClip?.invalidateOutline()
+
+        val textColor = if (cfg.style == StatusBarStyle.FROSTED_LIGHT) Color.DKGRAY else Color.WHITE
+        statusPreviewClock?.setTextColor(textColor)
+        statusPreviewText?.setTextColor(textColor)
         statusPreviewDivider?.apply {
             visibility = if (cfg.bottomDivider) View.VISIBLE else View.GONE
-            setBackgroundColor(Color.argb(100, 255, 255, 255))
+            setBackgroundColor(if (cfg.style == StatusBarStyle.FROSTED_LIGHT) Color.argb(85, 0, 0, 0) else Color.argb(110, 255, 255, 255))
         }
-        scrim.alpha = if (cfg.enabled) 1f else 0.72f
-        applyPreviewBlur(statusPreviewWallpaper, cfg.blurRadius)
+        val statePrefix = if (cfg.enabled) "ON" else "OFF (Preview)"
+        statusPreviewBadge?.text = "$statePrefix  •  ${cfg.style.label}  •  ${cfg.blurRadius}px  •  ${cfg.opacityPercent}%"
+        scrim.alpha = if (cfg.enabled) 1f else 0.78f
     }
 
+    @Suppress("UNCHECKED_CAST")
     private fun syncDockPreview() {
         val pill = dockPreviewPill ?: return
         val cfg = LauncherDockPrefs.load(this)
         val colors = LauncherDockPrefs.resolveGradientColors(this, cfg.style, cfg.opacityPercent)
+        val cornerPx = dpToPx((cfg.cornerRadiusDp * 0.65f).roundToInt().coerceIn(0, 44)).toFloat()
         pill.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors).apply {
-            cornerRadius = dpToPx(cfg.cornerRadiusDp).toFloat()
+            cornerRadius = cornerPx
             if (cfg.glassBorder) setStroke(dpToPx(1), LauncherDockPrefs.resolveBorderColor(cfg.style))
         }
-        val margin = dpToPx((12 + cfg.horizontalMarginDp).coerceIn(0, 84))
-        // Keep the dock preview compact like the status-bar preview while still
-        // reflecting the user's configured dock size and offset proportionally.
-        val height = dpToPx((cfg.heightDp * 0.5f).roundToInt().coerceIn(40, 46))
-        val bottom = dpToPx(((10 + cfg.bottomOffsetDp / 3) * 0.2f).roundToInt().coerceIn(2, 9))
-        pill.layoutParams = FrameLayout.LayoutParams(-1, height, android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply {
+        val margin = dpToPx((cfg.horizontalMarginDp * 0.40f).roundToInt().coerceIn(0, 72))
+        val height = dpToPx((cfg.heightDp * 0.48f).roundToInt().coerceIn(22, 92))
+        val bottom = dpToPx((10f + cfg.bottomOffsetDp * 0.18f).roundToInt().coerceIn(0, 48))
+
+        pill.layoutParams = FrameLayout.LayoutParams(
+            -1,
+            height,
+            android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+        ).apply {
             leftMargin = margin
             rightMargin = margin
             bottomMargin = bottom
         }
-        pill.alpha = if (cfg.enabled) 1f else 0.86f
+        pill.alpha = if (cfg.enabled) 1f else 0.72f
+
+        val src = getOrLoadPreviewWallpaperBitmap()
+        if (cfg.blurRadius != cachedDockBlurRadius) {
+            dockPreviewBlurImage?.setImageDrawable(null)
+            cachedDockBlurBitmap?.let { if (!it.isRecycled) it.recycle() }
+            cachedDockBlurBitmap = WallpaperBlurRenderer.createBlurredPreviewBitmap(src, cfg.blurRadius)
+            cachedDockBlurRadius = cfg.blurRadius
+        }
+        dockPreviewBlurImage?.setImageBitmap(cachedDockBlurBitmap)
+        dockPreviewBlurClip?.visibility = if (cfg.blurRadius > 0) View.VISIBLE else View.GONE
+        dockPreviewBlurClip?.alpha = if (cfg.enabled) 1f else 0.72f
+
         val icons = dockPreviewIcons
-        icons?.layoutParams = FrameLayout.LayoutParams(-1, height, android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply {
+        icons?.layoutParams = FrameLayout.LayoutParams(
+            -1,
+            height,
+            android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+        ).apply {
             leftMargin = margin
             rightMargin = margin
             bottomMargin = bottom
         }
-        icons?.translationZ = dpToPx(if (cfg.iconsForeground) 12 else 0).toFloat()
-        pill.translationZ = dpToPx(if (cfg.iconsForeground) 2 else 6).toFloat()
-        dockPreviewWallpaper?.clipToOutline = true
-        dockPreviewStatus?.text = "${cfg.style.label}  •  ${cfg.blurRadius}px blur  •  ${cfg.opacityPercent}% tint"
-        applyPreviewBlur(dockPreviewWallpaper, cfg.blurRadius)
+        val iconsAbove = cfg.iconsForeground || cfg.renderMode == DockRenderMode.WALLPAPER
+        dockPreviewBlurClip?.translationZ = dpToPx(1).toFloat()
+        pill.translationZ = dpToPx(if (iconsAbove) 2 else 6).toFloat()
+        icons?.translationZ = dpToPx(if (iconsAbove) 8 else 3).toFloat()
+        icons?.alpha = if (iconsAbove) 1f else 0.85f
+
+        (dockPreviewStage?.getTag(R.id.tvDockOverlayState) as? (Float) -> Unit)?.invoke(cornerPx)
+        dockPreviewBlurClip?.invalidateOutline()
+        val statePrefix = if (cfg.enabled) "ON" else "OFF (Preview)"
+        dockPreviewStatus?.text = "$statePrefix  •  ${cfg.style.label}  •  ${cfg.blurRadius}px  •  ${cfg.opacityPercent}%"
     }
 
     private fun syncDisplayPreview() {
@@ -1791,7 +2055,7 @@ class MainActivity : AppCompatActivity() {
         val scale = if (::sliderFontScale.isInitialized) sliderFontScale.value / 100f else 1f
         val weight = if (::sliderFontWeight.isInitialized) sliderFontWeight.value.roundToInt() else 0
         val dpi = if (::sliderDpi.isInitialized) sliderDpi.value.roundToInt() else resources.displayMetrics.densityDpi
-        sample.textSize = (18f * scale).coerceIn(12f, 34f)
+        sample.textSize = (17f * scale).coerceIn(11f, 32f)
         sample.typeface = Typeface.create(
             tvFontPreviewSample.typeface ?: Typeface.DEFAULT,
             if (weight > 100) Typeface.BOLD else Typeface.NORMAL
@@ -1803,8 +2067,7 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).getString("feature_option_mode_v2", "dropdown") ?: "dropdown"
 
     /**
-     * Adds a per-setting selector presentation without replacing the original ChipGroups.
-     * Existing chip click listeners and selection logic remain the single source of truth.
+     * Adds a per-setting UltraMx themed dropdown / stepper presentation without replacing the original ChipGroups.
      */
     private fun setupFeatureOptionSelectors() {
         optionSelectors.clear()
@@ -1825,37 +2088,28 @@ class MainActivity : AppCompatActivity() {
             val selectorRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(dpToPx(8), dpToPx(4), dpToPx(8), dpToPx(4))
-                background = GradientDrawable().apply {
-                    setColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorSurfaceContainer, Color.DKGRAY))
-                    cornerRadius = dpToPx(14).toFloat()
-                    setStroke(dpToPx(1), com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY))
-                }
                 visibility = View.GONE
             }
-            val spinner = Spinner(this).apply {
-                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options.map { it.text.toString() })
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            }
+            val checkedIndex = options.indexOfFirst { it.id == group.checkedChipId }.takeIf { it >= 0 } ?: 0
             val title = TextView(this).apply {
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE))
                 layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
                 maxLines = 1
             }
             fun navButton(symbol: String, description: String) = MaterialButton(this).apply {
                 text = symbol
                 textSize = 21f
-                minWidth = dpToPx(42); minimumWidth = dpToPx(42)
+                minWidth = dpToPx(42)
+                minimumWidth = dpToPx(42)
                 setPadding(0, 0, 0, 0)
                 cornerRadius = dpToPx(12)
                 contentDescription = description
             }
             val previous = navButton("‹", "Previous option")
             val next = navButton("›", "Next option")
-            val checkedIndex = options.indexOfFirst { it.id == group.checkedChipId }.takeIf { it >= 0 } ?: 0
-            val selector = OptionSelector(group, wrapper, selectorRow, spinner, title, previous, next, checkedIndex)
+
+            lateinit var selector: OptionSelector
             fun choose(index: Int) {
                 val safe = index.coerceIn(0, options.lastIndex)
                 selector.selectedIndex = safe
@@ -1863,11 +2117,22 @@ class MainActivity : AppCompatActivity() {
                 title.text = options[safe].text
                 previous.isEnabled = safe > 0
                 next.isEnabled = safe < options.lastIndex
-                if (spinner.selectedItemPosition != safe) spinner.setSelection(safe, false)
+                selector.dropdown.setSelectedIndex(safe)
             }
+
+            val dropdown = ThemeEngine.createThemedDropdownButton(
+                context = this,
+                items = options.map { it.text.toString() },
+                initialIndex = checkedIndex
+            ) { position ->
+                if (selector.selectedIndex != position) choose(position)
+            }
+            selector = OptionSelector(group, options, wrapper, selectorRow, dropdown, title, previous, next, checkedIndex)
+
             previous.setOnClickListener { choose(selector.selectedIndex - 1) }
             next.setOnClickListener { choose(selector.selectedIndex + 1) }
-            selectorRow.addView(spinner)
+
+            selectorRow.addView(dropdown.root, LinearLayout.LayoutParams(-1, -2))
             selectorRow.addView(title)
             selectorRow.addView(previous, LinearLayout.LayoutParams(dpToPx(42), dpToPx(42)).apply { marginStart = dpToPx(6) })
             selectorRow.addView(next, LinearLayout.LayoutParams(dpToPx(42), dpToPx(42)).apply { marginStart = dpToPx(6) })
@@ -1876,19 +2141,25 @@ class MainActivity : AppCompatActivity() {
             wrapper.addView(selectorRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpToPx(4) })
             parent.addView(wrapper, originalIndex, ViewGroup.LayoutParams(-1, -2))
             optionSelectors += selector
-            spinner.setSelection(checkedIndex, false)
-            spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
-                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    if (getFeatureOptionMode() == "dropdown" && selector.selectedIndex != position) choose(position)
-                }
-            }
-            // Initialize the displayed value without triggering a feature action.
+
             title.text = options[checkedIndex].text
             previous.isEnabled = checkedIndex > 0
             next.isEnabled = checkedIndex < options.lastIndex
         }
         updateFeatureOptionMode()
+    }
+
+    private fun syncOptionSelectorsFromChips() {
+        optionSelectors.forEach { selector ->
+            val idx = selector.options.indexOfFirst { it.id == selector.group.checkedChipId }
+            if (idx >= 0) {
+                selector.selectedIndex = idx
+                selector.dropdown.setSelectedIndex(idx)
+                selector.title.text = selector.options[idx].text
+                selector.previous.isEnabled = idx > 0
+                selector.next.isEnabled = idx < selector.options.lastIndex
+            }
+        }
     }
 
     private fun updateFeatureOptionMode() {
@@ -1897,7 +2168,7 @@ class MainActivity : AppCompatActivity() {
                 selector.group.visibility = View.GONE
                 selector.wrapper.visibility = View.VISIBLE
                 selector.selectorRow.visibility = View.VISIBLE
-                selector.spinner.visibility = View.VISIBLE
+                selector.dropdown.root.visibility = View.VISIBLE
                 selector.title.visibility = View.GONE
                 selector.previous.visibility = View.GONE
                 selector.next.visibility = View.GONE
@@ -1906,7 +2177,7 @@ class MainActivity : AppCompatActivity() {
                 selector.group.visibility = View.GONE
                 selector.wrapper.visibility = View.VISIBLE
                 selector.selectorRow.visibility = View.VISIBLE
-                selector.spinner.visibility = View.GONE
+                selector.dropdown.root.visibility = View.GONE
                 selector.title.visibility = View.VISIBLE
                 selector.previous.visibility = View.VISIBLE
                 selector.next.visibility = View.VISIBLE
@@ -1923,7 +2194,6 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).getString("feature_navigation_mode", "tabs") ?: "tabs"
 
     private fun setupFeatureNavigation() {
-        // Restore the original bottom tabs for users who were on the old default page mode.
         val navigationPrefs = getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE)
         if (!navigationPrefs.getBoolean("feature_navigation_tabs_restored", false)) {
             if (navigationPrefs.getString("feature_navigation_mode", "page") == "page") {
@@ -1935,60 +2205,57 @@ class MainActivity : AppCompatActivity() {
         featureNavigationBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
-            setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6))
-            background = GradientDrawable().apply {
-                setColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorSurfaceContainer, Color.DKGRAY))
-                cornerRadius = dpToPx(18).toFloat()
-                setStroke(dpToPx(1), com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY))
-            }
-            layoutParams = LinearLayout.LayoutParams(-1, dpToPx(58)).apply {
-                leftMargin = dpToPx(16); rightMargin = dpToPx(16); topMargin = dpToPx(4); bottomMargin = dpToPx(8)
+            setPadding(dpToPx(12), dpToPx(8), dpToPx(12), dpToPx(8))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                leftMargin = dpToPx(16)
+                rightMargin = dpToPx(16)
+                topMargin = dpToPx(4)
+                bottomMargin = dpToPx(8)
             }
         }
         featureNavigationTitle = TextView(this).apply {
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE))
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
-        featureNavigationSpinner = Spinner(this).apply {
-            val labels = listOf("Status bar", "Dock", "Display", "About")
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, labels)
-            setSelection(0, false)
-            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
-                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                    if (getFeatureNavigationMode() == "dropdown") showFeaturePage(position)
-                }
-            }
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        val sectionLabels = listOf("Status bar", "Dock", "Display", "About")
+        val navDropdown = ThemeEngine.createThemedDropdownButton(
+            context = this,
+            items = sectionLabels,
+            initialIndex = selectedFeaturePage
+        ) { position ->
+            if (getFeatureNavigationMode() == "dropdown") showFeaturePage(position)
         }
+        featureNavigationDropdown = navDropdown
+
         featurePreviousButton = MaterialButton(this).apply {
             cornerRadius = dpToPx(14)
             strokeWidth = dpToPx(1)
-            strokeColor = android.content.res.ColorStateList.valueOf(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOutline, Color.GRAY))
-            backgroundTintList = android.content.res.ColorStateList.valueOf(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorSurface, Color.DKGRAY))
-            setTextColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE))
             text = "‹"
-            textSize = 24f
-            minWidth = dpToPx(44); minimumWidth = dpToPx(44)
+            textSize = 22f
+            minWidth = dpToPx(44)
+            minimumWidth = dpToPx(44)
             setPadding(0, 0, 0, 0)
             contentDescription = "Previous section"
             setOnClickListener { showFeaturePage((selectedFeaturePage - 1).coerceAtLeast(0)) }
         }
-        featureNextButton = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+        featureNextButton = MaterialButton(this).apply {
+            cornerRadius = dpToPx(14)
+            strokeWidth = dpToPx(1)
             text = "›"
-            textSize = 24f
-            minWidth = dpToPx(44); minimumWidth = dpToPx(44)
+            textSize = 22f
+            minWidth = dpToPx(44)
+            minimumWidth = dpToPx(44)
             setPadding(0, 0, 0, 0)
             contentDescription = "Next section"
             setOnClickListener { showFeaturePage((selectedFeaturePage + 1).coerceAtMost(3)) }
         }
         featureNavigationBar.addView(featureNavigationTitle)
-        featureNavigationBar.addView(featureNavigationSpinner)
-        featureNavigationBar.addView(featurePreviousButton)
-        featureNavigationBar.addView(featureNextButton)
-        host.addView(featureNavigationBar, host.indexOfChild(scrollView))
+        featureNavigationBar.addView(navDropdown.root, LinearLayout.LayoutParams(0, -2, 1f))
+        featureNavigationBar.addView(featurePreviousButton, LinearLayout.LayoutParams(dpToPx(44), dpToPx(42)).apply { marginStart = dpToPx(6) })
+        featureNavigationBar.addView(featureNextButton, LinearLayout.LayoutParams(dpToPx(44), dpToPx(42)).apply { marginStart = dpToPx(6) })
+        val insertIndex = if (::livePreviewHost.isInitialized) host.indexOfChild(livePreviewHost) else host.indexOfChild(scrollView)
+        host.addView(featureNavigationBar, insertIndex.coerceAtLeast(0))
         bottomNavigation.visibility = View.GONE
         updateFeatureNavigationMode()
     }
@@ -2000,7 +2267,7 @@ class MainActivity : AppCompatActivity() {
         bottomNavigation.visibility = if (tabs) View.VISIBLE else View.GONE
         val dropdown = mode == "dropdown"
         featureNavigationTitle.visibility = if (dropdown) View.GONE else View.VISIBLE
-        featureNavigationSpinner.visibility = if (dropdown) View.VISIBLE else View.GONE
+        featureNavigationDropdown?.root?.visibility = if (dropdown) View.VISIBLE else View.GONE
         featurePreviousButton.visibility = if (dropdown) View.GONE else View.VISIBLE
         featureNextButton.visibility = if (dropdown) View.GONE else View.VISIBLE
         featurePreviousButton.isEnabled = selectedFeaturePage > 0
@@ -2014,11 +2281,25 @@ class MainActivity : AppCompatActivity() {
         pageDock.visibility = if (selectedFeaturePage == 1) View.VISIBLE else View.GONE
         pageDisplay.visibility = if (selectedFeaturePage == 2) View.VISIBLE else View.GONE
         pageAbout.visibility = if (selectedFeaturePage == 3) View.VISIBLE else View.GONE
+
+        if (::livePreviewHost.isInitialized) {
+            livePreviewHost.visibility = if (selectedFeaturePage == 3) View.GONE else View.VISIBLE
+            statusPreviewCard?.visibility = if (selectedFeaturePage == 0) View.VISIBLE else View.GONE
+            dockPreviewCard?.visibility = if (selectedFeaturePage == 1) View.VISIBLE else View.GONE
+            displayPreviewCard?.visibility = if (selectedFeaturePage == 2) View.VISIBLE else View.GONE
+            listOfNotNull(statusPreviewCard, dockPreviewCard, displayPreviewCard).forEach { card ->
+                (card.getTag(R.id.rootContainer) as? Runnable)?.run()
+            }
+        }
+        when (selectedFeaturePage) {
+            0 -> syncStatusBarPreview()
+            1 -> syncDockPreview()
+            2 -> syncDisplayPreview()
+        }
+
         if (::featureNavigationBar.isInitialized) {
             updateFeatureNavigationMode()
-            if (getFeatureNavigationMode() == "dropdown" && featureNavigationSpinner.selectedItemPosition != selectedFeaturePage) {
-                featureNavigationSpinner.setSelection(selectedFeaturePage, false)
-            }
+            featureNavigationDropdown?.setSelectedIndex(selectedFeaturePage)
         }
         scrollView.smoothScrollTo(0, 0)
     }
@@ -2034,76 +2315,160 @@ class MainActivity : AppCompatActivity() {
     private fun showPreviewDialog() {
         val dock = LauncherDockPrefs.load(this)
         val status = StatusBarOverlayPrefs.load(this)
-        val density = resources.displayMetrics.density
+        val palette = ThemeEngine.resolvePalette(this)
         val previewRoot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpToPx(18), dpToPx(12), dpToPx(18), dpToPx(12))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(android.graphics.Color.rgb(24, 29, 40))
-                cornerRadius = dpToPx(24).toFloat()
+            setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12))
+        }
+        val phoneStage = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, dpToPx(360))
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dpToPx(22).toFloat())
+                }
             }
         }
-        val statusPreview = TextView(this).apply {
-            text = "9:41     ● ● ●                              5G  100%"
-            textSize = 11f
-            setTextColor(android.graphics.Color.WHITE)
-            setPadding(dpToPx(10), dpToPx(12), dpToPx(10), dpToPx(12))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(StatusBarOverlayPrefs.resolveBaseColor(this@MainActivity, status.style))
-                cornerRadius = dpToPx(12).toFloat()
+        val wpBitmap = getOrLoadPreviewWallpaperBitmap()
+        val wpImage = ImageView(this).apply {
+            setImageBitmap(wpBitmap)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+        }
+        phoneStage.addView(wpImage, FrameLayout.LayoutParams(-1, -1))
+
+        // Top Status Bar Blur + Tint preview
+        val sbHeight = dpToPx((38f + status.heightOffsetDp * 0.25f).roundToInt().coerceIn(24, 90))
+        val sbCorner = dpToPx((status.bottomCornerRadiusDp * 0.8f).roundToInt()).toFloat()
+        val sbClip = FrameLayout(this).apply {
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, -sbCorner.roundToInt(), view.width, sbHeight, sbCorner)
+                }
             }
         }
-        val wallpaperArea = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = android.view.Gravity.CENTER
-            minimumHeight = dpToPx(250)
-            setPadding(dpToPx(12), dpToPx(20), dpToPx(12), dpToPx(20))
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    android.graphics.Color.rgb(35, 53, 82),
-                    android.graphics.Color.rgb(76, 49, 83),
-                    android.graphics.Color.rgb(30, 65, 78)
-                )
-            ).apply { cornerRadius = dpToPx(18).toFloat() }
+        if (status.blurRadius > 0) {
+            sbClip.addView(ImageView(this).apply {
+                setImageBitmap(WallpaperBlurRenderer.createBlurredPreviewBitmap(wpBitmap, status.blurRadius))
+                scaleType = ImageView.ScaleType.CENTER_CROP
+            }, FrameLayout.LayoutParams(-1, -1))
         }
-        val previewLabel = TextView(this).apply {
-            text = "Launcher preview\n\nYour icons and widgets appear here"
-            gravity = android.view.Gravity.CENTER
-            textSize = 14f
-            setTextColor(android.graphics.Color.WHITE)
+        val sbBase = StatusBarOverlayPrefs.resolveBaseColor(this, status.style)
+        val sbAlpha = (status.opacityPercent / 90f * 255f).roundToInt().coerceIn(0, 255)
+        val sbTop = Color.argb(sbAlpha, Color.red(sbBase), Color.green(sbBase), Color.blue(sbBase))
+        val sbBot = Color.argb(if (status.style == StatusBarStyle.GRADIENT_FADE) 0 else (sbAlpha * 0.78f).roundToInt(), Color.red(sbBase), Color.green(sbBase), Color.blue(sbBase))
+        val sbTint = FrameLayout(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(sbTop, sbBot)).apply {
+                cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, sbCorner, sbCorner, sbCorner, sbCorner)
+            }
+            setPadding(dpToPx(14), dpToPx(6), dpToPx(14), dpToPx(6))
         }
-        val dockPreview = TextView(this).apply {
-            text = "●       ●       ●       ●       ●"
+        val sbTextColor = if (status.style == StatusBarStyle.FROSTED_LIGHT) Color.DKGRAY else Color.WHITE
+        val sbRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        sbRow.addView(TextClock(this).apply {
+            format12Hour = "h:mm"; format24Hour = "HH:mm"; textSize = 12f; setTextColor(sbTextColor); setTypeface(typeface, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        })
+        sbRow.addView(TextView(this).apply {
+            text = statusPreviewIndicators?.text ?: "5G • 100%"
+            textSize = 10.5f; setTextColor(sbTextColor); setTypeface(typeface, Typeface.BOLD)
+        })
+        sbTint.addView(sbRow, FrameLayout.LayoutParams(-1, -1))
+        if (status.bottomDivider) {
+            sbTint.addView(View(this).apply {
+                setBackgroundColor(if (status.style == StatusBarStyle.FROSTED_LIGHT) Color.argb(90, 0, 0, 0) else Color.argb(115, 255, 255, 255))
+            }, FrameLayout.LayoutParams(-1, dpToPx(1), android.view.Gravity.BOTTOM))
+        }
+        phoneStage.addView(sbClip, FrameLayout.LayoutParams(-1, -1))
+        phoneStage.addView(sbTint, FrameLayout.LayoutParams(-1, sbHeight, android.view.Gravity.TOP))
+
+        // Center home hint
+        phoneStage.addView(TextView(this).apply {
+            text = "Home Screen Mockup\n(Your real ColorOS icons sit above the blurred dock)"
             gravity = android.view.Gravity.CENTER
-            textSize = 18f
-            setTextColor(android.graphics.Color.WHITE)
-            setPadding(dpToPx(12), dpToPx(14), dpToPx(12), dpToPx(14))
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            textSize = 12.5f
+            setTextColor(Color.WHITE)
+            setShadowLayer(4f, 0f, 1f, Color.BLACK)
+        }, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER))
+
+        // Bottom Dock Blur + Tint + Icons preview
+        val dockH = dpToPx((dock.heightDp * 0.65f).roundToInt().coerceIn(28, 120))
+        val dockMargin = dpToPx((dock.horizontalMarginDp * 0.45f).roundToInt().coerceIn(0, 76))
+        val dockBottom = dpToPx((12f + dock.bottomOffsetDp * 0.25f).roundToInt().coerceIn(0, 64))
+        val dockCorner = dpToPx((dock.cornerRadiusDp * 0.72f).roundToInt().coerceIn(0, 48)).toFloat()
+
+        val dockPill = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
                 LauncherDockPrefs.resolveGradientColors(this@MainActivity, dock.style, dock.opacityPercent)
             ).apply {
-                cornerRadius = dock.cornerRadiusDp * density
+                cornerRadius = dockCorner
                 if (dock.glassBorder) setStroke(dpToPx(1), LauncherDockPrefs.resolveBorderColor(dock.style))
             }
         }
-        wallpaperArea.addView(previewLabel, LinearLayout.LayoutParams(-1, 0, 1f))
-        wallpaperArea.addView(dockPreview, LinearLayout.LayoutParams(-1, dpToPx(dock.heightDp.coerceIn(44, 110))))
+        val dockBlurClip = FrameLayout(this).apply {
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    if (dockPill.width > 0 && dockPill.height > 0) {
+                        outline.setRoundRect(
+                            dockPill.left, dockPill.top, dockPill.right, dockPill.bottom,
+                            dockCorner.coerceIn(0f, minOf(dockPill.width, dockPill.height) / 2f)
+                        )
+                    } else outline.setEmpty()
+                }
+            }
+        }
+        dockPill.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> dockBlurClip.invalidateOutline() }
+        if (dock.blurRadius > 0) {
+            dockBlurClip.addView(ImageView(this).apply {
+                setImageBitmap(WallpaperBlurRenderer.createBlurredPreviewBitmap(wpBitmap, dock.blurRadius))
+                scaleType = ImageView.ScaleType.CENTER_CROP
+            }, FrameLayout.LayoutParams(-1, -1))
+        }
+        phoneStage.addView(dockBlurClip, FrameLayout.LayoutParams(-1, -1))
+        phoneStage.addView(
+            dockPill,
+            FrameLayout.LayoutParams(-1, dockH, android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply {
+                leftMargin = dockMargin; rightMargin = dockMargin; bottomMargin = dockBottom
+            }
+        )
+        // Mirror dock icons
+        val modalIcons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            translationZ = dpToPx(8).toFloat()
+        }
+        dockPreviewIcons?.let { srcRow ->
+            for (i in 0 until srcRow.childCount) {
+                val srcImg = srcRow.getChildAt(i) as? ImageView ?: continue
+                modalIcons.addView(ImageView(this).apply {
+                    setImageDrawable(srcImg.drawable?.constantState?.newDrawable(resources)?.mutate() ?: srcImg.drawable)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }, LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)).apply {
+                    marginStart = dpToPx(7); marginEnd = dpToPx(7)
+                })
+            }
+        }
+        phoneStage.addView(
+            modalIcons,
+            FrameLayout.LayoutParams(-1, dockH, android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply {
+                leftMargin = dockMargin; rightMargin = dockMargin; bottomMargin = dockBottom
+            }
+        )
+
         val details = TextView(this).apply {
-            text = "Dock: ${dock.style.label} • ${dock.heightDp}dp • ${dock.opacityPercent}% opacity\n" +
-                "Status bar: ${status.style.label} • ${status.heightOffsetDp}dp offset\n" +
+            text = "Dock (${dock.renderMode.label}): ${dock.style.label} • ${dock.blurRadius}px blur • ${dock.opacityPercent}% • h=${dock.heightDp}dp\n" +
+                "Status bar: ${status.style.label} • ${status.blurRadius}px blur • ${status.opacityPercent}% • offset=${status.heightOffsetDp}dp\n" +
                 "DPI: ${resources.displayMetrics.densityDpi} • sw${resources.configuration.smallestScreenWidthDp}dp"
             textSize = 12f
-            setTextColor(android.graphics.Color.WHITE)
-            setPadding(0, dpToPx(14), 0, 0)
+            setTextColor(palette.textSecondary)
+            setPadding(0, dpToPx(12), 0, 0)
         }
-        previewRoot.addView(statusPreview)
-        previewRoot.addView(wallpaperArea, LinearLayout.LayoutParams(-1, dpToPx(330)).apply {
-            topMargin = dpToPx(10)
-        })
+        previewRoot.addView(phoneStage)
         previewRoot.addView(details)
         val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle("Live settings preview")
+            .setTitle("Live full-screen preview")
             .setView(ScrollView(this).apply { addView(previewRoot) })
             .setPositiveButton("Done", null)
             .create()
@@ -2255,23 +2620,20 @@ class MainActivity : AppCompatActivity() {
             text = "Connecting to GitHub..."
             textSize = 12f
         }
+        val palette = ThemeEngine.resolvePalette(this)
+        val progressBarHeight = ThemePaletteManager.getProgressThicknessDp(this)
         val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = false
             max = 100
             progress = 0
-            val track = GradientDrawable().apply { setColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorSurfaceVariant, 0x44777777)); cornerRadius = dpToPx(5).toFloat() }
-            val fill = GradientDrawable().apply { setColor(com.google.android.material.color.MaterialColors.getColor(this@MainActivity, com.google.android.material.R.attr.colorPrimary, Color.WHITE)); cornerRadius = dpToPx(5).toFloat() }
-            progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(track, android.graphics.drawable.ClipDrawable(fill, android.view.Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL))).apply { setId(0, android.R.id.background); setId(1, android.R.id.progress) }
+            progressDrawable = ThemeEngine.createProgressDrawable(
+                resources.displayMetrics.density,
+                progressBarHeight,
+                palette.primary,
+                androidx.core.graphics.ColorUtils.setAlphaComponent(palette.textSecondary, 56)
+            )
         }
         box.addView(statusText)
-        val progressBarHeight = if (ThemePaletteManager.getProgressBarStyle(this) == ProgressBarStyle.THICK) 16 else 8
-        val progressCornerRadius = dpToPx(if (progressBarHeight > 8) 8 else 5).toFloat()
-        (progressBar.progressDrawable as? android.graphics.drawable.LayerDrawable)?.let { drawable ->
-            (drawable.getDrawable(0) as? GradientDrawable)?.cornerRadius = progressCornerRadius
-            (drawable.getDrawable(1) as? android.graphics.drawable.ClipDrawable)?.drawable?.let { fill ->
-                (fill as? GradientDrawable)?.cornerRadius = progressCornerRadius
-            }
-        }
         box.addView(progressBar, LinearLayout.LayoutParams(-1, dpToPx(progressBarHeight)).apply { topMargin = dpToPx(12) })
 
         val progressDialog = MaterialAlertDialogBuilder(this)
@@ -2440,6 +2802,7 @@ class MainActivity : AppCompatActivity() {
         } finally {
             suppressDockEvents = false
         }
+        syncOptionSelectorsFromChips()
         syncDockPreview()
     }
 
@@ -2491,6 +2854,7 @@ class MainActivity : AppCompatActivity() {
         } finally {
             suppressStatusBarEvents = false
         }
+        syncOptionSelectorsFromChips()
         syncStatusBarPreview()
     }
 
@@ -2608,6 +2972,7 @@ class MainActivity : AppCompatActivity() {
                             break
                         }
                     }
+                    syncOptionSelectorsFromChips()
                 }
             }
             .onFailure { err ->

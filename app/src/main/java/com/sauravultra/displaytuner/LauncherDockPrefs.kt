@@ -196,15 +196,7 @@ object LauncherDockPrefs {
                 Color.argb(bottomAlpha, 235, 242, 250)
             )
             DockGlassStyle.ACCENT_GLASS -> {
-                val base = when (ThemePaletteManager.getSelectedAccent(context)) {
-                    AccentColor.RED -> Color.rgb(120, 18, 28)
-                    AccentColor.BLUE -> Color.rgb(10, 70, 170)
-                    AccentColor.PURPLE -> Color.rgb(109, 40, 217)
-                    AccentColor.GREEN -> Color.rgb(13, 148, 100)
-                    AccentColor.ORANGE -> Color.rgb(217, 119, 6)
-                    AccentColor.PINK -> Color.rgb(194, 24, 91)
-                    AccentColor.CYAN -> Color.rgb(0, 124, 145)
-                }
+                val base = ThemePaletteManager.resolveAccentScrimBaseColor(context)
                 intArrayOf(
                     Color.argb(topAlpha, Color.red(base), Color.green(base), Color.blue(base)),
                     Color.argb(bottomAlpha, Color.red(base), Color.green(base), Color.blue(base))
