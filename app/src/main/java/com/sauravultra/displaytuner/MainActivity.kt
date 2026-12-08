@@ -1219,7 +1219,7 @@ class MainActivity : AppCompatActivity() {
                 ThemePaletteManager.setSliderStyle(this, selectedSlider)
                 ThemePaletteManager.setProgressBarStyle(this, selectedProgressBar)
                 getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).edit().putString("feature_navigation_mode", selectedNavigationMode).apply()
-                getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).edit().putString("feature_option_mode", selectedOptionMode).apply()
+                getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).edit().putString("feature_option_mode_v2", selectedOptionMode).apply()
                 recreate()
             }
             .setNegativeButton("Cancel", null).create()
@@ -1740,7 +1740,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getFeatureOptionMode(): String =
-        getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).getString("feature_option_mode", "chips") ?: "chips"
+        getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).getString("feature_option_mode_v2", "dropdown") ?: "dropdown"
 
     /**
      * Adds a per-setting selector presentation without replacing the original ChipGroups.
