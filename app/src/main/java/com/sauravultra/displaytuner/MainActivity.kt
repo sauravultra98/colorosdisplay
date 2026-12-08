@@ -85,6 +85,7 @@ class MainActivity : AppCompatActivity() {
     private data class OptionSelector(
         val group: ChipGroup,
         val wrapper: LinearLayout,
+        val selectorRow: LinearLayout,
         val spinner: Spinner,
         val title: TextView,
         val previous: MaterialButton,
@@ -1698,6 +1699,10 @@ class MainActivity : AppCompatActivity() {
             val parent = group.parent as? ViewGroup ?: return@forEach
             val originalIndex = parent.indexOfChild(group)
             val wrapper = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = ViewGroup.LayoutParams(-1, -2)
+            }
+            val selectorRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 setPadding(dpToPx(8), dpToPx(4), dpToPx(8), dpToPx(4))
@@ -1730,7 +1735,7 @@ class MainActivity : AppCompatActivity() {
             val previous = navButton("‹", "Previous option")
             val next = navButton("›", "Next option")
             val checkedIndex = options.indexOfFirst { it.id == group.checkedChipId }.takeIf { it >= 0 } ?: 0
-            val selector = OptionSelector(group, wrapper, spinner, title, previous, next, checkedIndex)
+            val selector = OptionSelector(group, wrapper, selectorRow, spinner, title, previous, next, checkedIndex)
             fun choose(index: Int) {
                 val safe = index.coerceIn(0, options.lastIndex)
                 selector.selectedIndex = safe
@@ -1742,12 +1747,14 @@ class MainActivity : AppCompatActivity() {
             }
             previous.setOnClickListener { choose(selector.selectedIndex - 1) }
             next.setOnClickListener { choose(selector.selectedIndex + 1) }
-            wrapper.addView(spinner)
-            wrapper.addView(title)
-            wrapper.addView(previous, LinearLayout.LayoutParams(dpToPx(42), dpToPx(42)).apply { marginStart = dpToPx(6) })
-            wrapper.addView(next, LinearLayout.LayoutParams(dpToPx(42), dpToPx(42)).apply { marginStart = dpToPx(6) })
-            parent.addView(wrapper, originalIndex, ViewGroup.LayoutParams(group.layoutParams))
-            group.visibility = View.GONE
+            selectorRow.addView(spinner)
+            selectorRow.addView(title)
+            selectorRow.addView(previous, LinearLayout.LayoutParams(dpToPx(42), dpToPx(42)).apply { marginStart = dpToPx(6) })
+            selectorRow.addView(next, LinearLayout.LayoutParams(dpToPx(42), dpToPx(42)).apply { marginStart = dpToPx(6) })
+            parent.removeView(group)
+            wrapper.addView(group, LinearLayout.LayoutParams(-1, -2))
+            wrapper.addView(selectorRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpToPx(4) })
+            parent.addView(wrapper, originalIndex, ViewGroup.LayoutParams(-1, -2))
             optionSelectors += selector
             spinner.setSelection(checkedIndex, false)
             spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
@@ -1769,6 +1776,7 @@ class MainActivity : AppCompatActivity() {
             "dropdown" -> optionSelectors.forEach { selector ->
                 selector.group.visibility = View.GONE
                 selector.wrapper.visibility = View.VISIBLE
+                selector.selectorRow.visibility = View.VISIBLE
                 selector.spinner.visibility = View.VISIBLE
                 selector.title.visibility = View.GONE
                 selector.previous.visibility = View.GONE
@@ -1777,13 +1785,15 @@ class MainActivity : AppCompatActivity() {
             "page" -> optionSelectors.forEach { selector ->
                 selector.group.visibility = View.GONE
                 selector.wrapper.visibility = View.VISIBLE
+                selector.selectorRow.visibility = View.VISIBLE
                 selector.spinner.visibility = View.GONE
                 selector.title.visibility = View.VISIBLE
                 selector.previous.visibility = View.VISIBLE
                 selector.next.visibility = View.VISIBLE
             }
             else -> optionSelectors.forEach { selector ->
-                selector.wrapper.visibility = View.GONE
+                selector.wrapper.visibility = View.VISIBLE
+                selector.selectorRow.visibility = View.GONE
                 selector.group.visibility = View.VISIBLE
             }
         }
