@@ -1,3 +1,8 @@
+## v1.7.0 (2026-12-08)
+- Made the selected accent colour consistent across Material controls, switches, chips, sliders, and tonal surfaces in both Light and Dark modes.
+- Reduced the live Dock preview to the same compact 94dp preview height as the Status Bar preview while scaling dock height and offset proportionally.
+- Published as version code 31 so devices on v1.6.9 can detect this OTA update.
+
 ## v1.6.5 (2026-12-08)
 - Restored the original persistent Status bar, Dock, Display and About bottom tabs as a selectable navigation mode.
 - Kept Dropdown-based and Page-based (previous/next arrows) navigation as independent alternatives.

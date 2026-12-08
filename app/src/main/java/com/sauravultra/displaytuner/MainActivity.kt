@@ -1490,7 +1490,7 @@ class MainActivity : AppCompatActivity() {
             "Dock shape, tint, blur, spacing and icon layering update while you adjust the controls."
         )
         val stage = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(-1, dpToPx(196))
+            layoutParams = LinearLayout.LayoutParams(-1, dpToPx(94))
             clipChildren = true
             clipToPadding = true
             background = GradientDrawable(
@@ -1715,8 +1715,10 @@ class MainActivity : AppCompatActivity() {
             if (cfg.glassBorder) setStroke(dpToPx(1), LauncherDockPrefs.resolveBorderColor(cfg.style))
         }
         val margin = dpToPx((12 + cfg.horizontalMarginDp).coerceIn(0, 84))
-        val height = dpToPx(cfg.heightDp.coerceIn(48, 88))
-        val bottom = dpToPx((10 + cfg.bottomOffsetDp / 3).coerceIn(0, 44))
+        // Keep the dock preview compact like the status-bar preview while still
+        // reflecting the user's configured dock size and offset proportionally.
+        val height = dpToPx((cfg.heightDp * 0.5f).roundToInt().coerceIn(40, 46))
+        val bottom = dpToPx(((10 + cfg.bottomOffsetDp / 3) * 0.2f).roundToInt().coerceIn(2, 9))
         pill.layoutParams = FrameLayout.LayoutParams(-1, height, android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply {
             leftMargin = margin
             rightMargin = margin
