@@ -1,6 +1,9 @@
 name: Build & Push OTA Release
 
 on:
+  push:
+    branches:
+      - Clone-Gpt
   workflow_dispatch:
     inputs:
       changelog:
@@ -8,7 +11,7 @@ on:
         required: false
         default: ""
 
-# Release builds are started manually after changes are ready.
+# Build and publish on Clone-Gpt pushes; manual dispatch remains available.
 concurrency:
   group: colorosdisplay-release-${{ github.ref }}
   cancel-in-progress: true
