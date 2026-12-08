@@ -1,3 +1,8 @@
+## v1.6.5 (2026-12-08)
+- Restored the original persistent Status bar, Dock, Display and About bottom tabs as a selectable navigation mode.
+- Kept Dropdown-based and Page-based (previous/next arrows) navigation as independent alternatives.
+- Made bottom tabs the default for existing installs that were using the old page-mode default, while preserving an explicitly selected dropdown mode.
+
 ## v1.6.4 (2026-12-08)
 - Added a saved navigation preference: Dropdown-based feature selection or Page-based navigation with previous/next arrows.
 - Replaced the crowded bottom navigation row with a compact, theme-aware feature selector above the content.

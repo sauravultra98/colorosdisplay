@@ -1101,7 +1101,7 @@ class MainActivity : AppCompatActivity() {
         heading("FEATURE NAVIGATION")
         val navigationModeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
         var selectedNavigationMode = currentNavigationMode
-        listOf("dropdown" to "Dropdown-based", "page" to "Page-based").forEach { (mode, label) ->
+        listOf("tabs" to "Bottom tabs (original)", "dropdown" to "Dropdown-based", "page" to "Page-based").forEach { (mode, label) ->
             navigationModeGroup.addView(Chip(this).apply {
                 text = label
                 isCheckable = true
@@ -1619,9 +1619,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getFeatureNavigationMode(): String =
-        getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).getString("feature_navigation_mode", "page") ?: "page"
+        getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE).getString("feature_navigation_mode", "tabs") ?: "tabs"
 
     private fun setupFeatureNavigation() {
+        // Restore the original bottom tabs for users who were on the old default page mode.
+        val navigationPrefs = getSharedPreferences("app_ui_preferences", Context.MODE_PRIVATE)
+        if (!navigationPrefs.getBoolean("feature_navigation_tabs_restored", false)) {
+            if (navigationPrefs.getString("feature_navigation_mode", "page") == "page") {
+                navigationPrefs.edit().putString("feature_navigation_mode", "tabs").apply()
+            }
+            navigationPrefs.edit().putBoolean("feature_navigation_tabs_restored", true).apply()
+        }
         val host = scrollView.parent as? LinearLayout ?: return
         featureNavigationBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1685,7 +1693,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateFeatureNavigationMode() {
-        val dropdown = getFeatureNavigationMode() == "dropdown"
+        val mode = getFeatureNavigationMode()
+        val tabs = mode == "tabs"
+        featureNavigationBar.visibility = if (tabs) View.GONE else View.VISIBLE
+        bottomNavigation.visibility = if (tabs) View.VISIBLE else View.GONE
+        val dropdown = mode == "dropdown"
         featureNavigationTitle.visibility = if (dropdown) View.GONE else View.VISIBLE
         featureNavigationSpinner.visibility = if (dropdown) View.VISIBLE else View.GONE
         featurePreviousButton.visibility = if (dropdown) View.GONE else View.VISIBLE
