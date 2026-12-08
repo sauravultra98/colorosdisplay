@@ -1363,6 +1363,7 @@ class MainActivity : AppCompatActivity() {
         addStatusBarPreviewCard(pageStatusBar)
         dockPreviewCard = addDockPreviewCard(pageDock)
         addDisplayPreviewCard(pageDisplay)
+        listOf(pageStatusBar, pageDock, pageDisplay, pageAbout).forEach { addCommonQuickActionsDropdown(it) }
         btnThemePalette.visibility = View.GONE
         btnMoreTools.visibility = View.GONE
         btnCheckUpdate.visibility = View.GONE
@@ -1377,6 +1378,53 @@ class MainActivity : AppCompatActivity() {
         syncStatusBarPreview()
         syncDockPreview()
         syncDisplayPreview()
+    }
+
+
+    private fun addCommonQuickActionsDropdown(page: LinearLayout) {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(12) }
+            background = GradientDrawable().apply {
+                setColor(com.google.android.material.color.MaterialColors.getColor(
+                    this@MainActivity, com.google.android.material.R.attr.colorSurfaceContainer, Color.DKGRAY
+                ))
+                cornerRadius = dpToPx(18).toFloat()
+                setStroke(dpToPx(1), com.google.android.material.color.MaterialColors.getColor(
+                    this@MainActivity, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY
+                ))
+            }
+        }
+        card.addView(TextView(this).apply {
+            text = "Quick actions"
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(com.google.android.material.color.MaterialColors.getColor(
+                this@MainActivity, com.google.android.material.R.attr.colorOnSurface, Color.WHITE
+            ))
+            setPadding(dpToPx(2), 0, 0, dpToPx(6))
+        })
+        val actions = listOf("Choose an action", "Accessibility settings", "Default home app")
+        val spinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, actions)
+            setSelection(0, false)
+        }
+        spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                when (position) {
+                    1 -> runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                        .onFailure { toast("Could not open Accessibility Settings.") }
+                    2 -> if (!LauncherExtrasHelper.openDefaultHomeSettings(this@MainActivity)) {
+                        toast("Could not open Default Home Settings.")
+                    }
+                }
+                if (position != 0) spinner.post { spinner.setSelection(0, false) }
+            }
+        }
+        card.addView(spinner, LinearLayout.LayoutParams(-1, dpToPx(48)))
+        page.addView(card, 0)
     }
 
     private fun moveContainingCard(content: LinearLayout, target: View, destination: LinearLayout) {
