@@ -1,3 +1,8 @@
+## v1.7.4 (2026-12-09)
+- **Gestures Polish:**
+  - Automatically hide edge touch zones while the soft keyboard (`TYPE_INPUT_METHOD`) is open so keyboard edge keys remain responsive.
+  - Suppressed Activity transition animations (`ActivityOptions.makeCustomAnimation(..., 0, 0)`) and sped up the Home return after clicking Force Stop confirmation.
+
 ## v1.7.3 (2026-12-09)
 - **New Gestures Tab — Rootless Long-Swipe to Force Stop (AccessibilityService Only):**
   - Added invisible `TYPE_ACCESSIBILITY_OVERLAY` edge touch zones (`Color.TRANSPARENT` when idle) supporting Left Only, Right Only, or Both Edges with tuned Android system gesture exclusion.

@@ -3,6 +3,7 @@ package com.sauravultra.displaytuner
 import android.accessibilityservice.AccessibilityService
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
@@ -66,6 +67,7 @@ class EdgeKillController(
     private var activeScreenH = 2400
     private var activeTouchView: View? = null
     private var downForegroundPkg: String? = null
+    private var isKeyboardVisible: Boolean = false
 
     private val holdCompleteRunnable = Runnable {
         if (!holdStarted) return@Runnable
@@ -106,9 +108,10 @@ class EdgeKillController(
         val cfg = GestureKillPrefs.load(service)
         activeConfig = cfg
 
-        val showLeft = (cfg.enabled || isFlashingZones) &&
+        val allowTouchZones = (cfg.enabled && !isKeyboardVisible) || isFlashingZones
+        val showLeft = allowTouchZones &&
             (cfg.activeEdgeSide == GestureEdgeSide.LEFT || cfg.activeEdgeSide == GestureEdgeSide.BOTH)
-        val showRight = (cfg.enabled || isFlashingZones) &&
+        val showRight = allowTouchZones &&
             (cfg.activeEdgeSide == GestureEdgeSide.RIGHT || cfg.activeEdgeSide == GestureEdgeSide.BOTH)
 
         updateSingleEdge(isLeft = true, visible = showLeft, cfg = cfg)
@@ -381,13 +384,19 @@ class EdgeKillController(
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$targetPkg")).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         }
-        runCatching { service.startActivity(intent) }.onFailure { err ->
+        val noAnimOpts = ActivityOptions.makeCustomAnimation(service, 0, 0).toBundle()
+        runCatching { service.startActivity(intent, noAnimOpts) }.onFailure { err ->
             AppLogger.log(service, "GESTURE", "Failed to open App Info for $targetPkg: ${err.message}")
             resetAutoKillState()
         }
     }
 
     fun onAccessibilityEvent(root: AccessibilityNodeInfo?, windows: List<AccessibilityWindowInfo>?) {
+        val imeVisible = windows?.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } == true
+        if (imeVisible != isKeyboardVisible) {
+            isKeyboardVisible = imeVisible
+            syncConfig(activeScreenW, activeScreenH)
+        }
         if (!isAutoKilling) return
         val activePkg = root?.packageName?.toString()
         val hasSettingsWindow = activePkg == PKG_SETTINGS ||
@@ -453,7 +462,7 @@ class EdgeKillController(
             handler.postDelayed({
                 service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
                 Toast.makeText(service, "Killed $label", Toast.LENGTH_SHORT).show()
-            }, 90L)
+            }, 30L)
         }
     }
 
