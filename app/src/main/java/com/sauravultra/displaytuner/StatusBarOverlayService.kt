@@ -51,6 +51,7 @@ class StatusBarOverlayService : AccessibilityService() {
     private var lastDockDecisionLog: String? = null
     private var lastStatusDecisionLog: String? = null
     private var lastHierarchySampleLog: String? = null
+    private var edgeKillController: EdgeKillController? = null
 
     private val endPreviewRunnable = Runnable {
         dockPreviewUntilMs = 0L
@@ -71,7 +72,9 @@ class StatusBarOverlayService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        windowManager = wm
+        edgeKillController = EdgeKillController(this, wm) { resolveActiveForegroundPackage() }
         val blurOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching { windowManager?.isCrossWindowBlurEnabled }.getOrNull()
         } else {
@@ -108,6 +111,10 @@ class StatusBarOverlayService : AccessibilityService() {
                 }
             }
         }
+        edgeKillController?.onAccessibilityEvent(
+            runCatching { rootInActiveWindow }.getOrNull(),
+            runCatching { windows }.getOrNull()
+        )
         updateDynamicVisibility()
     }
 
@@ -127,12 +134,33 @@ class StatusBarOverlayService : AccessibilityService() {
         AppLogger.log(this, "ACC", "Service destroyed")
         if (instance === this) instance = null
         detachAllOverlays()
+        edgeKillController = null
         super.onDestroy()
     }
 
     fun applyAllConfigs() {
         applyStatusBarConfig()
         applyDockConfig()
+        val (w, h) = readScreenSizePx()
+        edgeKillController?.syncConfig(w, h)
+    }
+
+    private fun resolveActiveForegroundPackage(): String? {
+        val winPkg = runCatching {
+            val wins = windows
+            val focused = wins.lastOrNull { w ->
+                w.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+                    (w.isActive || w.isFocused) &&
+                    runCatching { w.root?.packageName?.toString() }.getOrNull() != packageName
+            }
+            focused?.root?.packageName?.toString()
+        }.getOrNull()
+        if (!winPkg.isNullOrBlank()) return winPkg
+
+        val rootPkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        if (!rootPkg.isNullOrBlank() && rootPkg != packageName) return rootPkg
+
+        return lastForegroundPackage
     }
 
     fun triggerDockPreview(durationMs: Long = 6000L) {
@@ -842,6 +870,7 @@ class StatusBarOverlayService : AccessibilityService() {
     }
 
     private fun detachAllOverlays() {
+        edgeKillController?.detach()
         val wm = windowManager
         if (wm != null) {
             statusRootContainer?.let { runCatching { wm.removeViewImmediate(it) } }
@@ -871,7 +900,7 @@ class StatusBarOverlayService : AccessibilityService() {
 
         return buildString {
             appendLine("wallpaperActive=${DockWallpaperService.isActive()}, lastForegroundPkg=$lastForegroundPackage, lastForegroundCls=$lastForegroundClass")
-            appendLine("lastDrawerOpenSticky=$lastDrawerOpenSticky, bgBlurDrawableSupported=$backgroundBlurDrawableSupported")
+            appendLine("lastDrawerOpenSticky=$lastDrawerOpenSticky, bgBlurDrawableSupported=$backgroundBlurDrawableSupported, autoKilling=${edgeKillController?.isAutoKilling == true}")
             appendLine("lastDockState=${lastDockDecisionLog ?: "none"}")
             appendLine("lastStatusState=${lastStatusDecisionLog ?: "none"}")
             appendLine("lastLauncherSample=${lastHierarchySampleLog ?: "none"}")
@@ -925,12 +954,16 @@ class StatusBarOverlayService : AccessibilityService() {
 
         fun refreshIfRunning() {
             val svc = instance ?: return
-            val target = svc.statusRootContainer ?: svc.dockRootContainer
-            if (target != null) {
-                target.post { svc.applyAllConfigs() }
-            } else {
-                svc.applyAllConfigs()
+            svc.mainHandler.post { svc.applyAllConfigs() }
+        }
+
+        fun flashEdgeGestureZones(durationMs: Long = 1500L): Boolean {
+            val svc = instance ?: return false
+            svc.mainHandler.post {
+                val (w, h) = svc.readScreenSizePx()
+                svc.edgeKillController?.flashZones(durationMs, w, h)
             }
+            return true
         }
 
         fun previewDockTemporarily(durationMs: Long = 6000L): Boolean {

@@ -33,6 +33,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.RangeSlider
 import com.google.android.material.slider.Slider
 import com.google.android.material.textfield.TextInputEditText
 
@@ -615,6 +616,25 @@ object ThemeEngine {
 
         when (root) {
             is Slider -> {
+                val (trackH, thumbR) = when (sliderStyle) {
+                    SliderStyle.MATERIAL -> (5 * d).toInt() to (10 * d).toInt()
+                    SliderStyle.THICK -> (9 * d).toInt() to (12 * d).toInt()
+                    SliderStyle.SLIM -> (3 * d).toInt() to (8 * d).toInt()
+                }
+                root.trackHeight = trackH
+                root.thumbRadius = thumbR
+                root.thumbStrokeWidth = (if (sliderStyle == SliderStyle.SLIM) 1.5f else 2f) * d
+                root.trackActiveTintList = ColorStateList.valueOf(palette.primary)
+                root.trackInactiveTintList = ColorStateList.valueOf(
+                    ColorUtils.setAlphaComponent(palette.textSecondary, 56)
+                )
+                root.thumbTintList = ColorStateList.valueOf(palette.onPrimary)
+                root.thumbStrokeColor = ColorStateList.valueOf(palette.primary)
+                root.haloTintList = ColorStateList.valueOf(
+                    ColorUtils.setAlphaComponent(palette.primary, 52)
+                )
+            }
+            is RangeSlider -> {
                 val (trackH, thumbR) = when (sliderStyle) {
                     SliderStyle.MATERIAL -> (5 * d).toInt() to (10 * d).toInt()
                     SliderStyle.THICK -> (9 * d).toInt() to (12 * d).toInt()

@@ -110,7 +110,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pageStatusBar: LinearLayout
     private lateinit var pageDock: LinearLayout
     private lateinit var pageDisplay: LinearLayout
+    private lateinit var pageGestures: LinearLayout
     private lateinit var pageAbout: LinearLayout
+    private lateinit var gestureTabController: GestureTabController
     private lateinit var btnMasterReset: MaterialButton
 
     private var dockPreviewCard: View? = null
@@ -412,7 +414,9 @@ class MainActivity : AppCompatActivity() {
         pageStatusBar = findViewById(R.id.pageStatusBar)
         pageDock = findViewById(R.id.pageDock)
         pageDisplay = findViewById(R.id.pageDisplay)
+        pageGestures = findViewById(R.id.pageGestures)
         pageAbout = findViewById(R.id.pageAbout)
+        gestureTabController = GestureTabController(this, pageGestures, themedCards, themedInnerBoxes)
         btnMasterReset = findViewById(R.id.btnMasterReset)
 
         tvSnapshot = findViewById(R.id.tvSnapshot)
@@ -620,7 +624,8 @@ class MainActivity : AppCompatActivity() {
                 R.id.nav_status_bar -> 0
                 R.id.nav_dock -> 1
                 R.id.nav_display -> 2
-                R.id.nav_about -> 3
+                R.id.nav_gestures -> 3
+                R.id.nav_about -> 4
                 else -> return@setOnItemSelectedListener false
             }
             showFeaturePage(page)
@@ -1216,6 +1221,9 @@ class MainActivity : AppCompatActivity() {
 
         styleBottomNavigation(palette)
         ThemeEngine.applyFontRecursively(root, ThemePaletteManager.getAppFontStyle(this))
+        if (::gestureTabController.isInitialized) {
+            gestureTabController.refreshThemeChrome()
+        }
         syncStatusBarPreview()
         syncDockPreview()
         syncDisplayPreview()
@@ -1454,7 +1462,10 @@ class MainActivity : AppCompatActivity() {
         statusPreviewCard = addStatusBarPreviewCard(livePreviewHost)
         dockPreviewCard = addDockPreviewCard(livePreviewHost)
         displayPreviewCard = addDisplayPreviewCard(livePreviewHost)
-        listOf(pageStatusBar, pageDock, pageDisplay, pageAbout).forEach { addCommonQuickActionsDropdown(it) }
+        gestureTabController.build()
+        listOf(pageStatusBar, pageDock, pageDisplay, pageGestures, pageAbout).forEach {
+            addCommonQuickActionsDropdown(it)
+        }
 
         btnThemePalette.visibility = View.VISIBLE
         btnMoreTools.visibility = View.VISIBLE
@@ -2218,7 +2229,7 @@ class MainActivity : AppCompatActivity() {
             setTypeface(typeface, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
-        val sectionLabels = listOf("Status bar", "Dock", "Display", "About")
+        val sectionLabels = listOf("Status bar", "Dock", "Display", "Gestures", "About")
         val navDropdown = ThemeEngine.createThemedDropdownButton(
             context = this,
             items = sectionLabels,
@@ -2248,7 +2259,7 @@ class MainActivity : AppCompatActivity() {
             minimumWidth = dpToPx(44)
             setPadding(0, 0, 0, 0)
             contentDescription = "Next section"
-            setOnClickListener { showFeaturePage((selectedFeaturePage + 1).coerceAtMost(3)) }
+            setOnClickListener { showFeaturePage((selectedFeaturePage + 1).coerceAtMost(4)) }
         }
         featureNavigationBar.addView(featureNavigationTitle)
         featureNavigationBar.addView(navDropdown.root, LinearLayout.LayoutParams(0, -2, 1f))
@@ -2271,19 +2282,20 @@ class MainActivity : AppCompatActivity() {
         featurePreviousButton.visibility = if (dropdown) View.GONE else View.VISIBLE
         featureNextButton.visibility = if (dropdown) View.GONE else View.VISIBLE
         featurePreviousButton.isEnabled = selectedFeaturePage > 0
-        featureNextButton.isEnabled = selectedFeaturePage < 3
-        featureNavigationTitle.text = listOf("Status bar", "Dock", "Display", "About")[selectedFeaturePage]
+        featureNextButton.isEnabled = selectedFeaturePage < 4
+        featureNavigationTitle.text = listOf("Status bar", "Dock", "Display", "Gestures", "About")[selectedFeaturePage]
     }
 
     private fun showFeaturePage(position: Int) {
-        selectedFeaturePage = position.coerceIn(0, 3)
+        selectedFeaturePage = position.coerceIn(0, 4)
         pageStatusBar.visibility = if (selectedFeaturePage == 0) View.VISIBLE else View.GONE
         pageDock.visibility = if (selectedFeaturePage == 1) View.VISIBLE else View.GONE
         pageDisplay.visibility = if (selectedFeaturePage == 2) View.VISIBLE else View.GONE
-        pageAbout.visibility = if (selectedFeaturePage == 3) View.VISIBLE else View.GONE
+        pageGestures.visibility = if (selectedFeaturePage == 3) View.VISIBLE else View.GONE
+        pageAbout.visibility = if (selectedFeaturePage == 4) View.VISIBLE else View.GONE
 
         if (::livePreviewHost.isInitialized) {
-            livePreviewHost.visibility = if (selectedFeaturePage == 3) View.GONE else View.VISIBLE
+            livePreviewHost.visibility = if (selectedFeaturePage <= 2) View.VISIBLE else View.GONE
             statusPreviewCard?.visibility = if (selectedFeaturePage == 0) View.VISIBLE else View.GONE
             dockPreviewCard?.visibility = if (selectedFeaturePage == 1) View.VISIBLE else View.GONE
             displayPreviewCard?.visibility = if (selectedFeaturePage == 2) View.VISIBLE else View.GONE
@@ -2295,6 +2307,7 @@ class MainActivity : AppCompatActivity() {
             0 -> syncStatusBarPreview()
             1 -> syncDockPreview()
             2 -> syncDisplayPreview()
+            3 -> if (::gestureTabController.isInitialized) gestureTabController.refreshStatus()
         }
 
         if (::featureNavigationBar.isInitialized) {
@@ -2743,6 +2756,9 @@ class MainActivity : AppCompatActivity() {
         syncDockOverlayUi()
         syncStatusBarOverlayUi()
         syncAnimationScaleUi()
+        if (::gestureTabController.isInitialized) {
+            gestureTabController.syncFromPrefs()
+        }
         StatusBarOverlayService.refreshIfRunning()
         refreshStatusUi()
     }
@@ -2941,6 +2957,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         refreshNetworkStatus()
+        if (::gestureTabController.isInitialized) {
+            gestureTabController.refreshStatus()
+        }
     }
 
     private fun selectedSimSlot(): Int =
@@ -3239,6 +3258,7 @@ class MainActivity : AppCompatActivity() {
                     "• Display DPI → Stock\n" +
                     "• Home Blur Dock → Off & Default\n" +
                     "• Status Bar Background → Off & Default\n" +
+                    "• Long-Swipe Force Stop Gesture → Off & Defaults\n" +
                     "• Launcher Animation Speed → 1.00x\n" +
                     "• Network Mode → Auto (if Shizuku connected)\n" +
                     "• Preview Font → System Default"
@@ -3247,6 +3267,7 @@ class MainActivity : AppCompatActivity() {
                 resetPreviewFont()
                 LauncherDockPrefs.reset(this)
                 StatusBarOverlayPrefs.reset(this)
+                GestureKillPrefs.resetAll(this)
                 val animNote = if (shellService != null || DisplayTunerHelper.hasWriteSecureSettings(this)) {
                     LauncherExtrasHelper.applyAnimationScale(this, 1.0f, shellService).fold(
                         onSuccess = { "Animation Speed: Reset to 1.00x" },
@@ -3267,6 +3288,7 @@ class MainActivity : AppCompatActivity() {
                     listOf(
                         "Home Blur Dock: Off & Default",
                         "Status Bar Background: Off & Default",
+                        "Long-Swipe Force Stop Gesture: Off & Defaults",
                         animNote,
                         netNote,
                         "Preview Font: Reset to System Default"

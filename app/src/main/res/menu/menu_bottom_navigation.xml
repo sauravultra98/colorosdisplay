@@ -13,6 +13,10 @@
         android:icon="@drawable/ic_nav_display"
         android:title="Display" />
     <item
+        android:id="@+id/nav_gestures"
+        android:icon="@drawable/ic_nav_gestures"
+        android:title="Gestures" />
+    <item
         android:id="@+id/nav_about"
         android:icon="@drawable/ic_nav_about"
         android:title="About" />

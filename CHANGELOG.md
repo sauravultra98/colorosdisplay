@@ -1,3 +1,11 @@
+## v1.7.3 (2026-12-09)
+- **New Gestures Tab — Rootless Long-Swipe to Force Stop (AccessibilityService Only):**
+  - Added invisible `TYPE_ACCESSIBILITY_OVERLAY` edge touch zones (`Color.TRANSPARENT` when idle) supporting Left Only, Right Only, or Both Edges with tuned Android system gesture exclusion.
+  - Added half-screen inward drag trigger (`25%–75%` width) + configurable hold timer (`0.2s–3.0s` in `0.1s` steps) with a floating circular progress ring near your finger, crisp `LONG_PRESS` haptic feedback, and a red (`#E53935`) `✕` release-to-kill badge; short or early swipes still trigger smooth Back navigation.
+  - Added preset profiles (**Quick Kill**, **Balanced**, **Safe Hold**), **Reset to Defaults**, vertical active screen area `RangeSlider` (`0%–95%`), edge touch width (`10–32dp`), and a `1.5s` **Live Zone Flash** overlay highlight when tuning vertical area or edge width.
+  - Added searchable **Excluded Apps (Whitelist)** screen with app icons, labels, package names, toggle switches, and automatic exclusion for System UI, Settings, ColorOS Display Tuner, and the active launcher (`Intent.CATEGORY_HOME`).
+  - Added automatic Accessibility Force Stop -> OK confirmation clicker (`3000ms` safety timeout), return Home, and `"Killed <App>"` / `"<App> is whitelisted"` feedback toasts.
+
 ## v1.7.2 (2026-12-08)
 - **Live Status Bar & Home Dock Previews Fixed & Pinned:**
   - Pinned the active **Live Preview** card above the scrolling controls (`Hide` / `Show` + `Expand` full-screen preview) so changes stay visible while adjusting every slider.

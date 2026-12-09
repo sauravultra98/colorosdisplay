@@ -1413,12 +1413,14 @@
                             android:text="Inspect ColorOS Font &amp; DPI Keys" />
                     </LinearLayout>
                 </LinearLayout>
-                <!-- Four independent feature pages; setting cards are moved here by MainActivity. -->
+                <!-- Five independent feature pages; setting cards are placed here by MainActivity. -->
                 <LinearLayout android:id="@+id/pageStatusBar" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
                 <LinearLayout android:id="@+id/pageDock" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
                 <LinearLayout android:id="@+id/pageDisplay" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
+                <LinearLayout android:id="@+id/pageGestures" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
                 <LinearLayout android:id="@+id/pageAbout" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
