@@ -13,10 +13,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Outline
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.graphics.Typeface
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -428,7 +425,6 @@ class MainActivity : AppCompatActivity() {
         btnCopyAdb = findViewById(R.id.btnCopyAdb)
 
         dockPreviewStage = findViewById(R.id.dockPreviewStage)
-        dockPreviewBackdrop = findViewById(R.id.dockPreviewBackdrop)
         dockPreviewPill = findViewById(R.id.dockPreviewPill)
         tvDockOverlayState = findViewById(R.id.tvDockOverlayState)
         tvDockWallpaperStatus = findViewById(R.id.tvDockWallpaperStatus)
