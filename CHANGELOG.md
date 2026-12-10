@@ -63,12 +63,20 @@
 
 # Changelog
 
+<<<<<<< HEAD
 ## v1.5.9
 - **Iconify-inspired bottom navigation:** Replaced the top tab strip with persistent bottom navigation for Status bar, Dock, Display and About.
 - **Independent feature pages:** Moved the existing settings cards into their matching pages so unrelated settings no longer remain visible across tabs.
 - **Live previews:** Rebuilt status-bar, dock and display previews; dock style, opacity, blur, size, position, radius and border now refresh from saved settings, while status-bar and typography controls update their own previews.
 - **Preview interaction fixes:** The Dock preview action now returns to the inline preview instead of launching a temporary accessibility overlay.
 - **OTA:** Version 1.5.9 (version code 20) supersedes 1.5.8 and supports in-place updates from 1.5.7.
+=======
+## v1.5.8
+- **Dock Glass Theme Presets:** Added Liquid Glass, Material, and Monochrome styles with updated style rendering.
+- **Live Dock Preview:** Added an in-page preview above the dock appearance controls so style changes can be checked without returning to the launcher.
+- **Liquid Glass Blur Strength:** Clarified and exposed the blur-strength control in the dock preview/settings flow.
+- **Release and OTA version alignment:** Bumped Android version code/name so devices on v1.5.7 can receive this update through the in-app OTA updater.
+>>>>>>> main
 
 ## v1.5.1
 - **Blur Dock Behind Your Real ColorOS Icons (No Duplicate Icons):**

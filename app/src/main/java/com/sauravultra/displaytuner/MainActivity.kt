@@ -16,10 +16,17 @@ import android.graphics.Outline
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.Typeface
+<<<<<<< HEAD
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+=======
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.RenderEffect
+import android.graphics.Shader
+>>>>>>> main
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -160,6 +167,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnGrantSecureViaShizuku: MaterialButton
     private lateinit var btnCopyAdb: MaterialButton
 
+    private lateinit var dockPreviewStage: FrameLayout
+    private lateinit var dockPreviewBackdrop: View
+    private lateinit var dockPreviewPill: View
     private lateinit var tvDockOverlayState: TextView
     private lateinit var tvDockWallpaperStatus: TextView
     private lateinit var switchDockEnabled: MaterialSwitch
@@ -427,6 +437,9 @@ class MainActivity : AppCompatActivity() {
         btnGrantSecureViaShizuku = findViewById(R.id.btnGrantSecureViaShizuku)
         btnCopyAdb = findViewById(R.id.btnCopyAdb)
 
+        dockPreviewStage = findViewById(R.id.dockPreviewStage)
+        dockPreviewBackdrop = findViewById(R.id.dockPreviewBackdrop)
+        dockPreviewPill = findViewById(R.id.dockPreviewPill)
         tvDockOverlayState = findViewById(R.id.tvDockOverlayState)
         tvDockWallpaperStatus = findViewById(R.id.tvDockWallpaperStatus)
         switchDockEnabled = findViewById(R.id.switchDockEnabled)
@@ -535,10 +548,14 @@ class MainActivity : AppCompatActivity() {
                 text = style.label
                 isCheckable = true
                 setOnClickListener {
+<<<<<<< HEAD
                     if (!suppressDockEvents) {
                         val cur = LauncherDockPrefs.load(this@MainActivity)
                         updateDockConfig { it.copy(style = style) }
                     }
+=======
+                    if (!suppressDockEvents) updateDockConfig { it.copy(style = style) }
+>>>>>>> main
                 }
             })
         }
@@ -966,7 +983,7 @@ class MainActivity : AppCompatActivity() {
         }
         sliderDockBlur.addOnChangeListener { _, value, fromUser ->
             val blur = value.roundToInt()
-            tvDockBlur.text = "Dock Glass Blur (ColorOS 17): $blur px (Android 12+)"
+            tvDockBlur.text = "Liquid Glass Blur Strength: $blur px (Android 12+)"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(blurRadius = blur) }
         }
         sliderDockHeight.addOnChangeListener { _, value, fromUser ->
@@ -2775,7 +2792,7 @@ class MainActivity : AppCompatActivity() {
 
             val snappedBlur = ((cfg.blurRadius / 2f).roundToInt() * 2).coerceIn(0, 150)
             sliderDockBlur.value = snappedBlur.toFloat()
-            tvDockBlur.text = "Dock Glass Blur (ColorOS 17): $snappedBlur px (Android 12+)"
+            tvDockBlur.text = "Liquid Glass Blur Strength: $snappedBlur px (Android 12+)"
 
             val snappedHeight = ((cfg.heightDp / 2f).roundToInt() * 2).coerceIn(20, 250)
             sliderDockHeight.value = snappedHeight.toFloat()
@@ -2799,6 +2816,7 @@ class MainActivity : AppCompatActivity() {
             switchDockIconsForeground.isChecked = cfg.iconsForeground
             switchDockHideInAppDrawer.isChecked = cfg.hideInAppDrawer
             switchDockAutoHideLandscape.isChecked = cfg.autoHideLandscape
+            syncDockPreview()
 
             for (i in 0 until chipsDockRenderMode.childCount) {
                 val chip = chipsDockRenderMode.getChildAt(i) as? Chip ?: continue
@@ -3246,6 +3264,34 @@ class MainActivity : AppCompatActivity() {
     private inline fun updateDockConfig(transform: (LauncherDockConfig) -> LauncherDockConfig) {
         LauncherDockPrefs.save(this, transform(LauncherDockPrefs.load(this)))
         syncDockPreview()
+<<<<<<< HEAD
+=======
+    }
+
+    private fun syncDockPreview() {
+        val cfg = LauncherDockPrefs.load(this)
+        val colors = LauncherDockPrefs.resolveGradientColors(this, cfg.style, cfg.opacityPercent)
+        dockPreviewStage.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(22, 38, 58), Color.rgb(86, 62, 94), Color.rgb(35, 66, 78))
+        )
+        dockPreviewPill.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            colors
+        ).apply {
+            cornerRadius = dpToPx(cfg.cornerRadiusDp.coerceIn(12, 42)).toFloat()
+            if (cfg.glassBorder) {
+                setStroke(dpToPx(1).coerceAtLeast(1), LauncherDockPrefs.resolveBorderColor(cfg.style))
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val radius = (cfg.blurRadius * 0.55f).coerceIn(0f, 48f)
+            dockPreviewBackdrop.setRenderEffect(
+                RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+            )
+        }
+        dockPreviewPill.alpha = if (cfg.enabled) 1f else 0.82f
+>>>>>>> main
     }
 
     private fun confirmMasterReset() {

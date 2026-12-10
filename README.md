@@ -5,8 +5,13 @@ A modern **ColorOS 17 Liquid Glass** Android utility (non-root) for fine-grained
 ---
 
 ## Download & Install
+<<<<<<< HEAD
 - **Direct APK (No `.zip`):** Download `ColorOSDisplayTuner-v1.6.1.apk` from **[Releases → Latest](../../releases/latest)** and tap to install (or update via the in-app **OTA** button if you are already on `v1.1.1+`).
 - **Upgrading from `v1.1.0` or earlier:** Because `v1.1.1+` uses a persistent release signing key instead of an ephemeral debug certificate, **uninstall `v1.1.0` or older once** before installing `v1.6.1`.
+=======
+- **Direct APK (No `.zip`):** Download `ColorOSDisplayTuner-v1.5.8.apk` from **[Releases → Latest](../../releases/latest)** and tap to install (or update via the in-app **OTA** button if you are already on `v1.1.1+`).
+- **Upgrading from `v1.1.0` or earlier:** Because `v1.1.1+` uses a persistent release signing key instead of an ephemeral debug certificate, **uninstall `v1.1.0` or older once** before installing `v1.5.1`.
+>>>>>>> main
 - **First-Time Sideload Tip on ColorOS 17:** If ColorOS's Package Installer pauses or fails on the first tap, ensure **Install unknown apps** is allowed for your browser/file manager (*Settings → Apps → Special app access → Install unknown apps*) and tap **Install anyway** if ColorOS Guard shows a scan prompt.
 
 ---

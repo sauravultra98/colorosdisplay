@@ -7,15 +7,17 @@ import android.graphics.Color
 import android.os.Build
 
 enum class DockGlassStyle(val id: String, val label: String) {
-    COLOROS_FOLDER("folder", "ColorOS 17 Glass"),
     LIQUID_GLASS("liquid", "Liquid Glass"),
-    FROSTED_DARK("dark", "Frosted Dark"),
-    FROSTED_LIGHT("light", "Frosted Light"),
-    ACCENT_GLASS("accent", "Accent Glass");
+    MATERIAL("material", "Material"),
+    MONOCHROME("mono", "Monochrome");
 
     companion object {
-        fun fromId(id: String?): DockGlassStyle =
-            entries.firstOrNull { it.id == id } ?: COLOROS_FOLDER
+        fun fromId(id: String?): DockGlassStyle = when (id) {
+            "liquid" -> LIQUID_GLASS
+            "mono", "dark", "light" -> MONOCHROME
+            "material", "folder", "accent", null -> MATERIAL
+            else -> MATERIAL
+        }
     }
 }
 
@@ -31,8 +33,13 @@ enum class DockRenderMode(val id: String, val label: String) {
 
 data class LauncherDockConfig(
     val enabled: Boolean = false,
+<<<<<<< HEAD
     val renderMode: DockRenderMode = DockRenderMode.OVERLAY,
     val style: DockGlassStyle = DockGlassStyle.COLOROS_FOLDER,
+=======
+    val renderMode: DockRenderMode = DockRenderMode.WALLPAPER,
+    val style: DockGlassStyle = DockGlassStyle.MATERIAL,
+>>>>>>> main
     val opacityPercent: Int = 26,
     val blurRadius: Int = 72,
     val heightDp: Int = 84,
@@ -87,8 +94,13 @@ object LauncherDockPrefs {
         }
         return LauncherDockConfig(
             enabled = sp.getBoolean(KEY_ENABLED, false),
+<<<<<<< HEAD
             renderMode = safeRenderMode,
             style = DockGlassStyle.fromId(sp.getString(KEY_STYLE, DockGlassStyle.COLOROS_FOLDER.id)),
+=======
+            renderMode = DockRenderMode.fromId(sp.getString(KEY_RENDER_MODE, DockRenderMode.WALLPAPER.id)),
+            style = DockGlassStyle.fromId(sp.getString(KEY_STYLE, DockGlassStyle.MATERIAL.id)),
+>>>>>>> main
             opacityPercent = sp.getInt(KEY_OPACITY, 26).coerceIn(0, 90),
             blurRadius = sp.getInt(KEY_BLUR, 72).coerceIn(0, 150),
             heightDp = sp.getInt(KEY_HEIGHT, 84).coerceIn(20, 250),
@@ -179,22 +191,19 @@ object LauncherDockPrefs {
         val bottomAlpha = (baseAlpha * 0.82f).toInt().coerceIn(0, 230)
 
         return when (style) {
-            DockGlassStyle.COLOROS_FOLDER -> intArrayOf(
-                Color.argb(topAlpha, 96, 102, 114),
-                Color.argb(bottomAlpha, 56, 62, 74)
-            )
             DockGlassStyle.LIQUID_GLASS -> intArrayOf(
-                Color.argb(topAlpha, 255, 255, 255),
-                Color.argb(bottomAlpha, 226, 236, 248)
+                Color.argb(topAlpha, 250, 253, 255),
+                Color.argb(bottomAlpha, 206, 224, 242)
             )
-            DockGlassStyle.FROSTED_DARK -> intArrayOf(
-                Color.argb(topAlpha, 24, 28, 38),
-                Color.argb(bottomAlpha, 12, 16, 24)
+            DockGlassStyle.MATERIAL -> intArrayOf(
+                Color.argb(topAlpha, 76, 116, 156),
+                Color.argb(bottomAlpha, 42, 76, 112)
             )
-            DockGlassStyle.FROSTED_LIGHT -> intArrayOf(
-                Color.argb(topAlpha, 248, 251, 255),
-                Color.argb(bottomAlpha, 235, 242, 250)
+            DockGlassStyle.MONOCHROME -> intArrayOf(
+                Color.argb(topAlpha, 92, 96, 104),
+                Color.argb(bottomAlpha, 34, 38, 46)
             )
+<<<<<<< HEAD
             DockGlassStyle.ACCENT_GLASS -> {
                 val base = ThemePaletteManager.resolveAccentScrimBaseColor(context)
                 intArrayOf(
@@ -202,28 +211,22 @@ object LauncherDockPrefs {
                     Color.argb(bottomAlpha, Color.red(base), Color.green(base), Color.blue(base))
                 )
             }
+=======
+>>>>>>> main
         }
     }
 
     fun resolveBlurTintColor(context: Context, style: DockGlassStyle, opacityPercent: Int): Int {
         val alpha = ((opacityPercent / 100f) * 140f).toInt().coerceIn(0, 150)
-        return when (style) {
-            DockGlassStyle.COLOROS_FOLDER -> Color.argb(alpha, 72, 78, 92)
-            DockGlassStyle.FROSTED_DARK -> Color.argb(alpha, 16, 20, 28)
-            DockGlassStyle.LIQUID_GLASS, DockGlassStyle.FROSTED_LIGHT -> Color.argb(alpha, 242, 246, 252)
-            DockGlassStyle.ACCENT_GLASS -> {
-                val c = resolveGradientColors(context, style, opacityPercent).first()
-                Color.argb(alpha, Color.red(c), Color.green(c), Color.blue(c))
-            }
-        }
+        val tint = resolveGradientColors(context, style, opacityPercent).first()
+        return Color.argb(alpha, Color.red(tint), Color.green(tint), Color.blue(tint))
     }
 
     fun resolveBorderColor(style: DockGlassStyle): Int {
         return when (style) {
-            DockGlassStyle.COLOROS_FOLDER -> Color.argb(68, 255, 255, 255)
-            DockGlassStyle.FROSTED_DARK -> Color.argb(60, 255, 255, 255)
-            DockGlassStyle.LIQUID_GLASS, DockGlassStyle.FROSTED_LIGHT -> Color.argb(95, 255, 255, 255)
-            DockGlassStyle.ACCENT_GLASS -> Color.argb(82, 255, 255, 255)
+            DockGlassStyle.LIQUID_GLASS -> Color.argb(150, 255, 255, 255)
+            DockGlassStyle.MATERIAL -> Color.argb(105, 225, 238, 255)
+            DockGlassStyle.MONOCHROME -> Color.argb(92, 255, 255, 255)
         }
     }
 }

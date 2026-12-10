@@ -414,6 +414,47 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
+                            android:text="Live Dock Preview"
+                            android:textAppearance="?attr/textAppearanceTitleSmall"
+                            android:textStyle="bold" />
+
+                        <FrameLayout
+                            android:id="@+id/dockPreviewStage"
+                            android:layout_width="match_parent"
+                            android:layout_height="112dp"
+                            android:layout_marginTop="8dp"
+                            android:background="#26394F"
+                            android:clipToOutline="true">
+
+                            <View
+                                android:id="@+id/dockPreviewBackdrop"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:background="@drawable/bg_glass_card" />
+
+                            <View
+                                android:id="@+id/dockPreviewPill"
+                                android:layout_width="match_parent"
+                                android:layout_height="54dp"
+                                android:layout_gravity="bottom|center_horizontal"
+                                android:layout_marginStart="24dp"
+                                android:layout_marginEnd="24dp"
+                                android:layout_marginBottom="14dp" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="top|center_horizontal"
+                                android:layout_marginTop="14dp"
+                                android:text="Preview updates as you adjust settings"
+                                android:textColor="#FFFFFFFF"
+                                android:textSize="12sp" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
                             android:text="Dock Glass Style"
                             android:textAppearance="?attr/textAppearanceBodySmall" />
 
@@ -453,7 +494,7 @@
                             android:id="@+id/tvDockBlur"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Dock Glass Blur (ColorOS 17): 72 px (Android 12+)"
+                            android:text="Liquid Glass Blur Strength: 72 px (Android 12+)"
                             android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                         <com.google.android.material.slider.Slider
