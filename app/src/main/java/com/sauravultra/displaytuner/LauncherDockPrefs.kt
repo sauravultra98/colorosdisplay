@@ -204,7 +204,6 @@ object LauncherDockPrefs {
             }
         }
     }
-    }
 
     fun resolveBlurTintColor(context: Context, style: DockGlassStyle, opacityPercent: Int): Int {
         val alpha = ((opacityPercent / 100f) * 140f).toInt().coerceIn(0, 150)
