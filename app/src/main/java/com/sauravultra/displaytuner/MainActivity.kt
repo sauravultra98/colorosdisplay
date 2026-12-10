@@ -16,11 +16,10 @@ import android.graphics.Outline
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.Typeface
-import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.RenderEffect
-import android.graphics.Shader
->>>>>>> main
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -161,9 +160,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnGrantSecureViaShizuku: MaterialButton
     private lateinit var btnCopyAdb: MaterialButton
 
-    private lateinit var dockPreviewStage: FrameLayout
-    private lateinit var dockPreviewBackdrop: View
-    private lateinit var dockPreviewPill: View
     private lateinit var tvDockOverlayState: TextView
     private lateinit var tvDockWallpaperStatus: TextView
     private lateinit var switchDockEnabled: MaterialSwitch
@@ -3254,32 +3250,6 @@ class MainActivity : AppCompatActivity() {
     private inline fun updateDockConfig(transform: (LauncherDockConfig) -> LauncherDockConfig) {
         LauncherDockPrefs.save(this, transform(LauncherDockPrefs.load(this)))
         syncDockPreview()
-    }
-
-    private fun syncDockPreview() {
-        val cfg = LauncherDockPrefs.load(this)
-        val colors = LauncherDockPrefs.resolveGradientColors(this, cfg.style, cfg.opacityPercent)
-        dockPreviewStage.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.rgb(22, 38, 58), Color.rgb(86, 62, 94), Color.rgb(35, 66, 78))
-        )
-        dockPreviewPill.background = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            colors
-        ).apply {
-            cornerRadius = dpToPx(cfg.cornerRadiusDp.coerceIn(12, 42)).toFloat()
-            if (cfg.glassBorder) {
-                setStroke(dpToPx(1).coerceAtLeast(1), LauncherDockPrefs.resolveBorderColor(cfg.style))
-            }
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val radius = (cfg.blurRadius * 0.55f).coerceIn(0f, 48f)
-            dockPreviewBackdrop.setRenderEffect(
-                RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
-            )
-        }
-        dockPreviewPill.alpha = if (cfg.enabled) 1f else 0.82f
->>>>>>> main
     }
 
     private fun confirmMasterReset() {

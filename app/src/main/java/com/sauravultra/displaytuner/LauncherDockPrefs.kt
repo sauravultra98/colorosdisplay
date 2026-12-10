@@ -9,13 +9,15 @@ import android.os.Build
 enum class DockGlassStyle(val id: String, val label: String) {
     LIQUID_GLASS("liquid", "Liquid Glass"),
     MATERIAL("material", "Material"),
-    MONOCHROME("mono", "Monochrome");
+    MONOCHROME("mono", "Monochrome"),
+    ACCENT_GLASS("accent", "Accent Glass");
 
     companion object {
         fun fromId(id: String?): DockGlassStyle = when (id) {
             "liquid" -> LIQUID_GLASS
             "mono", "dark", "light" -> MONOCHROME
-            "material", "folder", "accent", null -> MATERIAL
+            "accent" -> ACCENT_GLASS
+            "material", "folder", null -> MATERIAL
             else -> MATERIAL
         }
     }
@@ -89,7 +91,7 @@ object LauncherDockPrefs {
         }
         return LauncherDockConfig(
             enabled = sp.getBoolean(KEY_ENABLED, false),
-            renderMode = DockRenderMode.fromId(sp.getString(KEY_RENDER_MODE, DockRenderMode.WALLPAPER.id)),
+            renderMode = safeRenderMode,
             style = DockGlassStyle.fromId(sp.getString(KEY_STYLE, DockGlassStyle.MATERIAL.id)),
             opacityPercent = sp.getInt(KEY_OPACITY, 26).coerceIn(0, 90),
             blurRadius = sp.getInt(KEY_BLUR, 72).coerceIn(0, 150),
@@ -202,8 +204,6 @@ object LauncherDockPrefs {
             }
         }
     }
->>>>>>> main
-        }
     }
 
     fun resolveBlurTintColor(context: Context, style: DockGlassStyle, opacityPercent: Int): Int {
@@ -217,6 +217,7 @@ object LauncherDockPrefs {
             DockGlassStyle.LIQUID_GLASS -> Color.argb(150, 255, 255, 255)
             DockGlassStyle.MATERIAL -> Color.argb(105, 225, 238, 255)
             DockGlassStyle.MONOCHROME -> Color.argb(92, 255, 255, 255)
+            DockGlassStyle.ACCENT_GLASS -> Color.argb(130, 255, 255, 255)
         }
     }
 }
