@@ -33,13 +33,8 @@ enum class DockRenderMode(val id: String, val label: String) {
 
 data class LauncherDockConfig(
     val enabled: Boolean = false,
-<<<<<<< HEAD
-    val renderMode: DockRenderMode = DockRenderMode.OVERLAY,
-    val style: DockGlassStyle = DockGlassStyle.COLOROS_FOLDER,
-=======
     val renderMode: DockRenderMode = DockRenderMode.WALLPAPER,
     val style: DockGlassStyle = DockGlassStyle.MATERIAL,
->>>>>>> main
     val opacityPercent: Int = 26,
     val blurRadius: Int = 72,
     val heightDp: Int = 84,
@@ -94,13 +89,8 @@ object LauncherDockPrefs {
         }
         return LauncherDockConfig(
             enabled = sp.getBoolean(KEY_ENABLED, false),
-<<<<<<< HEAD
-            renderMode = safeRenderMode,
-            style = DockGlassStyle.fromId(sp.getString(KEY_STYLE, DockGlassStyle.COLOROS_FOLDER.id)),
-=======
             renderMode = DockRenderMode.fromId(sp.getString(KEY_RENDER_MODE, DockRenderMode.WALLPAPER.id)),
             style = DockGlassStyle.fromId(sp.getString(KEY_STYLE, DockGlassStyle.MATERIAL.id)),
->>>>>>> main
             opacityPercent = sp.getInt(KEY_OPACITY, 26).coerceIn(0, 90),
             blurRadius = sp.getInt(KEY_BLUR, 72).coerceIn(0, 150),
             heightDp = sp.getInt(KEY_HEIGHT, 84).coerceIn(20, 250),
@@ -203,7 +193,6 @@ object LauncherDockPrefs {
                 Color.argb(topAlpha, 92, 96, 104),
                 Color.argb(bottomAlpha, 34, 38, 46)
             )
-<<<<<<< HEAD
             DockGlassStyle.ACCENT_GLASS -> {
                 val base = ThemePaletteManager.resolveAccentScrimBaseColor(context)
                 intArrayOf(
@@ -211,7 +200,8 @@ object LauncherDockPrefs {
                     Color.argb(bottomAlpha, Color.red(base), Color.green(base), Color.blue(base))
                 )
             }
-=======
+        }
+    }
 >>>>>>> main
         }
     }

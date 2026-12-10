@@ -16,12 +16,6 @@ import android.graphics.Outline
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.Typeface
-<<<<<<< HEAD
-import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.GradientDrawable
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-=======
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.RenderEffect
@@ -548,14 +542,10 @@ class MainActivity : AppCompatActivity() {
                 text = style.label
                 isCheckable = true
                 setOnClickListener {
-<<<<<<< HEAD
                     if (!suppressDockEvents) {
                         val cur = LauncherDockPrefs.load(this@MainActivity)
                         updateDockConfig { it.copy(style = style) }
                     }
-=======
-                    if (!suppressDockEvents) updateDockConfig { it.copy(style = style) }
->>>>>>> main
                 }
             })
         }
@@ -3264,8 +3254,6 @@ class MainActivity : AppCompatActivity() {
     private inline fun updateDockConfig(transform: (LauncherDockConfig) -> LauncherDockConfig) {
         LauncherDockPrefs.save(this, transform(LauncherDockPrefs.load(this)))
         syncDockPreview()
-<<<<<<< HEAD
-=======
     }
 
     private fun syncDockPreview() {
