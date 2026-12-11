@@ -1,5 +1,6 @@
 package com.sauravultra.displaytuner
 
+import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -8,15 +9,19 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.view.WindowManager
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 object WallpaperBlurRenderer {
@@ -77,6 +82,97 @@ object WallpaperBlurRenderer {
         if (decoded.width == targetW && decoded.height == targetH) return decoded
         val cropped = centerCropBitmap(decoded, targetW, targetH)
         if (cropped !== decoded) decoded.recycle()
+        return cropped
+    }
+
+    /**
+     * Loads a crisp preview bitmap using (1) user's custom picked dock photo, (2) live system
+     * wallpaper when readable, or (3) a vibrant ColorOS-inspired multi-orb ambient artwork.
+     */
+    fun loadPreviewWallpaperBitmap(
+        context: Context,
+        targetW: Int = 540,
+        targetH: Int = 280
+    ): Bitmap {
+        loadScaledWallpaperBitmap(context, targetW, targetH)?.let { return it }
+
+        val sysDrawable = runCatching {
+            @Suppress("MissingPermission")
+            WallpaperManager.getInstance(context).drawable
+        }.getOrNull()
+        if (sysDrawable != null) {
+            drawableToScaledBitmap(sysDrawable, targetW, targetH)?.let { return it }
+        }
+
+        val bmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, targetW.toFloat(), targetH.toFloat(),
+                intArrayOf(
+                    Color.rgb(18, 34, 68),
+                    Color.rgb(66, 36, 94),
+                    Color.rgb(20, 68, 86)
+                ),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, targetW.toFloat(), targetH.toFloat(), bgPaint)
+
+        fun drawGlow(cx: Float, cy: Float, r: Float, centerColor: Int) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    cx, cy, r,
+                    intArrayOf(centerColor, Color.TRANSPARENT),
+                    floatArrayOf(0f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawCircle(cx, cy, r, paint)
+        }
+        drawGlow(targetW * 0.22f, targetH * 0.28f, targetW * 0.34f, Color.argb(195, 56, 189, 248))
+        drawGlow(targetW * 0.78f, targetH * 0.34f, targetW * 0.30f, Color.argb(180, 232, 121, 249))
+        drawGlow(targetW * 0.50f, targetH * 0.78f, targetW * 0.38f, Color.argb(185, 20, 184, 166))
+
+        // Crisp subtle diagonal shimmer lines so blur changes are immediately obvious
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(42, 255, 255, 255)
+            strokeWidth = max(2f, targetW / 180f)
+        }
+        for (i in -2..6) {
+            val x = targetW * 0.16f * i
+            canvas.drawLine(x, 0f, x + targetH * 0.65f, targetH.toFloat(), linePaint)
+        }
+        return bmp
+    }
+
+    /** Produces a downsampled StackBlurred bitmap for crisp real-time glass preview pills. */
+    fun createBlurredPreviewBitmap(source: Bitmap, blurRadius: Int): Bitmap {
+        if (blurRadius <= 0) {
+            return source.copy(Bitmap.Config.ARGB_8888, false)
+        }
+        val downScale = 2
+        val smallW = (source.width / downScale).coerceAtLeast(32)
+        val smallH = (source.height / downScale).coerceAtLeast(24)
+        val small = Bitmap.createScaledBitmap(source, smallW, smallH, true)
+        val stackR = (blurRadius / 3.2f).roundToInt().coerceIn(1, 42)
+        stackBlurInPlace(small, stackR)
+        return small
+    }
+
+    private fun drawableToScaledBitmap(drawable: Drawable, targetW: Int, targetH: Int): Bitmap? {
+        if (drawable is BitmapDrawable && drawable.bitmap != null && !drawable.bitmap.isRecycled) {
+            return centerCropBitmap(drawable.bitmap, targetW, targetH)
+        }
+        val w = drawable.intrinsicWidth.takeIf { it > 0 } ?: targetW
+        val h = drawable.intrinsicHeight.takeIf { it > 0 } ?: targetH
+        val raw = Bitmap.createBitmap(min(w, targetW * 2), min(h, targetH * 2), Bitmap.Config.ARGB_8888)
+        val c = Canvas(raw)
+        drawable.setBounds(0, 0, raw.width, raw.height)
+        drawable.draw(c)
+        val cropped = centerCropBitmap(raw, targetW, targetH)
+        if (cropped !== raw) raw.recycle()
         return cropped
     }
 

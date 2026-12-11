@@ -1,10 +1,82 @@
+## v1.7.4 (2026-12-09)
+- **Gestures Polish:**
+  - Automatically hide edge touch zones while the soft keyboard (`TYPE_INPUT_METHOD`) is open so keyboard edge keys remain responsive.
+  - Suppressed Activity transition animations (`ActivityOptions.makeCustomAnimation(..., 0, 0)`) and sped up the Home return after clicking Force Stop confirmation.
+
+## v1.7.3 (2026-12-09)
+- **New Gestures Tab — Rootless Long-Swipe to Force Stop (AccessibilityService Only):**
+  - Added invisible `TYPE_ACCESSIBILITY_OVERLAY` edge touch zones (`Color.TRANSPARENT` when idle) supporting Left Only, Right Only, or Both Edges with tuned Android system gesture exclusion.
+  - Added half-screen inward drag trigger (`25%–75%` width) + configurable hold timer (`0.2s–3.0s` in `0.1s` steps) with a floating circular progress ring near your finger, crisp `LONG_PRESS` haptic feedback, and a red (`#E53935`) `✕` release-to-kill badge; short or early swipes still trigger smooth Back navigation.
+  - Added preset profiles (**Quick Kill**, **Balanced**, **Safe Hold**), **Reset to Defaults**, vertical active screen area `RangeSlider` (`0%–95%`), edge touch width (`10–32dp`), and a `1.5s` **Live Zone Flash** overlay highlight when tuning vertical area or edge width.
+  - Added searchable **Excluded Apps (Whitelist)** screen with app icons, labels, package names, toggle switches, and automatic exclusion for System UI, Settings, ColorOS Display Tuner, and the active launcher (`Intent.CATEGORY_HOME`).
+  - Added automatic Accessibility Force Stop -> OK confirmation clicker (`3000ms` safety timeout), return Home, and `"Killed <App>"` / `"<App> is whitelisted"` feedback toasts.
+
+## v1.7.2 (2026-12-08)
+- **Live Status Bar & Home Dock Previews Fixed & Pinned:**
+  - Pinned the active **Live Preview** card above the scrolling controls (`Hide` / `Show` + `Expand` full-screen preview) so changes stay visible while adjusting every slider.
+  - Added real wallpaper loading (`DockWallpaperService` picked photo -> system wallpaper -> ColorOS multi-orb artwork) and **per-region StackBlurred frosted glass clipping** inside the Dock pill and Status Bar scrim so blur, height, bottom offset, margins, corner radius, divider, border, and icon layering update accurately.
+- **UltraMx-Inspired Theme Studio & Coherent Color System:**
+  - Replaced inconsistent static card/background XML tints with dynamic `ThemeEngine` palette resolution across cards, inner boxes, buttons, switches, sliders, chips, Dual-Tone Glass Header, and Bottom Navigation Bar.
+  - Added **UltraMx Theme Studio**: Design styles (*ColorOS 17 Fluid*, *Material 3*, *Colorful*, *Monochrome*), Brightness (*Follow System*, *Light*, *Dark*, *AMOLED Black* + Pitch Black Dark), 8 curated accent presets + **Multi-Color Custom HSV Picker**, Header Blur/Liquid sliders, Card Shape (*Squircle / Round / Square*), Card Surface (*Glass / Solid / Neumorph*), Card Borders, Bottom Bar Style/Surface/Blur sliders, Progress Bar thickness, and App Font Style (*System / Modern Sans / Editorial Serif / Tech Mono*).
+- **Upgraded Themed Dropdown Buttons:**
+  - Replaced unstyled stock `Spinner` controls across Quick Actions, Option Selectors, and Section Navigation with theme-aware UltraMx capsule dropdown buttons (`ListPopupWindow` + active badge + chevron + checkmark highlight) and automatic chip-to-dropdown sync.
+
+## v1.7.0 (2026-12-08)
+- Made the selected accent colour consistent across Material controls, switches, chips, sliders, and tonal surfaces in both Light and Dark modes.
+- Reduced the live Dock preview to the same compact 94dp preview height as the Status Bar preview while scaling dock height and offset proportionally.
+- Published as version code 31 so devices on v1.6.9 can detect this OTA update.
+
+## v1.6.5 (2026-12-08)
+- Restored the original persistent Status bar, Dock, Display and About bottom tabs as a selectable navigation mode.
+- Kept Dropdown-based and Page-based (previous/next arrows) navigation as independent alternatives.
+- Made bottom tabs the default for existing installs that were using the old page-mode default, while preserving an explicitly selected dropdown mode.
+
+## v1.6.4 (2026-12-08)
+- Added a saved navigation preference: Dropdown-based feature selection or Page-based navigation with previous/next arrows.
+- Replaced the crowded bottom navigation row with a compact, theme-aware feature selector above the content.
+- Kept Status bar, Dock, Display and About sections available in both navigation modes.
+
+## v1.6.3 (2026-12-08)
+- Added a selectable Thick progress-bar style alongside Standard in App appearance.
+- The OTA download progress indicator now uses the selected style; Thick uses a 16dp track.
+
+## v1.6.2 (2026-12-08)
+- Fixed appearance mode to follow Android's system light/dark setting by default, with optional forced Light or Dark modes.
+- Added a Dark-mode AMOLED pitch-black toggle that applies consistently to app surfaces and the Fluid Glass backdrop.
+- Corrected light/dark surface, text, outline, status-bar and navigation-bar colour tokens.
+- Added separate light and dark accent palettes to preserve readable contrast.
+
+## v1.6.1 (2026-12-08)
+- Added independent Light and Dark appearance modes for all three app themes.
+- Replaced accent-name chips with selectable circular colour swatches.
+- Added global Material, Thick and Slim slider styles.
+- Redesigned the bottom navigation as a rounded floating bar with selected-state indicator and refreshed plump icons.
+
+## v1.6.0 (2026-12-08)
+- Fixed dock preview icon layering so the foreground toggle visibly changes which layer is on top.
+- Added app-only UI density and font-size controls in About; system DPI and font scale are untouched.
+- Replaced the old theme list with exactly three themes: Fluid Glass (ColorOS 17), Material (pitch black), and Monochrome.
+- Added independent accent colour selection.
+- Moved app appearance and app tools into About; update controls remain in About.
+- Standardized buttons to a compact, consistent height and shape.
+- Reworked OTA download progress with a compact, themed Material progress indicator.
+
 # Changelog
 
+<<<<<<< HEAD
+## v1.5.9
+- **Iconify-inspired bottom navigation:** Replaced the top tab strip with persistent bottom navigation for Status bar, Dock, Display and About.
+- **Independent feature pages:** Moved the existing settings cards into their matching pages so unrelated settings no longer remain visible across tabs.
+- **Live previews:** Rebuilt status-bar, dock and display previews; dock style, opacity, blur, size, position, radius and border now refresh from saved settings, while status-bar and typography controls update their own previews.
+- **Preview interaction fixes:** The Dock preview action now returns to the inline preview instead of launching a temporary accessibility overlay.
+- **OTA:** Version 1.5.9 (version code 20) supersedes 1.5.8 and supports in-place updates from 1.5.7.
+=======
 ## v1.5.8
 - **Dock Glass Theme Presets:** Added Liquid Glass, Material, and Monochrome styles with updated style rendering.
 - **Live Dock Preview:** Added an in-page preview above the dock appearance controls so style changes can be checked without returning to the launcher.
 - **Liquid Glass Blur Strength:** Clarified and exposed the blur-strength control in the dock preview/settings flow.
 - **Release and OTA version alignment:** Bumped Android version code/name so devices on v1.5.7 can receive this update through the in-app OTA updater.
+>>>>>>> main
 
 ## v1.5.1
 - **Blur Dock Behind Your Real ColorOS Icons (No Duplicate Icons):**

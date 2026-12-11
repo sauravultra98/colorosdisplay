@@ -1,0 +1,668 @@
+package com.sauravultra.displaytuner
+
+import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.app.ActivityOptions
+import android.content.Context
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import android.view.animation.LinearInterpolator
+import android.widget.Toast
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Rootless Accessibility edge long-swipe to Force Stop foreground apps cleanly:
+ * - Zero visible strip when idle (`Color.TRANSPARENT`).
+ * - Dynamic WindowManager positioning per Left / Right / Both edge side + vertical % slice + dp width.
+ * - Live Zone Flash (`1.5s`) while adjusting vertical slice or edge width sliders.
+ * - Floating circular indicator near finger with progress arc -> `#E53935` red X when armed.
+ * - Falls back smoothly to `GLOBAL_ACTION_BACK` when released early or short-swiped (`> 24dp`).
+ * - Settings App Info `"Force stop" -> "OK"` auto-clicker with 3000ms safety timeout.
+ */
+class EdgeKillController(
+    private val service: AccessibilityService,
+    private val windowManager: WindowManager,
+    private val foregroundPackageProvider: () -> String?
+) {
+    private val handler = Handler(Looper.getMainLooper())
+
+    private var leftEdgeView: View? = null
+    private var leftEdgeParams: WindowManager.LayoutParams? = null
+    private var rightEdgeView: View? = null
+    private var rightEdgeParams: WindowManager.LayoutParams? = null
+
+    private var indicatorView: FloatingKillIndicatorView? = null
+    private var indicatorParams: WindowManager.LayoutParams? = null
+
+    private var isFlashingZones = false
+    private val endFlashRunnable = Runnable { fadeOutZoneFlash() }
+
+    // Active drag gesture state
+    private var startRawX = 0f
+    private var startRawY = 0f
+    private var holdStarted = false
+    private var isKillArmed = false
+    private var activeConfig = GestureKillConfig()
+    private var activeScreenW = 1080
+    private var activeScreenH = 2400
+    private var activeTouchView: View? = null
+    private var downForegroundPkg: String? = null
+    private var isKeyboardVisible: Boolean = false
+
+    private val holdCompleteRunnable = Runnable {
+        if (!holdStarted) return@Runnable
+        isKillArmed = true
+        activeTouchView?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        indicatorView?.setArmed(true)
+        AppLogger.log(service, "GESTURE", "Kill armed for pkg=$downForegroundPkg")
+    }
+
+    // Accessibility Force-Stop auto-clicker state
+    @Volatile
+    var isAutoKilling: Boolean = false
+        private set
+    private var killingTargetPackage: String? = null
+    private var killingTargetLabel: String? = null
+    private var forceStopClicked: Boolean = false
+    private var forceStopSourceWindowId: Int = -1
+    private val forceStopSourceBounds = Rect()
+
+    private val autoKillTimeoutRunnable = Runnable {
+        if (isAutoKilling) {
+            AppLogger.log(service, "GESTURE", "Auto-kill safety timeout (3000ms) reached for $killingTargetPackage")
+            resetAutoKillState()
+        }
+    }
+
+    private val dialogFollowUpRunnable = Runnable {
+        if (isAutoKilling) {
+            val root = runCatching { service.rootInActiveWindow }.getOrNull()
+            val wins = runCatching { service.windows }.getOrNull()
+            processSettingsNodes(root, wins)
+        }
+    }
+
+    fun syncConfig(screenWidth: Int, screenHeight: Int) {
+        activeScreenW = screenWidth.coerceAtLeast(320)
+        activeScreenH = screenHeight.coerceAtLeast(480)
+        val cfg = GestureKillPrefs.load(service)
+        activeConfig = cfg
+
+        val allowTouchZones = (cfg.enabled && !isKeyboardVisible) || isFlashingZones
+        val showLeft = allowTouchZones &&
+            (cfg.activeEdgeSide == GestureEdgeSide.LEFT || cfg.activeEdgeSide == GestureEdgeSide.BOTH)
+        val showRight = allowTouchZones &&
+            (cfg.activeEdgeSide == GestureEdgeSide.RIGHT || cfg.activeEdgeSide == GestureEdgeSide.BOTH)
+
+        updateSingleEdge(isLeft = true, visible = showLeft, cfg = cfg)
+        updateSingleEdge(isLeft = false, visible = showRight, cfg = cfg)
+    }
+
+    fun flashZones(durationMs: Long = 1500L, screenWidth: Int, screenHeight: Int) {
+        handler.removeCallbacks(endFlashRunnable)
+        isFlashingZones = true
+        syncConfig(screenWidth, screenHeight)
+
+        val flashDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(Color.argb(128, 56, 189, 248))
+            setStroke(dpToPx(2), Color.argb(235, 125, 211, 252))
+            cornerRadius = dpToPx(8).toFloat()
+        }
+        listOfNotNull(leftEdgeView, rightEdgeView).forEach { v ->
+            v.animate().cancel()
+            v.alpha = 1f
+            v.background = flashDrawable.constantState?.newDrawable()?.mutate() ?: flashDrawable
+        }
+        handler.postDelayed(endFlashRunnable, durationMs)
+    }
+
+    private fun fadeOutZoneFlash() {
+        val views = listOfNotNull(leftEdgeView, rightEdgeView)
+        if (views.isEmpty()) {
+            isFlashingZones = false
+            return
+        }
+        views.forEach { v ->
+            v.animate().alpha(0f).setDuration(220L).withEndAction {
+                v.setBackgroundColor(Color.TRANSPARENT)
+                v.alpha = 1f
+                if (isFlashingZones) {
+                    isFlashingZones = false
+                    syncConfig(activeScreenW, activeScreenH)
+                }
+            }.start()
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun updateSingleEdge(isLeft: Boolean, visible: Boolean, cfg: GestureKillConfig) {
+        var view = if (isLeft) leftEdgeView else rightEdgeView
+        var params = if (isLeft) leftEdgeParams else rightEdgeParams
+
+        if (!visible) {
+            view?.visibility = View.GONE
+            return
+        }
+
+        val widthPx = dpToPx(cfg.edgeWidthDp).coerceAtLeast(dpToPx(10))
+        val topPx = (activeScreenH * (cfg.verticalTopPercent / 100f)).roundToInt().coerceIn(0, activeScreenH - dpToPx(48))
+        val bottomPx = (activeScreenH * (cfg.verticalBottomPercent / 100f)).roundToInt()
+            .coerceIn(topPx + dpToPx(32), activeScreenH)
+        val heightPx = (bottomPx - topPx).coerceAtLeast(dpToPx(32))
+
+        if (view == null || params == null) {
+            val edge = View(service).apply {
+                setBackgroundColor(Color.TRANSPARENT)
+                addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && v.width > 0 && v.height > 0) {
+                        v.systemGestureExclusionRects = listOf(Rect(0, 0, v.width, v.height))
+                    }
+                }
+            }
+            val lp = WindowManager.LayoutParams(
+                widthPx,
+                heightPx,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or if (isLeft) Gravity.START else Gravity.END
+                x = 0
+                y = topPx
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+            edge.setOnTouchListener { v, event -> handleEdgeTouch(v, event, isLeft) }
+            runCatching {
+                windowManager.addView(edge, lp)
+                if (isLeft) {
+                    leftEdgeView = edge
+                    leftEdgeParams = lp
+                } else {
+                    rightEdgeView = edge
+                    rightEdgeParams = lp
+                }
+                view = edge
+                params = lp
+            }.onFailure {
+                AppLogger.log(service, "GESTURE", "Failed to add edge view (left=$isLeft): ${it.message}")
+            }
+        }
+
+        val attachedView = view ?: return
+        val attachedLp = params ?: return
+        attachedLp.width = widthPx
+        attachedLp.height = heightPx
+        attachedLp.y = topPx
+        attachedLp.gravity = Gravity.TOP or if (isLeft) Gravity.START else Gravity.END
+        attachedView.visibility = View.VISIBLE
+        if (!isFlashingZones) {
+            attachedView.setBackgroundColor(Color.TRANSPARENT)
+        }
+        runCatching { windowManager.updateViewLayout(attachedView, attachedLp) }
+    }
+
+    private fun handleEdgeTouch(v: View, event: MotionEvent, isLeft: Boolean): Boolean {
+        val cfg = GestureKillPrefs.load(service)
+        if (!cfg.enabled) return false
+
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                activeConfig = cfg
+                activeTouchView = v
+                startRawX = event.rawX
+                startRawY = event.rawY
+                holdStarted = false
+                isKillArmed = false
+                downForegroundPkg = foregroundPackageProvider()
+                handler.removeCallbacks(holdCompleteRunnable)
+                hideFloatingIndicator()
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dragDistance = abs(event.rawX - startRawX)
+                val triggerThresholdPx = activeScreenW * (activeConfig.swipeTriggerPercent / 100f)
+
+                if (dragDistance >= triggerThresholdPx) {
+                    showOrMoveFloatingIndicator(event.rawX, event.rawY, isLeft)
+                    if (!holdStarted) {
+                        holdStarted = true
+                        isKillArmed = false
+                        indicatorView?.startCharging(activeConfig.holdDurationMs)
+                        handler.removeCallbacks(holdCompleteRunnable)
+                        handler.postDelayed(holdCompleteRunnable, activeConfig.holdDurationMs)
+                    }
+                } else {
+                    if (holdStarted || isKillArmed) {
+                        handler.removeCallbacks(holdCompleteRunnable)
+                        holdStarted = false
+                        isKillArmed = false
+                        hideFloatingIndicator()
+                    }
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                val armed = isKillArmed
+                val totalDrag = abs(event.rawX - startRawX)
+                val wasHolding = holdStarted
+                cancelActiveTouchState()
+
+                if (armed) {
+                    val targetPkg = foregroundPackageProvider() ?: downForegroundPkg
+                    handleArmedKillTrigger(targetPkg)
+                } else if (wasHolding || totalDrag > dpToPx(24)) {
+                    service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                }
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                cancelActiveTouchState()
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun cancelActiveTouchState() {
+        handler.removeCallbacks(holdCompleteRunnable)
+        holdStarted = false
+        isKillArmed = false
+        activeTouchView = null
+        hideFloatingIndicator()
+    }
+
+    private fun ensureFloatingIndicatorAttached(): FloatingKillIndicatorView? {
+        indicatorView?.let { return it }
+        val sizePx = dpToPx(58)
+        val view = FloatingKillIndicatorView(service).apply {
+            visibility = View.GONE
+        }
+        val lp = WindowManager.LayoutParams(
+            sizePx,
+            sizePx,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = activeScreenW / 2
+            y = activeScreenH / 2
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        }
+        runCatching {
+            windowManager.addView(view, lp)
+            indicatorView = view
+            indicatorParams = lp
+        }.onFailure {
+            AppLogger.log(service, "GESTURE", "Failed to add indicator view: ${it.message}")
+        }
+        return indicatorView
+    }
+
+    private fun showOrMoveFloatingIndicator(rawX: Float, rawY: Float, startedFromLeft: Boolean) {
+        val view = ensureFloatingIndicatorAttached() ?: return
+        val lp = indicatorParams ?: return
+        val sizePx = lp.width
+        val xOffset = if (startedFromLeft) dpToPx(18) else -sizePx - dpToPx(18)
+        val targetX = (rawX + xOffset).roundToInt().coerceIn(dpToPx(8), (activeScreenW - sizePx - dpToPx(8)).coerceAtLeast(dpToPx(8)))
+        val targetY = (rawY - dpToPx(82)).roundToInt().coerceIn(dpToPx(32), (activeScreenH - sizePx - dpToPx(16)).coerceAtLeast(dpToPx(32)))
+        lp.x = targetX
+        lp.y = targetY
+        if (view.visibility != View.VISIBLE) {
+            view.visibility = View.VISIBLE
+        }
+        runCatching { windowManager.updateViewLayout(view, lp) }
+    }
+
+    private fun hideFloatingIndicator() {
+        indicatorView?.stop()
+        indicatorView?.visibility = View.GONE
+    }
+
+    private fun handleArmedKillTrigger(targetPkg: String?) {
+        if (targetPkg.isNullOrBlank()) {
+            AppLogger.log(service, "GESTURE", "Kill skipped: no active foreground package")
+            return
+        }
+        val label = GestureKillPrefs.resolveAppLabel(service, targetPkg)
+        if (GestureKillPrefs.isPackageExcluded(service, targetPkg)) {
+            AppLogger.log(service, "GESTURE", "Skipped excluded/whitelisted app: $targetPkg ($label)")
+            Toast.makeText(service, "$label is whitelisted", Toast.LENGTH_SHORT).show()
+            return
+        }
+        startForceStopKill(targetPkg, label)
+    }
+
+    private fun startForceStopKill(targetPkg: String, targetLabel: String) {
+        handler.removeCallbacks(autoKillTimeoutRunnable)
+        handler.removeCallbacks(dialogFollowUpRunnable)
+        isAutoKilling = true
+        killingTargetPackage = targetPkg
+        killingTargetLabel = targetLabel
+        forceStopClicked = false
+        forceStopSourceWindowId = -1
+        forceStopSourceBounds.setEmpty()
+
+        AppLogger.log(service, "GESTURE", "Launching Force Stop flow for $targetPkg ($targetLabel)")
+        handler.postDelayed(autoKillTimeoutRunnable, 3000L)
+
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$targetPkg")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        }
+        val noAnimOpts = ActivityOptions.makeCustomAnimation(service, 0, 0).toBundle()
+        runCatching { service.startActivity(intent, noAnimOpts) }.onFailure { err ->
+            AppLogger.log(service, "GESTURE", "Failed to open App Info for $targetPkg: ${err.message}")
+            resetAutoKillState()
+        }
+    }
+
+    fun onAccessibilityEvent(root: AccessibilityNodeInfo?, windows: List<AccessibilityWindowInfo>?) {
+        val imeVisible = windows?.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } == true
+        if (imeVisible != isKeyboardVisible) {
+            isKeyboardVisible = imeVisible
+            syncConfig(activeScreenW, activeScreenH)
+        }
+        if (!isAutoKilling) return
+        val activePkg = root?.packageName?.toString()
+        val hasSettingsWindow = activePkg == PKG_SETTINGS ||
+            windows?.any { w -> runCatching { w.root?.packageName?.toString() }.getOrNull() == PKG_SETTINGS } == true
+        if (!hasSettingsWindow) return
+        processSettingsNodes(root, windows)
+    }
+
+    private fun processSettingsNodes(
+        activeRoot: AccessibilityNodeInfo?,
+        windows: List<AccessibilityWindowInfo>?
+    ) {
+        if (!isAutoKilling) return
+
+        val candidateRoots = ArrayList<Pair<Int, AccessibilityNodeInfo>>()
+        windows?.forEach { win ->
+            val r = runCatching { win.root }.getOrNull() ?: return@forEach
+            val rPkg = r.packageName?.toString()
+            if (rPkg == PKG_SETTINGS || win.type == AccessibilityWindowInfo.TYPE_APPLICATION) {
+                candidateRoots += win.id to r
+            }
+        }
+        if (activeRoot != null && candidateRoots.none { it.second == activeRoot }) {
+            candidateRoots += (activeRoot.windowId) to activeRoot
+        }
+
+        if (!forceStopClicked) {
+            val forceNode = findForceStopNode(candidateRoots)
+            if (forceNode != null) {
+                val (winId, node) = forceNode
+                val target = findClickableOrSelf(node)
+                if (!target.isEnabled) {
+                    AppLogger.log(service, "GESTURE", "Force stop button disabled for $killingTargetPackage; backing out")
+                    finishAutoKill(killed = false, goBack = true)
+                    return
+                }
+                forceStopSourceWindowId = winId
+                target.getBoundsInScreen(forceStopSourceBounds)
+                forceStopClicked = true
+                target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                AppLogger.log(service, "GESTURE", "Clicked Force stop for $killingTargetPackage")
+                handler.removeCallbacks(dialogFollowUpRunnable)
+                handler.postDelayed(dialogFollowUpRunnable, 140L)
+            }
+            return
+        }
+
+        // Step 2: Confirm dialog ("OK" / "Force stop" / android:id/button1)
+        val confirmNode = findConfirmDialogButton(candidateRoots)
+        if (confirmNode != null && confirmNode.isEnabled) {
+            confirmNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            AppLogger.log(service, "GESTURE", "Clicked confirmation button -> Killed $killingTargetPackage ($killingTargetLabel)")
+            finishAutoKill(killed = true, goBack = false)
+        }
+    }
+
+    private fun finishAutoKill(killed: Boolean, goBack: Boolean) {
+        val label = killingTargetLabel ?: killingTargetPackage ?: "App"
+        resetAutoKillState()
+        if (goBack) {
+            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        } else if (killed) {
+            handler.postDelayed({
+                service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+                Toast.makeText(service, "Killed $label", Toast.LENGTH_SHORT).show()
+            }, 30L)
+        }
+    }
+
+    private fun resetAutoKillState() {
+        handler.removeCallbacks(autoKillTimeoutRunnable)
+        handler.removeCallbacks(dialogFollowUpRunnable)
+        isAutoKilling = false
+        killingTargetPackage = null
+        killingTargetLabel = null
+        forceStopClicked = false
+        forceStopSourceWindowId = -1
+        forceStopSourceBounds.setEmpty()
+    }
+
+    private fun findForceStopNode(roots: List<Pair<Int, AccessibilityNodeInfo>>): Pair<Int, AccessibilityNodeInfo>? {
+        val viewIds = listOf(
+            "com.android.settings:id/right_button",
+            "com.android.settings:id/middle_button",
+            "com.android.settings:id/button2",
+            "com.android.settings:id/force_stop_button"
+        )
+        for ((winId, root) in roots) {
+            for (id in viewIds) {
+                val found = runCatching { root.findAccessibilityNodeInfosByViewId(id) }.getOrNull().orEmpty()
+                for (n in found) {
+                    val text = n.text?.toString().orEmpty()
+                    val desc = n.contentDescription?.toString().orEmpty()
+                    if (text.contains("force", ignoreCase = true) || desc.contains("force", ignoreCase = true) || id != "com.android.settings:id/right_button") {
+                        return winId to n
+                    }
+                }
+            }
+            for (query in listOf("Force stop", "Force Stop")) {
+                val found = runCatching { root.findAccessibilityNodeInfosByText(query) }.getOrNull().orEmpty()
+                for (n in found) {
+                    val txt = n.text?.toString()?.trim().orEmpty()
+                    if (txt.equals("Force stop", ignoreCase = true) || txt.contains("Force stop", ignoreCase = true)) {
+                        return winId to n
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    private fun findConfirmDialogButton(roots: List<Pair<Int, AccessibilityNodeInfo>>): AccessibilityNodeInfo? {
+        for ((_, root) in roots) {
+            for (id in listOf("android:id/button1", "com.android.settings:id/button1")) {
+                val byId = runCatching { root.findAccessibilityNodeInfosByViewId(id) }.getOrNull().orEmpty()
+                for (n in byId) {
+                    val target = findClickableOrSelf(n)
+                    if (target.isEnabled && target.isClickable) return target
+                }
+            }
+        }
+        val bounds = Rect()
+        for ((winId, root) in roots) {
+            for (query in listOf("OK", "Force stop", "Force Stop")) {
+                val found = runCatching { root.findAccessibilityNodeInfosByText(query) }.getOrNull().orEmpty()
+                for (n in found) {
+                    val txt = n.text?.toString()?.trim().orEmpty()
+                    val isOk = txt.equals("OK", ignoreCase = true)
+                    val isForce = txt.equals("Force stop", ignoreCase = true)
+                    if (!isOk && !isForce) continue
+
+                    val target = findClickableOrSelf(n)
+                    if (!target.isEnabled || !target.isClickable) continue
+
+                    if (isForce && winId == forceStopSourceWindowId) {
+                        target.getBoundsInScreen(bounds)
+                        if (bounds == forceStopSourceBounds) continue
+                    }
+                    return target
+                }
+            }
+        }
+        return null
+    }
+
+    private fun findClickableOrSelf(node: AccessibilityNodeInfo): AccessibilityNodeInfo {
+        var cur: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (cur != null && depth < 3) {
+            if (cur.isClickable) return cur
+            cur = cur.parent
+            depth++
+        }
+        return node
+    }
+
+    fun detach() {
+        handler.removeCallbacks(endFlashRunnable)
+        handler.removeCallbacks(holdCompleteRunnable)
+        resetAutoKillState()
+        listOfNotNull(leftEdgeView, rightEdgeView, indicatorView).forEach { v ->
+            runCatching { windowManager.removeViewImmediate(v) }
+        }
+        leftEdgeView = null
+        leftEdgeParams = null
+        rightEdgeView = null
+        rightEdgeParams = null
+        indicatorView?.stop()
+        indicatorView = null
+        indicatorParams = null
+    }
+
+    private fun dpToPx(dp: Int): Int =
+        (dp * service.resources.displayMetrics.density).roundToInt()
+
+    private class FloatingKillIndicatorView(context: Context) : View(context) {
+        private var progress = 0f
+        private var armed = false
+        private var animator: ValueAnimator? = null
+
+        private val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+        }
+        private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val crossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            color = Color.WHITE
+        }
+        private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        private val arcBounds = RectF()
+
+        fun startCharging(durationMs: Long) {
+            armed = false
+            progress = 0f
+            animator?.cancel()
+            animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = durationMs.coerceAtLeast(100L)
+                interpolator = LinearInterpolator()
+                addUpdateListener { anim ->
+                    progress = anim.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+            invalidate()
+        }
+
+        fun setArmed(isArmed: Boolean) {
+            armed = isArmed
+            if (isArmed) {
+                progress = 1f
+                animator?.cancel()
+            }
+            invalidate()
+        }
+
+        fun stop() {
+            animator?.cancel()
+            animator = null
+            armed = false
+            progress = 0f
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val d = resources.displayMetrics.density
+            val cx = width / 2f
+            val cy = height / 2f
+            val radius = (minOf(width, height) / 2f) - 4f * d
+            if (radius <= 0f) return
+
+            circlePaint.color = if (armed) Color.parseColor("#E53935") else Color.argb(215, 16, 22, 34)
+            canvas.drawCircle(cx, cy, radius, circlePaint)
+
+            borderPaint.strokeWidth = 1.4f * d
+            borderPaint.color = if (armed) Color.argb(220, 255, 255, 255) else Color.argb(95, 255, 255, 255)
+            canvas.drawCircle(cx, cy, radius, borderPaint)
+
+            val pad = 6f * d
+            arcBounds.set(cx - radius + pad, cy - radius + pad, cx + radius - pad, cy + radius - pad)
+            arcPaint.strokeWidth = 4f * d
+            arcPaint.color = if (armed) Color.WHITE else ThemePaletteManager.resolvePrimaryAccentColor(context)
+            canvas.drawArc(arcBounds, -90f, 360f * progress, false, arcPaint)
+
+            if (armed) {
+                val crossR = 7.5f * d
+                crossPaint.strokeWidth = 2.6f * d
+                canvas.drawLine(cx - crossR, cy - crossR, cx + crossR, cy + crossR, crossPaint)
+                canvas.drawLine(cx - crossR, cy + crossR, cx + crossR, cy - crossR, crossPaint)
+            } else {
+                dotPaint.color = Color.WHITE
+                canvas.drawCircle(cx, cy, 4f * d, dotPaint)
+            }
+        }
+    }
+
+    companion object {
+        private const val PKG_SETTINGS = "com.android.settings"
+    }
+}

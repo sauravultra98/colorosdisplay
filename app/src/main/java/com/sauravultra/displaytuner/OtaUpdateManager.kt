@@ -26,7 +26,8 @@ data class OtaReleaseInfo(
     val versionName: String,
     val apkUrl: String,
     val changelog: String,
-    val publishedAt: String
+    val publishedAt: String,
+    val sha256: String? = null
 )
 
 object OtaUpdateManager {
@@ -65,6 +66,7 @@ object OtaUpdateManager {
     fun downloadApk(
         context: Context,
         apkUrl: String,
+        expectedSha256: String? = null,
         onProgress: (percent: Int, downloadedBytes: Long, totalBytes: Long) -> Unit,
         onComplete: (Result<File>) -> Unit
     ) {
@@ -103,7 +105,15 @@ object OtaUpdateManager {
                 }
                 conn.disconnect()
                 if (!dest.exists() || dest.length() < 10_000L) {
+                    dest.delete()
                     error("Downloaded APK file is incomplete.")
+                }
+                if (!expectedSha256.isNullOrBlank()) {
+                    require(expectedSha256.matches(Regex("^[A-Fa-f0-9]{64}$"))) { "Invalid SHA-256 value in update metadata." }
+                    if (!sha256Of(dest).equals(expectedSha256, ignoreCase = true)) {
+                        dest.delete()
+                        error("APK integrity check failed (SHA-256 mismatch).")
+                    }
                 }
                 dest
             }
@@ -224,7 +234,8 @@ object OtaUpdateManager {
                 versionName = obj.getString("versionName"),
                 apkUrl = obj.getString("apkUrl"),
                 changelog = obj.optString("changelog", "").ifBlank { "Bug fixes and improvements." },
-                publishedAt = obj.optString("publishedAt", "")
+                publishedAt = obj.optString("publishedAt", ""),
+                sha256 = obj.optString("sha256").takeIf { it.isNotBlank() }
             )
         }.getOrNull()
     }
@@ -260,6 +271,19 @@ object OtaUpdateManager {
             changelog = obj.optString("body", "Latest GitHub Release"),
             publishedAt = obj.optString("published_at", "")
         )
+    }
+
+    private fun sha256Of(file: File): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(16 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     private fun isNewerVersionName(remote: String, local: String): Boolean {

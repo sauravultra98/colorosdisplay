@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="seed_primary">#0A84FF</color>
+    <color name="fluid_background">#EEF3FB</color>
+    <color name="seed_primary">#C51F2B</color>
+    <color name="red_primary">#C51F2B</color>
+    <color name="red_container">#FCE4E6</color>
+    <color name="red_orb_top">#80F43F5E</color>
+    <color name="red_orb_bottom">#66C51F2B</color>
     <color name="seed_on_primary">#FFFFFF</color>
     <color name="seed_primary_container">#D6E9FF</color>
     <color name="seed_on_primary_container">#001D36</color>

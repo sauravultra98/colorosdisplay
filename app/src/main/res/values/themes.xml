@@ -1,37 +1,151 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.ColorOSDisplayTuner" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/aqua_primary</item>
-        <item name="colorOnPrimary">@color/seed_on_primary</item>
-        <item name="colorPrimaryContainer">@color/aqua_container</item>
-        <item name="colorOnPrimaryContainer">@color/seed_on_primary_container</item>
-        <item name="android:windowBackground">@color/backdrop_base</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
+    <style name="Theme.ColorOSDisplayTuner" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#D62839</item><item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#FADADD</item><item name="colorOnPrimaryContainer">#410008</item>
+        <item name="colorSecondary">#6B7280</item><item name="android:windowBackground">@color/fluid_background</item>
     </style>
-
-    <style name="Theme.ColorOSDisplayTuner.Aqua" parent="Theme.ColorOSDisplayTuner">
-        <item name="colorPrimary">@color/aqua_primary</item>
-        <item name="colorPrimaryContainer">@color/aqua_container</item>
+    <style name="Theme.ColorOSDisplayTuner.FluidGlass" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#D62839</item><item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#FADADD</item><item name="colorOnPrimaryContainer">#410008</item>
+        <item name="colorSecondary">#6B7280</item><item name="colorSecondaryContainer">#E8EFFF</item>
+        <item name="colorSurface">#F5F7FC</item><item name="colorSurfaceContainer">#E9EEF7</item>
+        <item name="colorSurfaceContainerHigh">#E1E8F2</item><item name="colorSurfaceVariant">#DDE4EF</item>
+        <item name="android:windowBackground">@color/fluid_background</item>
+        <item name="android:colorBackground">#F5F7FC</item>
+        <item name="colorOnBackground">#18202B</item>
+        <item name="colorOnSurface">#18202B</item>
+        <item name="colorOnSurfaceVariant">#596579</item>
+        <item name="colorOutline">#D5DCE7</item>
+        <item name="colorOutlineVariant">#D5DCE7</item>
+        <item name="android:statusBarColor">#F5F7FC</item>
+        <item name="android:navigationBarColor">#F5F7FC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+</style>
+    <style name="Theme.ColorOSDisplayTuner.FluidGlass_Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#FF9AA5</item><item name="colorOnPrimary">#510014</item>
+        <item name="colorPrimaryContainer">#7B2434</item><item name="colorOnPrimaryContainer">#FFD9DE</item>
+        <item name="colorSecondary">#B8C6E0</item><item name="colorSecondaryContainer">#303D55</item>
+        <item name="colorSurface">#151923</item><item name="colorSurfaceContainer">#202735</item>
+        <item name="colorSurfaceContainerHigh">#2A3343</item><item name="colorSurfaceVariant">#354052</item>
+        <item name="android:windowBackground">#151923</item>
+        <item name="android:colorBackground">#151923</item>
+        <item name="colorOnBackground">#F4F6FA</item>
+        <item name="colorOnSurface">#F4F6FA</item>
+        <item name="colorOnSurfaceVariant">#C2CAD8</item>
+        <item name="colorOutline">#465064</item>
+        <item name="colorOutlineVariant">#465064</item>
+        <item name="android:statusBarColor">#151923</item>
+        <item name="android:navigationBarColor">#151923</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+</style>
+    <style name="Theme.ColorOSDisplayTuner.MaterialBlack" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#D62839</item><item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#FADADD</item><item name="colorOnPrimaryContainer">#410008</item>
+        <item name="colorSurface">#FFFFFF</item><item name="colorSurfaceContainer">#F2F2F2</item>
+        <item name="colorSurfaceContainerHigh">#E8E8E8</item><item name="colorSurfaceVariant">#E2E2E2</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:colorBackground">#FFFFFF</item>
+        <item name="colorOnBackground">#171717</item>
+        <item name="colorOnSurface">#171717</item>
+        <item name="colorOnSurfaceVariant">#5F6368</item>
+        <item name="colorOutline">#DADCE0</item>
+        <item name="colorOutlineVariant">#DADCE0</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+</style>
+    <style name="Theme.ColorOSDisplayTuner.MaterialBlack_Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorSurface">#171717</item><item name="colorSurfaceContainerLowest">#101010</item>
+        <item name="colorSurfaceContainerLow">#1D1D1D</item><item name="colorSurfaceContainer">#242424</item>
+        <item name="colorSurfaceContainerHigh">#2E2E2E</item><item name="colorSurfaceVariant">#383838</item>
+        <item name="android:windowBackground">#171717</item>
+        <item name="android:colorBackground">#171717</item>
+        <item name="colorOnBackground">#F5F5F5</item>
+        <item name="colorOnSurface">#F5F5F5</item>
+        <item name="colorOnSurfaceVariant">#C2C2C2</item>
+        <item name="colorOutline">#4A4A4A</item>
+        <item name="colorOutlineVariant">#4A4A4A</item>
+        <item name="android:statusBarColor">#171717</item>
+        <item name="android:navigationBarColor">#171717</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+</style>
+    <style name="Theme.ColorOSDisplayTuner.Monochrome" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#303030</item><item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#E0E0E0</item><item name="colorOnPrimaryContainer">#171717</item>
+        <item name="colorSurface">#F7F7F7</item><item name="colorSurfaceContainer">#EEEEEE</item>
+        <item name="colorSurfaceContainerHigh">#E5E5E5</item><item name="colorSurfaceVariant">#DDDDDD</item>
+        <item name="android:windowBackground">#F7F7F7</item>
+        <item name="android:colorBackground">#F7F7F7</item>
+        <item name="colorOnBackground">#171717</item>
+        <item name="colorOnSurface">#171717</item>
+        <item name="colorOnSurfaceVariant">#5F5F5F</item>
+        <item name="colorOutline">#D6D6D6</item>
+        <item name="colorOutlineVariant">#D6D6D6</item>
+        <item name="android:statusBarColor">#F7F7F7</item>
+        <item name="android:navigationBarColor">#F7F7F7</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+</style>
+    <style name="Theme.ColorOSDisplayTuner.Monochrome_Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#BDBDBD</item><item name="colorOnPrimary">#101010</item>
+        <item name="colorPrimaryContainer">#303030</item><item name="colorOnPrimaryContainer">#F5F5F5</item>
+        <item name="colorSurface">#101010</item><item name="colorSurfaceContainerLowest">#080808</item>
+        <item name="colorSurfaceContainerLow">#121212</item><item name="colorSurfaceContainer">#1C1C1C</item>
+        <item name="colorSurfaceContainerHigh">#262626</item><item name="colorSurfaceVariant">#303030</item>
+        <item name="android:windowBackground">#101010</item>
+        <item name="android:colorBackground">#101010</item>
+        <item name="colorOnBackground">#F5F5F5</item>
+        <item name="colorOnSurface">#F5F5F5</item>
+        <item name="colorOnSurfaceVariant">#BDBDBD</item>
+        <item name="colorOutline">#454545</item>
+        <item name="colorOutlineVariant">#454545</item>
+        <item name="android:statusBarColor">#101010</item>
+        <item name="android:navigationBarColor">#101010</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+</style>
+    <style name="Widget.ColorOSDisplayTuner.Slider" parent="Widget.Material3.Slider">
+        <item name="trackColorActive">?attr/colorPrimary</item><item name="trackColorInactive">?attr/colorOutlineVariant</item>
+        <item name="thumbColor">?attr/colorOnPrimary</item><item name="haloColor">?attr/colorPrimaryContainer</item>
+        <item name="trackHeight">7dp</item><item name="thumbRadius">10dp</item>
+        <item name="thumbStrokeColor">?attr/colorPrimary</item><item name="thumbStrokeWidth">2dp</item>
     </style>
-
-    <style name="Theme.ColorOSDisplayTuner.Emerald" parent="Theme.ColorOSDisplayTuner">
-        <item name="colorPrimary">@color/emerald_primary</item>
-        <item name="colorPrimaryContainer">@color/emerald_container</item>
-    </style>
-
-    <style name="Theme.ColorOSDisplayTuner.Amber" parent="Theme.ColorOSDisplayTuner">
-        <item name="colorPrimary">@color/amber_primary</item>
-        <item name="colorPrimaryContainer">@color/amber_container</item>
-    </style>
-
-    <style name="Theme.ColorOSDisplayTuner.Violet" parent="Theme.ColorOSDisplayTuner">
-        <item name="colorPrimary">@color/violet_primary</item>
-        <item name="colorPrimaryContainer">@color/violet_container</item>
-    </style>
-
-    <style name="Theme.ColorOSDisplayTuner.Slate" parent="Theme.ColorOSDisplayTuner">
-        <item name="colorPrimary">@color/slate_primary</item>
-        <item name="colorPrimaryContainer">@color/slate_container</item>
+    <style name="AccentColorRed"><item name="colorPrimary">#D62839</item><item name="colorOnPrimary">#FFFFFF</item><item name="colorPrimaryContainer">#FADADD</item><item name="colorOnPrimaryContainer">#410008</item><item name="colorSecondary">#D62839</item><item name="colorSecondaryContainer">#FADADD</item><item name="colorTertiary">#D62839</item><item name="colorOnTertiary">#FFFFFF</item><item name="colorTertiaryContainer">#FADADD</item><item name="colorOnTertiaryContainer">#410008</item><item name="colorControlActivated">#D62839</item><item name="android:colorAccent">#D62839</item></style>
+    <style name="AccentColorBlue"><item name="colorPrimary">#2979FF</item><item name="colorOnPrimary">#FFFFFF</item><item name="colorPrimaryContainer">#D7E5FF</item><item name="colorOnPrimaryContainer">#001B3D</item><item name="colorSecondary">#2979FF</item><item name="colorSecondaryContainer">#D7E5FF</item><item name="colorTertiary">#2979FF</item><item name="colorOnTertiary">#FFFFFF</item><item name="colorTertiaryContainer">#D7E5FF</item><item name="colorOnTertiaryContainer">#001B3D</item><item name="colorControlActivated">#2979FF</item><item name="android:colorAccent">#2979FF</item></style>
+    <style name="AccentColorPurple"><item name="colorPrimary">#9C5CFF</item><item name="colorOnPrimary">#FFFFFF</item><item name="colorPrimaryContainer">#EBDDFF</item><item name="colorOnPrimaryContainer">#2D005D</item><item name="colorSecondary">#9C5CFF</item><item name="colorSecondaryContainer">#EBDDFF</item><item name="colorTertiary">#9C5CFF</item><item name="colorOnTertiary">#FFFFFF</item><item name="colorTertiaryContainer">#EBDDFF</item><item name="colorOnTertiaryContainer">#2D005D</item><item name="colorControlActivated">#9C5CFF</item><item name="android:colorAccent">#9C5CFF</item></style>
+    <style name="AccentColorGreen"><item name="colorPrimary">#008F62</item><item name="colorOnPrimary">#FFFFFF</item><item name="colorPrimaryContainer">#B9F2DA</item><item name="colorOnPrimaryContainer">#002116</item><item name="colorSecondary">#008F62</item><item name="colorSecondaryContainer">#B9F2DA</item><item name="colorTertiary">#008F62</item><item name="colorOnTertiary">#FFFFFF</item><item name="colorTertiaryContainer">#B9F2DA</item><item name="colorOnTertiaryContainer">#002116</item><item name="colorControlActivated">#008F62</item><item name="android:colorAccent">#008F62</item></style>
+    <style name="AccentColorOrange"><item name="colorPrimary">#C65D00</item><item name="colorOnPrimary">#FFFFFF</item><item name="colorPrimaryContainer">#FFDEC8</item><item name="colorOnPrimaryContainer">#321300</item><item name="colorSecondary">#C65D00</item><item name="colorSecondaryContainer">#FFDEC8</item><item name="colorTertiary">#C65D00</item><item name="colorOnTertiary">#FFFFFF</item><item name="colorTertiaryContainer">#FFDEC8</item><item name="colorOnTertiaryContainer">#321300</item><item name="colorControlActivated">#C65D00</item><item name="android:colorAccent">#C65D00</item></style>
+    <style name="AccentColorPink"><item name="colorPrimary">#C2185B</item><item name="colorOnPrimary">#FFFFFF</item><item name="colorPrimaryContainer">#FFD9E5</item><item name="colorOnPrimaryContainer">#3E001D</item><item name="colorSecondary">#C2185B</item><item name="colorSecondaryContainer">#FFD9E5</item><item name="colorTertiary">#C2185B</item><item name="colorOnTertiary">#FFFFFF</item><item name="colorTertiaryContainer">#FFD9E5</item><item name="colorOnTertiaryContainer">#3E001D</item><item name="colorControlActivated">#C2185B</item><item name="android:colorAccent">#C2185B</item></style>
+    <style name="AccentColorCyan"><item name="colorPrimary">#007C91</item><item name="colorOnPrimary">#FFFFFF</item><item name="colorPrimaryContainer">#B5ECF4</item><item name="colorOnPrimaryContainer">#001F25</item><item name="colorSecondary">#007C91</item><item name="colorSecondaryContainer">#B5ECF4</item><item name="colorTertiary">#007C91</item><item name="colorOnTertiary">#FFFFFF</item><item name="colorTertiaryContainer">#B5ECF4</item><item name="colorOnTertiaryContainer">#001F25</item><item name="colorControlActivated">#007C91</item><item name="android:colorAccent">#007C91</item></style>
+<style name="AccentColorRedDark"><item name="colorPrimary">#FF9AA5</item><item name="colorOnPrimary">#510014</item><item name="colorPrimaryContainer">#7B2434</item><item name="colorOnPrimaryContainer">#FFD9DE</item><item name="colorSecondary">#FF9AA5</item><item name="colorSecondaryContainer">#7B2434</item><item name="colorTertiary">#FF9AA5</item><item name="colorOnTertiary">#510014</item><item name="colorTertiaryContainer">#7B2434</item><item name="colorOnTertiaryContainer">#FFD9DE</item><item name="colorControlActivated">#FF9AA5</item><item name="android:colorAccent">#FF9AA5</item></style>
+    <style name="AccentColorBlueDark"><item name="colorPrimary">#A8C7FF</item><item name="colorOnPrimary">#002F65</item><item name="colorPrimaryContainer">#174A86</item><item name="colorOnPrimaryContainer">#D7E5FF</item><item name="colorSecondary">#A8C7FF</item><item name="colorSecondaryContainer">#174A86</item><item name="colorTertiary">#A8C7FF</item><item name="colorOnTertiary">#002F65</item><item name="colorTertiaryContainer">#174A86</item><item name="colorOnTertiaryContainer">#D7E5FF</item><item name="colorControlActivated">#A8C7FF</item><item name="android:colorAccent">#A8C7FF</item></style>
+    <style name="AccentColorPurpleDark"><item name="colorPrimary">#D0B5FF</item><item name="colorOnPrimary">#3B0875</item><item name="colorPrimaryContainer">#5725A0</item><item name="colorOnPrimaryContainer">#EBDDFF</item><item name="colorSecondary">#D0B5FF</item><item name="colorSecondaryContainer">#5725A0</item><item name="colorTertiary">#D0B5FF</item><item name="colorOnTertiary">#3B0875</item><item name="colorTertiaryContainer">#5725A0</item><item name="colorOnTertiaryContainer">#EBDDFF</item><item name="colorControlActivated">#D0B5FF</item><item name="android:colorAccent">#D0B5FF</item></style>
+    <style name="AccentColorGreenDark"><item name="colorPrimary">#7BE4B8</item><item name="colorOnPrimary">#003D2B</item><item name="colorPrimaryContainer">#005B40</item><item name="colorOnPrimaryContainer">#B9F2DA</item><item name="colorSecondary">#7BE4B8</item><item name="colorSecondaryContainer">#005B40</item><item name="colorTertiary">#7BE4B8</item><item name="colorOnTertiary">#003D2B</item><item name="colorTertiaryContainer">#005B40</item><item name="colorOnTertiaryContainer">#B9F2DA</item><item name="colorControlActivated">#7BE4B8</item><item name="android:colorAccent">#7BE4B8</item></style>
+    <style name="AccentColorOrangeDark"><item name="colorPrimary">#FFB787</item><item name="colorOnPrimary">#4A1F00</item><item name="colorPrimaryContainer">#713300</item><item name="colorOnPrimaryContainer">#FFDEC8</item><item name="colorSecondary">#FFB787</item><item name="colorSecondaryContainer">#713300</item><item name="colorTertiary">#FFB787</item><item name="colorOnTertiary">#4A1F00</item><item name="colorTertiaryContainer">#713300</item><item name="colorOnTertiaryContainer">#FFDEC8</item><item name="colorControlActivated">#FFB787</item><item name="android:colorAccent">#FFB787</item></style>
+    <style name="AccentColorPinkDark"><item name="colorPrimary">#FFB1C8</item><item name="colorOnPrimary">#5C0028</item><item name="colorPrimaryContainer">#85003B</item><item name="colorOnPrimaryContainer">#FFD9E5</item><item name="colorSecondary">#FFB1C8</item><item name="colorSecondaryContainer">#85003B</item><item name="colorTertiary">#FFB1C8</item><item name="colorOnTertiary">#5C0028</item><item name="colorTertiaryContainer">#85003B</item><item name="colorOnTertiaryContainer">#FFD9E5</item><item name="colorControlActivated">#FFB1C8</item><item name="android:colorAccent">#FFB1C8</item></style>
+    <style name="AccentColorCyanDark"><item name="colorPrimary">#7DD8E8</item><item name="colorOnPrimary">#003640</item><item name="colorPrimaryContainer">#00505F</item><item name="colorOnPrimaryContainer">#B5ECF4</item><item name="colorSecondary">#7DD8E8</item><item name="colorSecondaryContainer">#00505F</item><item name="colorTertiary">#7DD8E8</item><item name="colorOnTertiary">#003640</item><item name="colorTertiaryContainer">#00505F</item><item name="colorOnTertiaryContainer">#B5ECF4</item><item name="colorControlActivated">#7DD8E8</item><item name="android:colorAccent">#7DD8E8</item></style>
+    <style name="ThemeOverlay.ColorOSDisplayTuner" parent="" />
+    <style name="ThemeOverlay.ColorOSDisplayTuner.PitchBlack">
+        <item name="android:colorBackground">#000000</item>
+        <item name="colorOnBackground">#F5F5F5</item>
+        <item name="colorSurface">#000000</item>
+        <item name="colorSurfaceDim">#000000</item>
+        <item name="colorSurfaceBright">#242424</item>
+        <item name="colorSurfaceContainerLowest">#000000</item>
+        <item name="colorSurfaceContainerLow">#050505</item>
+        <item name="colorSurfaceContainer">#090909</item>
+        <item name="colorSurfaceContainerHigh">#111111</item>
+        <item name="colorSurfaceContainerHighest">#181818</item>
+        <item name="colorSurfaceVariant">#202020</item>
+        <item name="colorOnSurface">#F5F5F5</item>
+        <item name="colorOnSurfaceVariant">#C2C2C2</item>
+        <item name="colorOutline">#777777</item>
+        <item name="colorOutlineVariant">#3A3A3A</item>
+        <item name="android:windowBackground">#000000</item>
     </style>
 </resources>

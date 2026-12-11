@@ -78,6 +78,16 @@
                 android:text="Theme" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMoreTools"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="10dp"
+                android:text="More" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnCheckUpdate"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"
@@ -87,41 +97,7 @@
                 android:text="OTA" />
         </LinearLayout>
 
-        <!-- Floating Liquid Glass Pill Tab Switcher -->
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginBottom="8dp"
-            android:background="@drawable/bg_glass_pill"
-            android:padding="4dp">
 
-            <com.google.android.material.tabs.TabLayout
-                android:id="@+id/tabLayout"
-                android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:background="@android:color/transparent"
-                app:tabBackground="@android:color/transparent"
-                app:tabIndicator="@drawable/bg_tab_selected"
-                app:tabIndicatorColor="?attr/colorPrimaryContainer"
-                app:tabIndicatorFullWidth="true"
-                app:tabIndicatorGravity="stretch"
-                app:tabMode="fixed"
-                app:tabRippleColor="@android:color/transparent"
-                app:tabSelectedTextColor="?attr/colorPrimary"
-                app:tabTextColor="?attr/colorOnSurface">
-
-                <com.google.android.material.tabs.TabItem
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Without Shizuku" />
-
-                <com.google.android.material.tabs.TabItem
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="With Shizuku" />
-            </com.google.android.material.tabs.TabLayout>
-        </FrameLayout>
 
         <androidx.core.widget.NestedScrollView
             android:id="@+id/scrollView"
@@ -241,6 +217,7 @@
                             android:textAppearance="?attr/textAppearanceBodyMedium" />
 
                         <com.google.android.material.slider.Slider
+                            style="@style/Widget.ColorOSDisplayTuner.Slider"
                             android:id="@+id/sliderFontScale"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -600,6 +577,12 @@
                             android:text="Luminous Glass Border Rim" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchDockIconsForeground"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Keep Original Launcher Icons in Foreground" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchDockHomeOnly"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -622,7 +605,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:alpha="0.82"
-                            android:text="Recommended: Select 'Live Wallpaper (Behind Your Icons)' -&gt; Pick Photo -&gt; Set Wallpaper. Your ColorOS 17 Glass blur dock renders directly behind your real launcher icons &amp; widgets and never leaks into apps or the app drawer."
+                            android:text="For a dock that appears ONLY on the home screen, keep 'Show Only on Home Screen Launcher' enabled and use Accessibility Overlay (enable the Accessibility Service below). Live Wallpaper is available only when home-screen-only is OFF; Android wallpapers can remain visible behind other apps."
                             android:textAppearance="?attr/textAppearanceBodySmall" />
 
                         <LinearLayout
@@ -1471,6 +1454,18 @@
                             android:text="Inspect ColorOS Font &amp; DPI Keys" />
                     </LinearLayout>
                 </LinearLayout>
+                <!-- Five independent feature pages; setting cards are placed here by MainActivity. -->
+                <LinearLayout android:id="@+id/pageStatusBar" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
+                <LinearLayout android:id="@+id/pageDock" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
+                <LinearLayout android:id="@+id/pageDisplay" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
+                <LinearLayout android:id="@+id/pageGestures" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
+                <LinearLayout android:id="@+id/pageAbout" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone" />
+
 
                 <!-- Shared Saved Profiles Card -->
                 <LinearLayout
@@ -1648,6 +1643,24 @@
                 </LinearLayout>
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
+
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/bottomNavigation"
+            android:layout_width="match_parent"
+            android:layout_height="76dp"
+            android:layout_marginHorizontal="12dp"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_bottom_navigation"
+            android:elevation="12dp"
+            app:itemHorizontalTranslationEnabled="false"
+            app:itemIconSize="25dp"
+            app:itemIconTint="@color/nav_item_tint"
+            app:itemTextColor="@color/nav_item_tint"
+            app:itemPaddingTop="8dp"
+            app:itemPaddingBottom="8dp"
+            app:labelVisibilityMode="labeled"
+            app:menu="@menu/menu_bottom_navigation" />
     </LinearLayout>
 
 </FrameLayout>

@@ -51,6 +51,7 @@ class StatusBarOverlayService : AccessibilityService() {
     private var lastDockDecisionLog: String? = null
     private var lastStatusDecisionLog: String? = null
     private var lastHierarchySampleLog: String? = null
+    private var edgeKillController: EdgeKillController? = null
 
     private val endPreviewRunnable = Runnable {
         dockPreviewUntilMs = 0L
@@ -58,10 +59,22 @@ class StatusBarOverlayService : AccessibilityService() {
         applyDockConfig()
     }
 
+    // OnePlus/ColorOS launchers briefly report stale active-window data during home transitions.
+    // Debounce only ambiguous launcher handoffs; real apps, drawers, Recents, IME and shade hide now.
+    private val transientDockHideRunnable = Runnable {
+        updateDockVisibility(LauncherDockPrefs.load(this), allowTransientHide = true)
+    }
+
+    private fun cancelTransientDockHide() {
+        mainHandler.removeCallbacks(transientDockHideRunnable)
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        windowManager = wm
+        edgeKillController = EdgeKillController(this, wm) { resolveActiveForegroundPackage() }
         val blurOk = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching { windowManager?.isCrossWindowBlurEnabled }.getOrNull()
         } else {
@@ -98,6 +111,10 @@ class StatusBarOverlayService : AccessibilityService() {
                 }
             }
         }
+        edgeKillController?.onAccessibilityEvent(
+            runCatching { rootInActiveWindow }.getOrNull(),
+            runCatching { windows }.getOrNull()
+        )
         updateDynamicVisibility()
     }
 
@@ -113,15 +130,37 @@ class StatusBarOverlayService : AccessibilityService() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(endPreviewRunnable)
+        cancelTransientDockHide()
         AppLogger.log(this, "ACC", "Service destroyed")
         if (instance === this) instance = null
         detachAllOverlays()
+        edgeKillController = null
         super.onDestroy()
     }
 
     fun applyAllConfigs() {
         applyStatusBarConfig()
         applyDockConfig()
+        val (w, h) = readScreenSizePx()
+        edgeKillController?.syncConfig(w, h)
+    }
+
+    private fun resolveActiveForegroundPackage(): String? {
+        val winPkg = runCatching {
+            val wins = windows
+            val focused = wins.lastOrNull { w ->
+                w.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
+                    (w.isActive || w.isFocused) &&
+                    runCatching { w.root?.packageName?.toString() }.getOrNull() != packageName
+            }
+            focused?.root?.packageName?.toString()
+        }.getOrNull()
+        if (!winPkg.isNullOrBlank()) return winPkg
+
+        val rootPkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        if (!rootPkg.isNullOrBlank() && rootPkg != packageName) return rootPkg
+
+        return lastForegroundPackage
     }
 
     fun triggerDockPreview(durationMs: Long = 6000L) {
@@ -338,7 +377,17 @@ class StatusBarOverlayService : AccessibilityService() {
 
     private fun updateDynamicVisibility() {
         updateStatusBarVisibility(StatusBarOverlayPrefs.load(this))
-        updateDockVisibility(LauncherDockPrefs.load(this))
+        val dockConfig = LauncherDockPrefs.load(this)
+        if (dockConfig.homeScreenOnly) {
+            val homeVisible = checkStrictHomeScreenOnlyReason(dockConfig) == null
+            if (LauncherDockPrefs.setHomeVisible(this, homeVisible)) {
+                AppLogger.log(this, "WALLPAPER", "Launcher visibility changed: $homeVisible")
+                DockWallpaperService.refreshIfRunning()
+            }
+        } else if (LauncherDockPrefs.setHomeVisible(this, true)) {
+            DockWallpaperService.refreshIfRunning()
+        }
+        updateDockVisibility(dockConfig)
     }
 
     private fun updateStatusBarVisibility(cfg: StatusBarOverlayConfig) {
@@ -364,20 +413,26 @@ class StatusBarOverlayService : AccessibilityService() {
         logStatusDecision("VISIBLE: h=${statusLayoutParams?.height}px blur=${cfg.blurRadius}px r=${cfg.bottomCornerRadiusDp}dp")
     }
 
-    private fun updateDockVisibility(cfg: LauncherDockConfig) {
+    private fun updateDockVisibility(
+        cfg: LauncherDockConfig,
+        allowTransientHide: Boolean = false
+    ) {
         val root = dockRootContainer ?: return
         if (isPreviewActive()) {
+            cancelTransientDockHide()
             root.visibility = View.VISIBLE
             logDockDecision("VISIBLE: previewActive (${dockLayoutParams?.width}x${dockLayoutParams?.height} y=${dockLayoutParams?.y})")
             return
         }
         if (!cfg.enabled || cfg.renderMode != DockRenderMode.OVERLAY) {
+            cancelTransientDockHide()
             root.visibility = View.GONE
             logDockDecision(if (!cfg.enabled) "HIDDEN: disabled" else "HIDDEN: wallpaperModeActive")
             return
         }
         val km = getSystemService(KEYGUARD_SERVICE) as? KeyguardManager
         if (km?.isKeyguardLocked == true) {
+            cancelTransientDockHide()
             root.visibility = View.GONE
             logDockDecision("HIDDEN: keyguardLocked")
             return
@@ -385,12 +440,14 @@ class StatusBarOverlayService : AccessibilityService() {
         if (cfg.autoHideLandscape &&
             resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         ) {
+            cancelTransientDockHide()
             root.visibility = View.GONE
             logDockDecision("HIDDEN: landscape")
             return
         }
         val blockingOverlayReason = findBlockingSystemWindowReason()
         if (blockingOverlayReason != null) {
+            cancelTransientDockHide()
             root.visibility = View.GONE
             logDockDecision("HIDDEN: $blockingOverlayReason")
             return
@@ -398,11 +455,22 @@ class StatusBarOverlayService : AccessibilityService() {
         if (cfg.homeScreenOnly) {
             val nonHomeReason = checkStrictHomeScreenOnlyReason(cfg)
             if (nonHomeReason != null) {
+                val isTransientLauncherHandoff =
+                    nonHomeReason.startsWith("noFocusedFullLauncherWindow") ||
+                    nonHomeReason.startsWith("activeRootNotLauncher")
+                if (isTransientLauncherHandoff && !allowTransientHide) {
+                    mainHandler.removeCallbacks(transientDockHideRunnable)
+                    mainHandler.postDelayed(transientDockHideRunnable, TRANSIENT_DOCK_HIDE_DELAY_MS)
+                    logDockDecision("HOLD: launcherWindowHandoff ($nonHomeReason)")
+                    return
+                }
+                cancelTransientDockHide()
                 root.visibility = View.GONE
                 logDockDecision("HIDDEN: $nonHomeReason")
                 return
             }
         }
+        cancelTransientDockHide()
         root.visibility = View.VISIBLE
         logDockDecision(
             "VISIBLE: strictHome size=${dockLayoutParams?.width}x${dockLayoutParams?.height} y=${dockLayoutParams?.y} blur=${cfg.blurRadius}"
@@ -802,6 +870,7 @@ class StatusBarOverlayService : AccessibilityService() {
     }
 
     private fun detachAllOverlays() {
+        edgeKillController?.detach()
         val wm = windowManager
         if (wm != null) {
             statusRootContainer?.let { runCatching { wm.removeViewImmediate(it) } }
@@ -831,7 +900,7 @@ class StatusBarOverlayService : AccessibilityService() {
 
         return buildString {
             appendLine("wallpaperActive=${DockWallpaperService.isActive()}, lastForegroundPkg=$lastForegroundPackage, lastForegroundCls=$lastForegroundClass")
-            appendLine("lastDrawerOpenSticky=$lastDrawerOpenSticky, bgBlurDrawableSupported=$backgroundBlurDrawableSupported")
+            appendLine("lastDrawerOpenSticky=$lastDrawerOpenSticky, bgBlurDrawableSupported=$backgroundBlurDrawableSupported, autoKilling=${edgeKillController?.isAutoKilling == true}")
             appendLine("lastDockState=${lastDockDecisionLog ?: "none"}")
             appendLine("lastStatusState=${lastStatusDecisionLog ?: "none"}")
             appendLine("lastLauncherSample=${lastHierarchySampleLog ?: "none"}")
@@ -876,6 +945,7 @@ class StatusBarOverlayService : AccessibilityService() {
 
     companion object {
         private const val PKG_SYSTEMUI = "com.android.systemui"
+        private const val TRANSIENT_DOCK_HIDE_DELAY_MS = 180L
 
         @Volatile
         private var instance: StatusBarOverlayService? = null
@@ -884,12 +954,16 @@ class StatusBarOverlayService : AccessibilityService() {
 
         fun refreshIfRunning() {
             val svc = instance ?: return
-            val target = svc.statusRootContainer ?: svc.dockRootContainer
-            if (target != null) {
-                target.post { svc.applyAllConfigs() }
-            } else {
-                svc.applyAllConfigs()
+            svc.mainHandler.post { svc.applyAllConfigs() }
+        }
+
+        fun flashEdgeGestureZones(durationMs: Long = 1500L): Boolean {
+            val svc = instance ?: return false
+            svc.mainHandler.post {
+                val (w, h) = svc.readScreenSizePx()
+                svc.edgeKillController?.flashZones(durationMs, w, h)
             }
+            return true
         }
 
         fun previewDockTemporarily(durationMs: Long = 6000L): Boolean {

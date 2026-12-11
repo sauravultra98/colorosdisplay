@@ -1,0 +1,977 @@
+package com.sauravultra.displaytuner
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Build
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.view.animation.OvershootInterpolator
+import android.widget.ArrayAdapter
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.SeekBar
+import android.widget.TextClock
+import android.widget.TextView
+import androidx.appcompat.widget.ListPopupWindow
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.WindowCompat
+import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.chip.Chip
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.RangeSlider
+import com.google.android.material.slider.Slider
+import com.google.android.material.textfield.TextInputEditText
+
+data class ResolvedThemePalette(
+    val designStyle: AppPalette,
+    val isDark: Boolean,
+    val isAmoled: Boolean,
+    val background: Int,
+    val backgroundAccentTop: Int,
+    val surface: Int,
+    val surfaceElevated: Int,
+    val surfaceGlass: Int,
+    val strokeColor: Int,
+    val primary: Int,
+    val secondary: Int,
+    val accentText: Int,
+    val primaryContainer: Int,
+    val onPrimary: Int,
+    val textPrimary: Int,
+    val textSecondary: Int,
+    val cornerRadiusDp: Float,
+    val cardShape: CardShape,
+    val cardSurfaceStyle: CardSurfaceStyle,
+    val cardBorderEnabled: Boolean
+) {
+    val isFluid: Boolean
+        get() = designStyle == AppPalette.FLUID_GLASS || designStyle == AppPalette.COLORFUL
+}
+
+object ThemeEngine {
+
+    fun resolvePalette(context: Context): ResolvedThemePalette {
+        val style = ThemePaletteManager.getSelectedPalette(context)
+        val brightness = ThemePaletteManager.getThemeMode(context)
+        val accent = ThemePaletteManager.getSelectedAccent(context)
+        val customHex = ThemePaletteManager.getCustomAccentHex(context)
+        val shape = ThemePaletteManager.getCardShape(context)
+        val cardSurface = ThemePaletteManager.getCardSurfaceStyle(context)
+        val cardBorder = ThemePaletteManager.isCardBorderEnabled(context)
+
+        val systemDark = (context.resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+        val isDark = when (brightness) {
+            AppThemeMode.SYSTEM -> systemDark
+            AppThemeMode.LIGHT -> false
+            AppThemeMode.DARK, AppThemeMode.AMOLED -> true
+        }
+        val isAmoled = brightness == AppThemeMode.AMOLED ||
+            (brightness == AppThemeMode.SYSTEM && isDark && ThemePaletteManager.isPitchBlackEnabled(context)) ||
+            (brightness == AppThemeMode.DARK && ThemePaletteManager.isPitchBlackEnabled(context))
+
+        val isMono = style == AppPalette.MONOCHROME
+        val primary: Int
+        val secondary: Int
+        val accentText: Int
+        val primaryContainer: Int
+
+        if (isMono && customHex == 0) {
+            primary = if (isDark) Color.parseColor("#E4E4E7") else Color.parseColor("#27272A")
+            secondary = if (isDark) Color.parseColor("#A1A1AA") else Color.parseColor("#52525B")
+            accentText = primary
+            primaryContainer = if (isDark) Color.parseColor("#27272A") else Color.parseColor("#E4E4E7")
+        } else {
+            primary = if (customHex != 0) customHex else accent.primaryHex
+            secondary = if (customHex != 0) {
+                ColorUtils.blendARGB(customHex, Color.WHITE, 0.28f)
+            } else {
+                accent.secondaryHex
+            }
+            accentText = if (isDark) ColorUtils.blendARGB(primary, Color.WHITE, 0.28f) else primary
+            primaryContainer = if (customHex != 0) {
+                if (isDark) ColorUtils.blendARGB(customHex, Color.BLACK, 0.65f)
+                else ColorUtils.blendARGB(customHex, Color.WHITE, 0.80f)
+            } else {
+                if (isDark) accent.containerDarkHex else accent.containerLightHex
+            }
+        }
+
+        val onPrimary = if (ColorUtils.calculateLuminance(primary) > 0.45) {
+            Color.parseColor("#111827")
+        } else {
+            Color.WHITE
+        }
+
+        val bg = when {
+            isAmoled -> Color.BLACK
+            isMono && isDark -> Color.parseColor("#0B0B0E")
+            isMono -> Color.parseColor("#F5F5F7")
+            isDark && style == AppPalette.FLUID_GLASS -> Color.parseColor("#080D16")
+            isDark && style == AppPalette.COLORFUL -> Color.parseColor("#0B101C")
+            isDark -> Color.parseColor("#0F131A")
+            style == AppPalette.FLUID_GLASS -> Color.parseColor("#ECF3FB")
+            style == AppPalette.COLORFUL -> Color.parseColor("#EDF2FC")
+            else -> Color.parseColor("#F1F5FA")
+        }
+
+        val bgTop = if (style == AppPalette.FLUID_GLASS || style == AppPalette.COLORFUL) {
+            ColorUtils.blendARGB(bg, primary, if (isDark) 0.16f else 0.12f)
+        } else {
+            bg
+        }
+
+        val surface = when {
+            isAmoled -> Color.parseColor("#0D1017")
+            isMono && isDark -> Color.parseColor("#141418")
+            isMono -> Color.parseColor("#FFFFFF")
+            isDark && style == AppPalette.FLUID_GLASS -> Color.parseColor("#131B2B")
+            isDark && style == AppPalette.COLORFUL -> Color.parseColor("#171E30")
+            isDark -> Color.parseColor("#181E28")
+            else -> Color.parseColor("#FFFFFF")
+        }
+
+        val surfaceElevated = when {
+            isAmoled -> Color.parseColor("#151A24")
+            isMono && isDark -> Color.parseColor("#1D1D23")
+            isMono -> Color.parseColor("#EAEAEF")
+            isDark && style == AppPalette.FLUID_GLASS -> Color.parseColor("#1C273D")
+            isDark && style == AppPalette.COLORFUL -> Color.parseColor("#212B44")
+            isDark -> Color.parseColor("#222A38")
+            style == AppPalette.FLUID_GLASS || style == AppPalette.COLORFUL -> Color.parseColor("#F4F8FF")
+            else -> Color.parseColor("#E6ECF5")
+        }
+
+        val surfaceGlass = if (style == AppPalette.FLUID_GLASS || style == AppPalette.COLORFUL) {
+            if (isDark) {
+                ColorUtils.setAlphaComponent(surfaceElevated, 212)
+            } else {
+                ColorUtils.setAlphaComponent(Color.WHITE, 224)
+            }
+        } else {
+            surface
+        }
+
+        val strokeColor = when {
+            style == AppPalette.FLUID_GLASS || style == AppPalette.COLORFUL -> {
+                if (isDark) Color.parseColor("#38FFFFFF") else Color.parseColor("#B8FFFFFF")
+            }
+            isDark -> Color.parseColor("#22FFFFFF")
+            else -> Color.parseColor("#1E0F172A")
+        }
+
+        val textPrimary = if (isDark) Color.parseColor("#F8FAFC") else Color.parseColor("#0F172A")
+        val textSecondary = if (isDark) Color.parseColor("#94A3B8") else Color.parseColor("#475569")
+
+        return ResolvedThemePalette(
+            designStyle = style,
+            isDark = isDark,
+            isAmoled = isAmoled,
+            background = bg,
+            backgroundAccentTop = bgTop,
+            surface = surface,
+            surfaceElevated = surfaceElevated,
+            surfaceGlass = surfaceGlass,
+            strokeColor = strokeColor,
+            primary = primary,
+            secondary = secondary,
+            accentText = accentText,
+            primaryContainer = primaryContainer,
+            onPrimary = onPrimary,
+            textPrimary = textPrimary,
+            textSecondary = textSecondary,
+            cornerRadiusDp = shape.cornerDp,
+            cardShape = shape,
+            cardSurfaceStyle = cardSurface,
+            cardBorderEnabled = cardBorder
+        )
+    }
+
+    fun applyRootBackdrop(
+        rootContainer: View,
+        backdropLayer: View,
+        orbTop: View,
+        orbBottom: View,
+        palette: ResolvedThemePalette
+    ) {
+        if (palette.isFluid) {
+            rootContainer.background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(palette.backgroundAccentTop, palette.background, palette.background)
+            )
+        } else {
+            rootContainer.setBackgroundColor(palette.background)
+        }
+
+        if (palette.isAmoled && palette.designStyle == AppPalette.MATERIAL_BLACK) {
+            orbTop.visibility = View.GONE
+            orbBottom.visibility = View.GONE
+            backdropLayer.setBackgroundColor(Color.BLACK)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) backdropLayer.setRenderEffect(null)
+            return
+        }
+
+        when (palette.designStyle) {
+            AppPalette.MATERIAL_BLACK -> {
+                orbTop.visibility = View.GONE
+                orbBottom.visibility = View.GONE
+                backdropLayer.setBackgroundColor(Color.TRANSPARENT)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) backdropLayer.setRenderEffect(null)
+            }
+            AppPalette.MONOCHROME -> {
+                orbTop.visibility = View.VISIBLE
+                orbBottom.visibility = View.VISIBLE
+                val alpha = if (palette.isAmoled) 28 else 44
+                orbTop.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(ColorUtils.setAlphaComponent(palette.primary, alpha))
+                }
+                orbBottom.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(ColorUtils.setAlphaComponent(palette.secondary, alpha))
+                }
+                backdropLayer.setBackgroundColor(Color.TRANSPARENT)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    backdropLayer.setRenderEffect(RenderEffect.createBlurEffect(90f, 90f, Shader.TileMode.CLAMP))
+                }
+            }
+            AppPalette.FLUID_GLASS, AppPalette.COLORFUL -> {
+                orbTop.visibility = View.VISIBLE
+                orbBottom.visibility = View.VISIBLE
+                val orbAlphaTop = if (palette.isAmoled) 56 else if (palette.isDark) 82 else 96
+                val orbAlphaBottom = if (palette.isAmoled) 48 else if (palette.isDark) 72 else 82
+                orbTop.background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(ColorUtils.setAlphaComponent(palette.primary, orbAlphaTop), Color.TRANSPARENT)
+                ).apply { shape = GradientDrawable.OVAL }
+                orbBottom.background = GradientDrawable(
+                    GradientDrawable.Orientation.BR_TL,
+                    intArrayOf(ColorUtils.setAlphaComponent(palette.secondary, orbAlphaBottom), Color.TRANSPARENT)
+                ).apply { shape = GradientDrawable.OVAL }
+                backdropLayer.setBackgroundColor(Color.TRANSPARENT)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    backdropLayer.setRenderEffect(RenderEffect.createBlurEffect(96f, 96f, Shader.TileMode.CLAMP))
+                }
+            }
+        }
+    }
+
+    fun applyDualToneGlassHeader(
+        view: View,
+        palette: ResolvedThemePalette,
+        enabled: Boolean,
+        window: Window? = null,
+        blurIntensity: Int = 60,
+        liquidIntensity: Int = 55
+    ) {
+        val d = view.resources.displayMetrics.density
+        if (window != null) {
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !palette.isDark
+                isAppearanceLightNavigationBars = !palette.isDark
+            }
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = Color.TRANSPARENT
+        }
+
+        val hPad = (18 * d).toInt()
+        val topPad = view.paddingTop.coerceAtLeast((12 * d).toInt())
+        if (!enabled) {
+            view.background = null
+            view.setPadding(hPad, topPad, hPad, (10 * d).toInt())
+            view.elevation = 0f
+            @Suppress("DEPRECATION")
+            window?.statusBarColor = Color.TRANSPARENT
+            return
+        }
+
+        val liq = liquidIntensity.coerceIn(0, 100) / 100f
+        val blurAlpha = (245 - (blurIntensity.coerceIn(0, 100) * 0.65f)).toInt().coerceIn(165, 250)
+        val baseToneA: Int
+        val baseToneB: Int
+        val stroke: Int
+
+        if (palette.isDark) {
+            val blendA = when (palette.designStyle) {
+                AppPalette.COLORFUL -> 0.44f + (0.22f * liq)
+                AppPalette.FLUID_GLASS -> 0.34f + (0.18f * liq)
+                AppPalette.MATERIAL_BLACK -> 0.24f + (0.14f * liq)
+                AppPalette.MONOCHROME -> 0.14f + (0.08f * liq)
+            }
+            val blendB = when (palette.designStyle) {
+                AppPalette.COLORFUL -> 0.36f + (0.18f * liq)
+                AppPalette.FLUID_GLASS -> 0.24f + (0.14f * liq)
+                AppPalette.MATERIAL_BLACK -> 0.16f + (0.10f * liq)
+                AppPalette.MONOCHROME -> 0.08f + (0.06f * liq)
+            }
+            baseToneA = ColorUtils.blendARGB(palette.surfaceElevated, palette.primary, blendA.coerceIn(0.05f, 0.75f))
+            baseToneB = ColorUtils.blendARGB(palette.surface, palette.secondary, blendB.coerceIn(0.05f, 0.65f))
+            stroke = ColorUtils.setAlphaComponent(palette.secondary, (70 + (110 * liq)).toInt().coerceIn(40, 210))
+        } else {
+            val blendA = when (palette.designStyle) {
+                AppPalette.COLORFUL -> 0.40f + (0.20f * liq)
+                AppPalette.FLUID_GLASS -> 0.28f + (0.16f * liq)
+                AppPalette.MATERIAL_BLACK -> 0.20f + (0.12f * liq)
+                AppPalette.MONOCHROME -> 0.10f + (0.06f * liq)
+            }
+            val blendB = when (palette.designStyle) {
+                AppPalette.COLORFUL -> 0.34f + (0.18f * liq)
+                AppPalette.FLUID_GLASS -> 0.24f + (0.14f * liq)
+                AppPalette.MATERIAL_BLACK -> 0.14f + (0.10f * liq)
+                AppPalette.MONOCHROME -> 0.06f + (0.05f * liq)
+            }
+            baseToneA = ColorUtils.blendARGB(palette.primaryContainer, palette.primary, blendA.coerceIn(0.05f, 0.70f))
+            baseToneB = ColorUtils.blendARGB(Color.parseColor("#E2E8F0"), palette.secondary, blendB.coerceIn(0.05f, 0.60f))
+            stroke = ColorUtils.setAlphaComponent(palette.primary, (65 + (100 * liq)).toInt().coerceIn(40, 200))
+        }
+
+        val toneA = ColorUtils.setAlphaComponent(baseToneA, blurAlpha)
+        val toneB = ColorUtils.setAlphaComponent(baseToneB, blurAlpha)
+
+        @Suppress("DEPRECATION")
+        window?.statusBarColor = Color.TRANSPARENT
+
+        val radiusPx = (if (palette.isFluid) 24f else 18f) * d
+        view.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(toneA, toneB)
+        ).apply {
+            cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, radiusPx, radiusPx, radiusPx, radiusPx)
+            setStroke(((1.0f + liq * 0.8f) * d).toInt().coerceAtLeast(1), stroke)
+        }
+        view.setPadding(hPad, topPad, hPad, (12 * d).toInt())
+        view.elevation = if (palette.isFluid) 0f else 3f * d
+    }
+
+    fun applyCardSurface(
+        view: View,
+        palette: ResolvedThemePalette,
+        cornerDp: Float = palette.cornerRadiusDp,
+        elevated: Boolean = false,
+        clickableRipple: Boolean = false,
+        showBorder: Boolean = palette.cardBorderEnabled,
+        customTint: Int? = null
+    ) {
+        val density = view.resources.displayMetrics.density
+        val radiusPx = cornerDp * density
+        val surfaceMode = palette.cardSurfaceStyle
+
+        val bgDrawable = when (surfaceMode) {
+            CardSurfaceStyle.SOLID -> GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radiusPx
+                val base = if (elevated) palette.surfaceElevated else palette.surface
+                setColor(
+                    if (customTint != null) {
+                        ColorUtils.blendARGB(base, customTint, if (palette.isDark) 0.22f else 0.14f)
+                    } else {
+                        base
+                    }
+                )
+                if (showBorder) {
+                    val stroke = customTint?.let { ColorUtils.setAlphaComponent(it, 130) } ?: palette.strokeColor
+                    setStroke((1.0f * density).toInt().coerceAtLeast(1), stroke)
+                }
+            }
+            CardSurfaceStyle.GLASS -> {
+                val baseTop = customTint?.let { ColorUtils.blendARGB(palette.surfaceElevated, it, 0.24f) }
+                    ?: palette.surfaceGlass
+                val baseBottom = customTint?.let { ColorUtils.blendARGB(palette.surface, it, 0.12f) }
+                    ?: palette.surface
+                val top = ColorUtils.setAlphaComponent(baseTop, if (palette.isDark) 208 else 224)
+                val bottom = ColorUtils.setAlphaComponent(baseBottom, if (palette.isDark) 182 else 204)
+                GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(top, bottom)).apply {
+                    cornerRadius = radiusPx
+                    if (showBorder) {
+                        val stroke = customTint?.let { ColorUtils.setAlphaComponent(it, 150) }
+                            ?: ColorUtils.setAlphaComponent(
+                                if (palette.isDark) Color.WHITE else palette.primary,
+                                if (palette.isDark) 52 else 58
+                            )
+                        setStroke((1.1f * density).toInt().coerceAtLeast(1), stroke)
+                    }
+                }
+            }
+            CardSurfaceStyle.NEUMORPH -> {
+                val hi = if (palette.isDark) {
+                    ColorUtils.blendARGB(palette.surfaceElevated, customTint ?: Color.WHITE, 0.09f)
+                } else {
+                    ColorUtils.blendARGB(Color.WHITE, customTint ?: palette.primaryContainer, 0.14f)
+                }
+                val lo = if (palette.isDark) {
+                    ColorUtils.blendARGB(palette.background, customTint ?: palette.surface, 0.28f)
+                } else {
+                    ColorUtils.blendARGB(Color.parseColor("#DDE4EE"), customTint ?: palette.surface, 0.35f)
+                }
+                GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(hi, lo)).apply {
+                    cornerRadius = radiusPx
+                    if (showBorder) {
+                        val stroke = if (palette.isDark) ColorUtils.setAlphaComponent(Color.WHITE, 38)
+                        else ColorUtils.setAlphaComponent(Color.WHITE, 195)
+                        setStroke((1.3f * density).toInt().coerceAtLeast(1), stroke)
+                    }
+                }
+            }
+        }
+
+        if (clickableRipple) {
+            val rippleColor = ColorUtils.setAlphaComponent(customTint ?: palette.primary, 42)
+            val mask = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radiusPx
+                setColor(Color.WHITE)
+            }
+            view.background = RippleDrawable(ColorStateList.valueOf(rippleColor), bgDrawable, mask)
+        } else {
+            view.background = bgDrawable
+        }
+
+        view.elevation = when (surfaceMode) {
+            CardSurfaceStyle.NEUMORPH -> 6f * density
+            CardSurfaceStyle.GLASS -> 0f
+            CardSurfaceStyle.SOLID -> if (palette.isFluid) 0f else if (elevated) 4f * density else 1.5f * density
+        }
+    }
+
+    fun applyInnerSurface(view: View, palette: ResolvedThemePalette) {
+        val d = view.resources.displayMetrics.density
+        val radiusPx = (palette.cornerRadiusDp * 0.68f).coerceAtLeast(6f) * d
+        val fill = if (palette.isDark) {
+            ColorUtils.setAlphaComponent(palette.surfaceElevated, 200)
+        } else {
+            ColorUtils.blendARGB(palette.surfaceElevated, palette.primaryContainer, 0.12f)
+        }
+        view.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusPx
+            setColor(fill)
+            setStroke((1f * d).toInt().coerceAtLeast(1), palette.strokeColor)
+        }
+    }
+
+    fun applyPillSurface(
+        view: View,
+        fillColor: Int,
+        strokeColor: Int,
+        cornerDp: Float = 999f,
+        rippleTint: Int = Color.WHITE
+    ) {
+        val density = view.resources.displayMetrics.density
+        val radiusPx = cornerDp * density
+        val bgDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusPx
+            setColor(fillColor)
+            setStroke((1f * density).toInt().coerceAtLeast(1), strokeColor)
+        }
+        val mask = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusPx
+            setColor(Color.WHITE)
+        }
+        view.background = RippleDrawable(
+            ColorStateList.valueOf(ColorUtils.setAlphaComponent(rippleTint, 50)),
+            bgDrawable,
+            mask
+        )
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    fun attachSpringTouch(view: View, enabled: Boolean) {
+        if (!enabled) {
+            view.setOnTouchListener(null)
+            view.scaleX = 1f
+            view.scaleY = 1f
+            return
+        }
+        view.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).setInterpolator(null).start()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                        .setInterpolator(OvershootInterpolator(1.6f)).start()
+                }
+            }
+            false
+        }
+    }
+
+    fun applyBottomNavigationStyle(
+        bar: BottomNavigationView,
+        palette: ResolvedThemePalette,
+        style: BottomBarStyle,
+        surfaceStyle: CardSurfaceStyle,
+        blurEnabled: Boolean,
+        blurIntensity: Int,
+        liquidIntensity: Int
+    ) {
+        val d = bar.resources.displayMetrics.density
+        val lp = bar.layoutParams as? ViewGroup.MarginLayoutParams
+        val liq = liquidIntensity.coerceIn(0, 100) / 100f
+        val alpha = if (blurEnabled) {
+            (248 - (blurIntensity.coerceIn(0, 100) * 0.78f)).toInt().coerceIn(155, 248)
+        } else {
+            255
+        }
+        val radiusPx = if (style == BottomBarStyle.FLOATING_PILL) 30f * d else 0f
+
+        if (style == BottomBarStyle.FLOATING_PILL) {
+            lp?.setMargins((12 * d).toInt(), (6 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
+            bar.layoutParams = lp
+        } else {
+            lp?.setMargins(0, (4 * d).toInt(), 0, 0)
+            bar.layoutParams = lp
+        }
+
+        bar.background = when (surfaceStyle) {
+            CardSurfaceStyle.SOLID -> GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radiusPx
+                setColor(ColorUtils.setAlphaComponent(palette.surfaceElevated, alpha))
+                setStroke((1.0f * d).toInt().coerceAtLeast(1), palette.strokeColor)
+            }
+            CardSurfaceStyle.GLASS -> {
+                val top = ColorUtils.setAlphaComponent(
+                    ColorUtils.blendARGB(palette.surfaceElevated, palette.primary, 0.08f + 0.16f * liq),
+                    alpha
+                )
+                val bottom = ColorUtils.setAlphaComponent(
+                    ColorUtils.blendARGB(palette.surface, palette.secondary, 0.04f + 0.10f * liq),
+                    alpha
+                )
+                GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(top, bottom)).apply {
+                    cornerRadius = radiusPx
+                    val stroke = ColorUtils.setAlphaComponent(
+                        if (palette.isDark) Color.WHITE else palette.primary,
+                        (48 + 90 * liq).toInt().coerceIn(30, 180)
+                    )
+                    setStroke(((1.0f + 0.6f * liq) * d).toInt().coerceAtLeast(1), stroke)
+                }
+            }
+            CardSurfaceStyle.NEUMORPH -> {
+                val hi = ColorUtils.setAlphaComponent(
+                    if (palette.isDark) ColorUtils.blendARGB(palette.surfaceElevated, Color.WHITE, 0.08f)
+                    else Color.WHITE,
+                    alpha
+                )
+                val lo = ColorUtils.setAlphaComponent(
+                    if (palette.isDark) palette.background else Color.parseColor("#DDE4EE"),
+                    alpha
+                )
+                GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(hi, lo)).apply {
+                    cornerRadius = radiusPx
+                    setStroke((1.3f * d).toInt().coerceAtLeast(1), palette.strokeColor)
+                }
+            }
+        }
+
+        val itemTint = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(palette.accentText, palette.textSecondary)
+        )
+        bar.itemIconTintList = itemTint
+        bar.itemTextColor = itemTint
+        bar.itemActiveIndicatorColor = ColorStateList.valueOf(palette.primaryContainer)
+        bar.elevation = when (surfaceStyle) {
+            CardSurfaceStyle.NEUMORPH -> 10f * d
+            CardSurfaceStyle.GLASS -> 6f * d
+            CardSurfaceStyle.SOLID -> 8f * d
+        }
+    }
+
+    fun applyControlsRecursively(
+        root: View,
+        palette: ResolvedThemePalette,
+        sliderStyle: SliderStyle,
+        fontStyle: AppFontStyle,
+        excludedTreeRoots: Set<View> = emptySet(),
+        dangerViewIds: Set<Int> = emptySet()
+    ) {
+        if (root in excludedTreeRoots) return
+        val baseTypeface = when (fontStyle) {
+            AppFontStyle.DEFAULT -> Typeface.DEFAULT
+            AppFontStyle.SANS_MEDIUM -> Typeface.SANS_SERIF
+            AppFontStyle.SERIF -> Typeface.SERIF
+            AppFontStyle.MONOSPACE -> Typeface.MONOSPACE
+        }
+        val d = root.resources.displayMetrics.density
+
+        when (root) {
+            is Slider -> {
+                val (trackH, thumbR) = when (sliderStyle) {
+                    SliderStyle.MATERIAL -> (5 * d).toInt() to (10 * d).toInt()
+                    SliderStyle.THICK -> (9 * d).toInt() to (12 * d).toInt()
+                    SliderStyle.SLIM -> (3 * d).toInt() to (8 * d).toInt()
+                }
+                root.trackHeight = trackH
+                root.thumbRadius = thumbR
+                root.thumbStrokeWidth = (if (sliderStyle == SliderStyle.SLIM) 1.5f else 2f) * d
+                root.trackActiveTintList = ColorStateList.valueOf(palette.primary)
+                root.trackInactiveTintList = ColorStateList.valueOf(
+                    ColorUtils.setAlphaComponent(palette.textSecondary, 56)
+                )
+                root.thumbTintList = ColorStateList.valueOf(palette.onPrimary)
+                root.thumbStrokeColor = ColorStateList.valueOf(palette.primary)
+                root.haloTintList = ColorStateList.valueOf(
+                    ColorUtils.setAlphaComponent(palette.primary, 52)
+                )
+            }
+            is RangeSlider -> {
+                val (trackH, thumbR) = when (sliderStyle) {
+                    SliderStyle.MATERIAL -> (5 * d).toInt() to (10 * d).toInt()
+                    SliderStyle.THICK -> (9 * d).toInt() to (12 * d).toInt()
+                    SliderStyle.SLIM -> (3 * d).toInt() to (8 * d).toInt()
+                }
+                root.trackHeight = trackH
+                root.thumbRadius = thumbR
+                root.thumbStrokeWidth = (if (sliderStyle == SliderStyle.SLIM) 1.5f else 2f) * d
+                root.trackActiveTintList = ColorStateList.valueOf(palette.primary)
+                root.trackInactiveTintList = ColorStateList.valueOf(
+                    ColorUtils.setAlphaComponent(palette.textSecondary, 56)
+                )
+                root.thumbTintList = ColorStateList.valueOf(palette.onPrimary)
+                root.thumbStrokeColor = ColorStateList.valueOf(palette.primary)
+                root.haloTintList = ColorStateList.valueOf(
+                    ColorUtils.setAlphaComponent(palette.primary, 52)
+                )
+            }
+            is MaterialSwitch -> {
+                root.setTextColor(palette.textPrimary)
+                root.setTypeface(baseTypeface, root.typeface?.style ?: Typeface.NORMAL)
+                root.thumbTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(palette.onPrimary, palette.textSecondary)
+                )
+                root.trackTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(palette.primary, ColorUtils.setAlphaComponent(palette.surfaceElevated, 220))
+                )
+            }
+            is Chip -> {
+                root.setTypeface(baseTypeface, root.typeface?.style ?: Typeface.NORMAL)
+                val bgStates = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(palette.primary, ColorUtils.setAlphaComponent(palette.surfaceElevated, 225))
+                )
+                val strokeStates = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(palette.primary, palette.strokeColor)
+                )
+                val textStates = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(palette.onPrimary, palette.textPrimary)
+                )
+                root.chipBackgroundColor = bgStates
+                root.chipStrokeColor = strokeStates
+                root.chipStrokeWidth = 1f * d
+                root.setTextColor(textStates)
+            }
+            is MaterialButton -> {
+                root.setTypeface(baseTypeface, root.typeface?.style ?: Typeface.BOLD)
+                val isDanger = root.id in dangerViewIds
+                val isOutlined = root.strokeWidth > 0 && root.tag != "dropdown_pill"
+                when {
+                    isDanger -> {
+                        val dangerFill = Color.parseColor("#DC2626")
+                        root.backgroundTintList = ColorStateList.valueOf(dangerFill)
+                        root.setTextColor(Color.WHITE)
+                    }
+                    root.tag == "tonal_btn" || root.id == R.id.btnThemePalette || root.id == R.id.btnCheckUpdate -> {
+                        root.backgroundTintList = ColorStateList.valueOf(palette.primaryContainer)
+                        root.setTextColor(palette.accentText)
+                    }
+                    isOutlined -> {
+                        root.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+                        root.strokeColor = ColorStateList.valueOf(
+                            ColorUtils.setAlphaComponent(palette.accentText, 120)
+                        )
+                        root.setTextColor(palette.accentText)
+                    }
+                    root.tag != "dropdown_pill" -> {
+                        root.backgroundTintList = ColorStateList.valueOf(palette.primary)
+                        root.setTextColor(palette.onPrimary)
+                    }
+                }
+            }
+            is TextInputEditText -> {
+                root.setTextColor(palette.textPrimary)
+                root.setHintTextColor(palette.textSecondary)
+                root.setTypeface(baseTypeface, root.typeface?.style ?: Typeface.NORMAL)
+            }
+            is TextView -> {
+                if (root !is TextClock) {
+                    val existingStyle = root.typeface?.style ?: Typeface.NORMAL
+                    if (root.typeface !== Typeface.MONOSPACE) {
+                        root.setTypeface(baseTypeface, existingStyle)
+                    }
+                }
+                if (root.tag != "keep_text_color") {
+                    root.setTextColor(
+                        if (root.alpha < 0.9f) palette.textSecondary else palette.textPrimary
+                    )
+                }
+            }
+        }
+
+        if (root is ViewGroup) {
+            for (i in 0 until root.childCount) {
+                applyControlsRecursively(root.getChildAt(i), palette, sliderStyle, fontStyle, excludedTreeRoots, dangerViewIds)
+            }
+        }
+    }
+
+    fun applyFontRecursively(root: View, fontStyle: AppFontStyle) {
+        val baseTypeface = when (fontStyle) {
+            AppFontStyle.DEFAULT -> Typeface.DEFAULT
+            AppFontStyle.SANS_MEDIUM -> Typeface.SANS_SERIF
+            AppFontStyle.SERIF -> Typeface.SERIF
+            AppFontStyle.MONOSPACE -> Typeface.MONOSPACE
+        }
+        fun walk(v: View) {
+            if (v is TextView && v.typeface !== Typeface.MONOSPACE) {
+                val style = v.typeface?.style ?: Typeface.NORMAL
+                v.setTypeface(baseTypeface, style)
+            } else if (v is ViewGroup) {
+                for (i in 0 until v.childCount) walk(v.getChildAt(i))
+            }
+        }
+        walk(root)
+    }
+
+    fun createProgressDrawable(
+        density: Float,
+        thicknessDp: Int,
+        primaryColor: Int,
+        trackColor: Int
+    ): LayerDrawable {
+        val radiusPx = (thicknessDp * density) / 2f
+        val bg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusPx
+            setColor(trackColor)
+        }
+        val fg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusPx
+            setColor(primaryColor)
+        }
+        val clip = ClipDrawable(fg, Gravity.START, ClipDrawable.HORIZONTAL)
+        return LayerDrawable(arrayOf(bg, clip)).apply {
+            setId(0, android.R.id.background)
+            setId(1, android.R.id.progress)
+        }
+    }
+
+    fun styleThemedSeekBar(sb: SeekBar, palette: ResolvedThemePalette, thicknessDp: Int = 6) {
+        val d = sb.resources.displayMetrics.density
+        val trackHeightPx = (thicknessDp.coerceIn(4, 10) * d).toInt().coerceAtLeast(4)
+        val layer = createProgressDrawable(
+            d,
+            thicknessDp.coerceIn(4, 10),
+            palette.primary,
+            ColorUtils.setAlphaComponent(palette.textSecondary, 48)
+        )
+        layer.setLayerHeight(0, trackHeightPx)
+        layer.setLayerHeight(1, trackHeightPx)
+        layer.setLayerGravity(0, Gravity.CENTER_VERTICAL)
+        layer.setLayerGravity(1, Gravity.CENTER_VERTICAL)
+
+        val thumbSize = (18 * d).toInt()
+        val thumbDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setSize(thumbSize, thumbSize)
+            setColor(palette.primary)
+            setStroke((2 * d).toInt().coerceAtLeast(2), Color.WHITE)
+        }
+        sb.splitTrack = false
+        sb.progressDrawable = layer
+        sb.thumb = thumbDrawable
+        sb.setPadding((10 * d).toInt(), (8 * d).toInt(), (10 * d).toInt(), (8 * d).toInt())
+    }
+
+    class ThemedDropdownHandle(
+        val root: LinearLayout,
+        private val labelView: TextView,
+        private val badgeView: TextView,
+        private val chevronView: ImageView,
+        private var items: List<String>,
+        private var selectedIndex: Int,
+        private val fixedTitle: String? = null,
+        private val showCheckmarkInPopup: Boolean = true,
+        private val onSelect: (Int) -> Unit
+    ) {
+        private var currentPalette: ResolvedThemePalette = resolvePalette(root.context)
+
+        init {
+            root.setOnClickListener { showPopup() }
+            refresh(currentPalette)
+        }
+
+        fun setSelectedIndex(index: Int) {
+            if (items.isEmpty()) return
+            selectedIndex = index.coerceIn(0, items.lastIndex)
+            labelView.text = fixedTitle ?: items[selectedIndex]
+            badgeView.text = if (fixedTitle != null) "${items.size} tools" else "${selectedIndex + 1}/${items.size}"
+        }
+
+        fun setItems(newItems: List<String>, newIndex: Int = selectedIndex) {
+            items = newItems
+            setSelectedIndex(newIndex)
+        }
+
+        fun refresh(palette: ResolvedThemePalette) {
+            currentPalette = palette
+            val d = root.resources.displayMetrics.density
+            val fill = when (palette.cardSurfaceStyle) {
+                CardSurfaceStyle.GLASS -> ColorUtils.setAlphaComponent(palette.surfaceElevated, if (palette.isDark) 216 else 235)
+                CardSurfaceStyle.SOLID -> palette.surfaceElevated
+                CardSurfaceStyle.NEUMORPH -> ColorUtils.blendARGB(palette.surfaceElevated, palette.primaryContainer, 0.14f)
+            }
+            val stroke = ColorUtils.setAlphaComponent(palette.accentText, if (palette.isDark) 96 else 72)
+            applyPillSurface(root, fill, stroke, cornerDp = (palette.cornerRadiusDp * 0.72f).coerceIn(10f, 22f), rippleTint = palette.primary)
+            attachSpringTouch(root, palette.isFluid)
+            labelView.setTextColor(palette.textPrimary)
+            badgeView.setTextColor(palette.accentText)
+            applyPillSurface(
+                badgeView,
+                ColorUtils.setAlphaComponent(palette.primary, if (palette.isDark) 36 else 24),
+                ColorUtils.setAlphaComponent(palette.accentText, 64),
+                cornerDp = 999f,
+                rippleTint = palette.primary
+            )
+            chevronView.setColorFilter(palette.accentText)
+            setSelectedIndex(selectedIndex)
+            root.minimumHeight = (44 * d).toInt()
+        }
+
+        private fun showPopup() {
+            if (items.isEmpty()) return
+            val ctx = root.context
+            val d = ctx.resources.displayMetrics.density
+            val palette = resolvePalette(ctx)
+            val popup = ListPopupWindow(ctx)
+            popup.anchorView = root
+            popup.width = root.width.coerceAtLeast((240 * d).toInt())
+            popup.isModal = true
+            popup.verticalOffset = (4 * d).toInt()
+            popup.setBackgroundDrawable(GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 18f * d
+                setColor(palette.surfaceElevated)
+                setStroke((1.2f * d).toInt().coerceAtLeast(1), palette.strokeColor)
+            })
+
+            val adapter = object : ArrayAdapter<String>(ctx, android.R.layout.simple_list_item_1, items) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val row = (convertView as? LinearLayout) ?: LinearLayout(ctx).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding((14 * d).toInt(), (11 * d).toInt(), (14 * d).toInt(), (11 * d).toInt())
+                        addView(TextView(ctx).apply {
+                            tag = "title"
+                            textSize = 13.5f
+                            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                        })
+                        addView(TextView(ctx).apply {
+                            tag = "check"
+                            textSize = 14f
+                            setTypeface(null, Typeface.BOLD)
+                        })
+                    }
+                    val tv = row.findViewWithTag<TextView>("title")
+                    val check = row.findViewWithTag<TextView>("check")
+                    val isSel = showCheckmarkInPopup && position == selectedIndex
+                    tv.text = items[position]
+                    tv.setTypeface(null, if (isSel) Typeface.BOLD else Typeface.NORMAL)
+                    tv.setTextColor(if (isSel) palette.accentText else palette.textPrimary)
+                    check.text = if (isSel) "✓" else ""
+                    check.setTextColor(palette.accentText)
+                    row.setBackgroundColor(
+                        if (isSel) ColorUtils.setAlphaComponent(palette.primary, if (palette.isDark) 36 else 22)
+                        else Color.TRANSPARENT
+                    )
+                    return row
+                }
+            }
+            popup.setAdapter(adapter)
+            popup.setOnItemClickListener { _, _, position, _ ->
+                popup.dismiss()
+                if (fixedTitle == null) setSelectedIndex(position)
+                onSelect(position)
+            }
+            popup.show()
+        }
+    }
+
+    fun createThemedDropdownButton(
+        context: Context,
+        items: List<String>,
+        initialIndex: Int = 0,
+        fixedTitle: String? = null,
+        showCheckmarkInPopup: Boolean = true,
+        onSelect: (Int) -> Unit
+    ): ThemedDropdownHandle {
+        val d = context.resources.displayMetrics.density
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            tag = "dropdown_pill"
+            setPadding((14 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
+        }
+        val labelView = TextView(context).apply {
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+            maxLines = 1
+            tag = "keep_text_color"
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        }
+        val badgeView = TextView(context).apply {
+            textSize = 11f
+            setTypeface(typeface, Typeface.BOLD)
+            tag = "keep_text_color"
+            setPadding((9 * d).toInt(), (3 * d).toInt(), (9 * d).toInt(), (3 * d).toInt())
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply {
+                marginStart = (8 * d).toInt()
+                marginEnd = (6 * d).toInt()
+            }
+        }
+        val chevron = ImageView(context).apply {
+            setImageResource(android.R.drawable.arrow_down_float)
+            layoutParams = LinearLayout.LayoutParams((16 * d).toInt(), (16 * d).toInt())
+        }
+        root.addView(labelView)
+        root.addView(badgeView)
+        root.addView(chevron)
+        return ThemedDropdownHandle(
+            root = root,
+            labelView = labelView,
+            badgeView = badgeView,
+            chevronView = chevron,
+            items = items,
+            selectedIndex = initialIndex,
+            fixedTitle = fixedTitle,
+            showCheckmarkInPopup = showCheckmarkInPopup,
+            onSelect = onSelect
+        )
+    }
+}
