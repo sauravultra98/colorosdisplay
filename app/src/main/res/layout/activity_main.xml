@@ -696,6 +696,14 @@
                                 android:text="Allow Restricted" />
                         </LinearLayout>
 
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnBankingAccessibilityGuide"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Banking &amp; UPI Payment Help" />
+
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchStatusBarEnabled"
                             android:layout_width="match_parent"
