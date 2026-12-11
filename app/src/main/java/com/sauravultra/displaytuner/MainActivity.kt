@@ -704,7 +704,8 @@ class MainActivity : AppCompatActivity() {
                     "1. Tap Open Accessibility Settings below.\n" +
                     "2. Open Downloaded apps / Installed services (wording varies by Android version).\n" +
                     "3. Select ColorOS Status Bar & Dock Overlay and switch it Off.\n" +
-                    "4. Return to your banking app and retry the payment.\n\n" +
+                    "4. If the UPI app explicitly says to disable the service and reboot, restart your phone after switching it Off. Keep it Off after the reboot.\n" +
+                    "5. Open the UPI app again and retry the payment.\n\n" +
                     "After payment, you can turn the service On again to restore Status Bar Background and Accessibility Overlay dock features. " +
                     "Wallpaper Mode dock and the other non-accessibility features remain available. " +
                     "Disabling this service is not a guarantee that every bank will permit a payment."
