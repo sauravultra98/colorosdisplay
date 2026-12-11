@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.7.5
+- **Banking & UPI Accessibility Guide:** Added an in-app quick guide and shortcut to Android Accessibility Settings. Users can temporarily disable the ColorOS Status Bar & Dock Overlay service before payments, then re-enable it afterward. No accessibility-dependent features were removed.
+
 ## v1.5.8
 - **Dock Glass Theme Presets:** Added Liquid Glass, Material, and Monochrome styles with updated style rendering.
 - **Live Dock Preview:** Added an in-page preview above the dock appearance controls so style changes can be checked without returning to the launcher.
