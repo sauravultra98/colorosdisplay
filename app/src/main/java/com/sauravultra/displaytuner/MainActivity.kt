@@ -699,12 +699,12 @@ class MainActivity : AppCompatActivity() {
                 .setMessage(
                     "Some banking and UPI apps block payments while any third-party Accessibility Service is enabled. " +
                     "ColorOS Display uses its service for the Status Bar Background and optional Accessibility Overlay dock. " +
-                    "This is a security check by the banking app; ColorOS Display cannot override it.\\n\\n" +
-                    "Before making a payment:\\n" +
-                    "1. Tap Open Accessibility Settings below.\\n" +
-                    "2. Open Downloaded apps / Installed services (wording varies by Android version).\\n" +
-                    "3. Select ColorOS Status Bar & Dock Overlay and switch it Off.\\n" +
-                    "4. Return to your banking app and retry the payment.\\n\\n" +
+                    "This is a security check by the banking app; ColorOS Display cannot override it.\n\n" +
+                    "Before making a payment:\n" +
+                    "1. Tap Open Accessibility Settings below.\n" +
+                    "2. Open Downloaded apps / Installed services (wording varies by Android version).\n" +
+                    "3. Select ColorOS Status Bar & Dock Overlay and switch it Off.\n" +
+                    "4. Return to your banking app and retry the payment.\n\n" +
                     "After payment, you can turn the service On again to restore Status Bar Background and Accessibility Overlay dock features. " +
                     "Wallpaper Mode dock and the other non-accessibility features remain available. " +
                     "Disabling this service is not a guarantee that every bank will permit a payment."
