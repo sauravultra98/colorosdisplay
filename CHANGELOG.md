@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.7.6
+- **UPI reboot guidance:** Updated the banking help steps to include restarting the phone after disabling the Accessibility Service when a UPI app explicitly requires a reboot.
+
 ## v1.7.5
 - **Banking & UPI Accessibility Guide:** Added an in-app quick guide and shortcut to Android Accessibility Settings. Users can temporarily disable the ColorOS Status Bar & Dock Overlay service before payments, then re-enable it afterward. No accessibility-dependent features were removed.
 
