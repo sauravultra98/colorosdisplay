@@ -444,7 +444,7 @@ class EdgeKillController(
                 target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 AppLogger.log(service, "GESTURE", "Clicked Force stop for $killingTargetPackage")
                 handler.removeCallbacks(dialogFollowUpRunnable)
-                handler.postDelayed(dialogFollowUpRunnable, 40L)
+                handler.postDelayed(dialogFollowUpRunnable, 5L)
             }
             return
         }
