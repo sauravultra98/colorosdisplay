@@ -126,6 +126,32 @@ class StatusBarOverlayService : AccessibilityService() {
             runCatching { rootInActiveWindow }.getOrNull(),
             runCatching { windows }.getOrNull()
         )
+        if (GestureKillPrefs.isAutoDisableOnUpiEnabled(this)) {
+            val activePkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+            val matchedPkg = when {
+                GestureKillPrefs.shouldAutoDisableForPackage(this, activePkg) -> activePkg
+                else -> runCatching { windows }.getOrNull()
+                    ?.firstOrNull { w ->
+                        w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
+                            GestureKillPrefs.shouldAutoDisableForPackage(
+                                this,
+                                runCatching { w.root?.packageName?.toString() }.getOrNull()
+                            )
+                    }
+                    ?.let { runCatching { it.root?.packageName?.toString() }.getOrNull() }
+            }
+            if (!matchedPkg.isNullOrBlank()) {
+                val label = GestureKillPrefs.resolveAppLabel(this, matchedPkg)
+                AppLogger.log(this, "UPI", "Auto-disabling AccessibilityService (window) for $matchedPkg ($label)")
+                android.widget.Toast.makeText(
+                    this,
+                    "Accessibility auto-disabled for $label",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+                disableSelf()
+                return
+            }
+        }
         updateDynamicVisibility()
     }
 

@@ -1,3 +1,7 @@
+## v1.7.6 (2026-12-13)
+- **UPI Auto-Disable Reliability:**
+  - Added `rootInActiveWindow` and `windows` list detection fallback in `StatusBarOverlayService` so `disableSelf()` triggers reliably even if `TYPE_WINDOW_STATE_CHANGED` reports a transient/launcher package.
+
 ## v1.7.5 (2026-12-13)
 - **UPI / Banking Auto-Disable:**
   - Added **Auto-disable Accessibility on UPI apps** toggle & customizable app list in the **Gestures** tab. When a selected UPI/banking app opens, `StatusBarOverlayService` automatically calls `disableSelf()` so UPI apps are not blocked.
