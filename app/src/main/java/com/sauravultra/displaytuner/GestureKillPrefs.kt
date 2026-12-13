@@ -253,15 +253,15 @@ object GestureKillPrefs {
     )
 
     fun isAutoDisableOnUpiEnabled(context: Context): Boolean {
-        return prefs(context).getBoolean(KEY_UPI_AUTO_DISABLE_ENABLED, false)
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_UPI_AUTO_DISABLE_ENABLED, false)
     }
 
     fun setAutoDisableOnUpiEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_UPI_AUTO_DISABLE_ENABLED, enabled).apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_UPI_AUTO_DISABLE_ENABLED, enabled).apply()
     }
 
     fun getUpiAutoDisablePackages(context: Context): Set<String> {
-        val sp = prefs(context)
+        val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return if (sp.contains(KEY_UPI_AUTO_DISABLE_PACKAGES)) {
             sp.getStringSet(KEY_UPI_AUTO_DISABLE_PACKAGES, emptySet())?.toSet() ?: emptySet()
         } else {
@@ -270,7 +270,7 @@ object GestureKillPrefs {
     }
 
     fun setUpiAutoDisablePackages(context: Context, packages: Set<String>) {
-        prefs(context).edit().putStringSet(KEY_UPI_AUTO_DISABLE_PACKAGES, packages).apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putStringSet(KEY_UPI_AUTO_DISABLE_PACKAGES, packages).apply()
     }
 
     fun shouldAutoDisableForPackage(context: Context, packageName: String?): Boolean {
