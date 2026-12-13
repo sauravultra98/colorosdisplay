@@ -7,18 +7,20 @@ import android.graphics.Color
 import android.os.Build
 
 enum class DockGlassStyle(val id: String, val label: String) {
-    LIQUID_GLASS("liquid", "Liquid Glass"),
-    MATERIAL("material", "Material"),
-    MONOCHROME("mono", "Monochrome"),
-    ACCENT_GLASS("accent", "Accent Glass");
+    COLOROS_GLASS("glass", "ColorOS 17 Glass"),
+    DARK_SCRIM("dark", "Dark Scrim"),
+    GRADIENT_FADE("gradient", "Gradient Fade"),
+    ACCENT_TINT("accent", "Accent Tint"),
+    FROSTED_LIGHT("light", "Frosted Light");
 
     companion object {
         fun fromId(id: String?): DockGlassStyle = when (id) {
-            "liquid" -> LIQUID_GLASS
-            "mono", "dark", "light" -> MONOCHROME
-            "accent" -> ACCENT_GLASS
-            "material", "folder", null -> MATERIAL
-            else -> MATERIAL
+            "glass", "liquid" -> COLOROS_GLASS
+            "dark", "mono" -> DARK_SCRIM
+            "gradient", "material", "folder" -> GRADIENT_FADE
+            "accent" -> ACCENT_TINT
+            "light" -> FROSTED_LIGHT
+            else -> COLOROS_GLASS
         }
     }
 }
@@ -36,7 +38,7 @@ enum class DockRenderMode(val id: String, val label: String) {
 data class LauncherDockConfig(
     val enabled: Boolean = false,
     val renderMode: DockRenderMode = DockRenderMode.WALLPAPER,
-    val style: DockGlassStyle = DockGlassStyle.MATERIAL,
+    val style: DockGlassStyle = DockGlassStyle.COLOROS_GLASS,
     val opacityPercent: Int = 26,
     val blurRadius: Int = 72,
     val heightDp: Int = 84,
@@ -92,7 +94,7 @@ object LauncherDockPrefs {
         return LauncherDockConfig(
             enabled = sp.getBoolean(KEY_ENABLED, false),
             renderMode = safeRenderMode,
-            style = DockGlassStyle.fromId(sp.getString(KEY_STYLE, DockGlassStyle.MATERIAL.id)),
+            style = DockGlassStyle.fromId(sp.getString(KEY_STYLE, DockGlassStyle.COLOROS_GLASS.id)),
             opacityPercent = sp.getInt(KEY_OPACITY, 26).coerceIn(0, 90),
             blurRadius = sp.getInt(KEY_BLUR, 72).coerceIn(0, 150),
             heightDp = sp.getInt(KEY_HEIGHT, 84).coerceIn(20, 250),
@@ -183,25 +185,29 @@ object LauncherDockPrefs {
         val bottomAlpha = (baseAlpha * 0.82f).toInt().coerceIn(0, 230)
 
         return when (style) {
-            DockGlassStyle.LIQUID_GLASS -> intArrayOf(
-                Color.argb(topAlpha, 250, 253, 255),
-                Color.argb(bottomAlpha, 206, 224, 242)
+            DockGlassStyle.COLOROS_GLASS -> intArrayOf(
+                Color.argb(topAlpha, 240, 246, 255),
+                Color.argb(bottomAlpha, 200, 218, 240)
             )
-            DockGlassStyle.MATERIAL -> intArrayOf(
+            DockGlassStyle.DARK_SCRIM -> intArrayOf(
+                Color.argb(topAlpha, 24, 28, 36),
+                Color.argb(bottomAlpha, 12, 14, 20)
+            )
+            DockGlassStyle.GRADIENT_FADE -> intArrayOf(
                 Color.argb(topAlpha, 76, 116, 156),
-                Color.argb(bottomAlpha, 42, 76, 112)
+                Color.argb(bottomAlpha, 36, 62, 96)
             )
-            DockGlassStyle.MONOCHROME -> intArrayOf(
-                Color.argb(topAlpha, 92, 96, 104),
-                Color.argb(bottomAlpha, 34, 38, 46)
-            )
-            DockGlassStyle.ACCENT_GLASS -> {
+            DockGlassStyle.ACCENT_TINT -> {
                 val base = ThemePaletteManager.resolveAccentScrimBaseColor(context)
                 intArrayOf(
                     Color.argb(topAlpha, Color.red(base), Color.green(base), Color.blue(base)),
                     Color.argb(bottomAlpha, Color.red(base), Color.green(base), Color.blue(base))
                 )
             }
+            DockGlassStyle.FROSTED_LIGHT -> intArrayOf(
+                Color.argb(topAlpha, 252, 253, 255),
+                Color.argb(bottomAlpha, 232, 238, 246)
+            )
         }
     }
 
@@ -213,10 +219,11 @@ object LauncherDockPrefs {
 
     fun resolveBorderColor(style: DockGlassStyle): Int {
         return when (style) {
-            DockGlassStyle.LIQUID_GLASS -> Color.argb(150, 255, 255, 255)
-            DockGlassStyle.MATERIAL -> Color.argb(105, 225, 238, 255)
-            DockGlassStyle.MONOCHROME -> Color.argb(92, 255, 255, 255)
-            DockGlassStyle.ACCENT_GLASS -> Color.argb(130, 255, 255, 255)
+            DockGlassStyle.COLOROS_GLASS -> Color.argb(145, 255, 255, 255)
+            DockGlassStyle.DARK_SCRIM -> Color.argb(85, 255, 255, 255)
+            DockGlassStyle.GRADIENT_FADE -> Color.argb(105, 225, 238, 255)
+            DockGlassStyle.ACCENT_TINT -> Color.argb(130, 255, 255, 255)
+            DockGlassStyle.FROSTED_LIGHT -> Color.argb(160, 255, 255, 255)
         }
     }
 }

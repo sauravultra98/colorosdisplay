@@ -1,3 +1,7 @@
+## v1.7.7 (2026-12-13)
+- **Unified Dock Background Options:**
+  - Updated Dock background styles to match Status Bar options: **ColorOS 17 Glass**, **Dark Scrim**, **Gradient Fade**, **Accent Tint**, and **Frosted Light**.
+
 ## v1.7.6 (2026-12-13)
 - **UPI Auto-Disable Reliability:**
   - Added `rootInActiveWindow` and `windows` list detection fallback in `StatusBarOverlayService` so `disableSelf()` triggers reliably even if `TYPE_WINDOW_STATE_CHANGED` reports a transient/launcher package.
