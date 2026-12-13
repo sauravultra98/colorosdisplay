@@ -1,3 +1,7 @@
+## v1.7.9 (2026-12-13)
+- **OTA Release:**
+  - Published latest `EdgeKillController` updates as v1.7.9.
+
 ## v1.7.8 (2026-12-13)
 - **Faster Force-Stop Gesture:**
   - Reduced the Force Stop confirmation click delay (`40ms`) and switched `GLOBAL_ACTION_HOME` to execute immediately after clicking OK, with `FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS` on the Settings intent.
