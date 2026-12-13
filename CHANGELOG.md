@@ -1,3 +1,9 @@
+## v1.8.0 (2026-12-13)
+- **Instant Hidden Force-Stop Mask & Zero-Latency Clicker:**
+  - Added an instant `TYPE_ACCESSIBILITY_OVERLAY` dark translucent screen mask (`#EB000000` with centered `"Closing <App>..."` pill) before launching App Info, kept visible until `110ms` after returning Home so Settings/Force Stop screens are hidden.
+  - Added a `1500ms` failsafe timeout (`removeViewImmediate()`) so the mask never gets stuck.
+  - Set `android:notificationTimeout="0"` in `accessibility_service_config.xml` and added immediate `handler.post` + `10ms` retry loop (up to 5 attempts) for the confirmation dialog click.
+
 ## v1.7.9 (2026-12-13)
 - **OTA Release:**
   - Published latest `EdgeKillController` updates as v1.7.9.

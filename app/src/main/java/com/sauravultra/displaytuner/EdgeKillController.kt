@@ -86,6 +86,22 @@ class EdgeKillController(
     private var forceStopClicked: Boolean = false
     private var forceStopSourceWindowId: Int = -1
     private val forceStopSourceBounds = Rect()
+    private var dialogRetryCount: Int = 0
+    private var maskView: FrameLayout? = null
+
+    private val maskFailsafeRunnable = Runnable {
+        AppLogger.log(service, "GESTURE", "Kill mask 1500ms failsafe triggered")
+        hideKillMask(0L)
+        if (isAutoKilling) {
+            resetAutoKillState()
+        }
+    }
+
+    private val hideMaskRunnable = Runnable {
+        val view = maskView ?: return@Runnable
+        maskView = null
+        runCatching { windowManager.removeViewImmediate(view) }
+    }
 
     private val autoKillTimeoutRunnable = Runnable {
         if (isAutoKilling) {
@@ -94,11 +110,16 @@ class EdgeKillController(
         }
     }
 
-    private val dialogFollowUpRunnable = Runnable {
-        if (isAutoKilling) {
+    private val dialogFollowUpRunnable = object : Runnable {
+        override fun run() {
+            if (!isAutoKilling) return
             val root = runCatching { service.rootInActiveWindow }.getOrNull()
             val wins = runCatching { service.windows }.getOrNull()
             processSettingsNodes(root, wins)
+            if (isAutoKilling && forceStopClicked && dialogRetryCount < 5) {
+                dialogRetryCount++
+                handler.postDelayed(this, 10L)
+            }
         }
     }
 
@@ -379,6 +400,7 @@ class EdgeKillController(
         forceStopSourceBounds.setEmpty()
 
         AppLogger.log(service, "GESTURE", "Launching Force Stop flow for $targetPkg ($targetLabel)")
+        showKillMask(targetLabel)
         handler.postDelayed(autoKillTimeoutRunnable, 3000L)
 
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$targetPkg")).apply {
@@ -392,7 +414,61 @@ class EdgeKillController(
         val noAnimOpts = ActivityOptions.makeCustomAnimation(service, 0, 0).toBundle()
         runCatching { service.startActivity(intent, noAnimOpts) }.onFailure { err ->
             AppLogger.log(service, "GESTURE", "Failed to open App Info for $targetPkg: ${err.message}")
+            hideKillMask(0L)
             resetAutoKillState()
+        }
+    }
+
+    private fun showKillMask(appLabel: String) {
+        handler.removeCallbacks(hideMaskRunnable)
+        handler.removeCallbacks(maskFailsafeRunnable)
+        if (maskView == null) {
+            val container = FrameLayout(service).apply {
+                setBackgroundColor(Color.parseColor("#EB000000"))
+                val pill = TextView(service).apply {
+                    text = "Closing $appLabel..."
+                    setTextColor(Color.WHITE)
+                    textSize = 14f
+                    setPadding(dp(20), dp(10), dp(20), dp(10))
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#33FFFFFF"))
+                        cornerRadius = dp(24).toFloat()
+                    }
+                }
+                addView(
+                    pill,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        Gravity.CENTER
+                    )
+                )
+            }
+            val lp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT
+            )
+            runCatching {
+                windowManager.addView(container, lp)
+                maskView = container
+            }
+        }
+        handler.postDelayed(maskFailsafeRunnable, 1500L)
+    }
+
+    private fun hideKillMask(delayMs: Long) {
+        handler.removeCallbacks(maskFailsafeRunnable)
+        handler.removeCallbacks(hideMaskRunnable)
+        if (delayMs <= 0L) {
+            hideMaskRunnable.run()
+        } else {
+            handler.postDelayed(hideMaskRunnable, delayMs)
         }
     }
 
@@ -441,10 +517,11 @@ class EdgeKillController(
                 forceStopSourceWindowId = winId
                 target.getBoundsInScreen(forceStopSourceBounds)
                 forceStopClicked = true
+                dialogRetryCount = 0
                 target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 AppLogger.log(service, "GESTURE", "Clicked Force stop for $killingTargetPackage")
                 handler.removeCallbacks(dialogFollowUpRunnable)
-                handler.postDelayed(dialogFollowUpRunnable, 5L)
+                handler.post(dialogFollowUpRunnable)
             }
             return
         }
@@ -452,6 +529,7 @@ class EdgeKillController(
         // Step 2: Confirm dialog ("OK" / "Force stop" / android:id/button1)
         val confirmNode = findConfirmDialogButton(candidateRoots)
         if (confirmNode != null && confirmNode.isEnabled) {
+            handler.removeCallbacks(dialogFollowUpRunnable)
             confirmNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             AppLogger.log(service, "GESTURE", "Clicked confirmation button -> Killed $killingTargetPackage ($killingTargetLabel)")
             finishAutoKill(killed = true, goBack = false)
@@ -463,9 +541,13 @@ class EdgeKillController(
         resetAutoKillState()
         if (goBack) {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            hideKillMask(110L)
         } else if (killed) {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+            hideKillMask(110L)
             Toast.makeText(service, "Killed $label", Toast.LENGTH_SHORT).show()
+        } else {
+            hideKillMask(0L)
         }
     }
 
@@ -476,6 +558,7 @@ class EdgeKillController(
         killingTargetPackage = null
         killingTargetLabel = null
         forceStopClicked = false
+        dialogRetryCount = 0
         forceStopSourceWindowId = -1
         forceStopSourceBounds.setEmpty()
     }
