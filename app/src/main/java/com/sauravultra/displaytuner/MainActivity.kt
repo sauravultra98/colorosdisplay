@@ -1466,7 +1466,7 @@ class MainActivity : AppCompatActivity() {
             addCommonQuickActionsDropdown(it)
         }
 
-        btnThemePalette.visibility = View.VISIBLE
+        btnThemePalette.visibility = View.GONE
         btnMoreTools.visibility = View.VISIBLE
         btnCheckUpdate.visibility = View.VISIBLE
         buildAppSettingsCard()

@@ -234,4 +234,83 @@ object GestureKillPrefs {
             .sortedWith(compareByDescending<WhitelistAppEntry> { it.isExcluded }.thenBy { it.label.lowercase() })
             .toList()
     }
+
+    private const val KEY_UPI_AUTO_DISABLE_ENABLED = "upi_auto_disable_enabled"
+    private const val KEY_UPI_AUTO_DISABLE_PACKAGES = "upi_auto_disable_packages"
+
+    private val DEFAULT_UPI_PACKAGES = setOf(
+        "com.google.android.apps.nbu.paisa.user", // Google Pay
+        "com.phonepe.app",                        // PhonePe
+        "net.one97.paytm",                        // Paytm
+        "in.org.npci.upiapp",                     // BHIM
+        "com.dreamplug.androidapp",               // CRED
+        "com.csam.icici.bank.imobile",            // iMobile Pay
+        "com.sbi.lotusintouch",                   // YONO SBI
+        "com.axis.mobile",                        // Axis Mobile
+        "com.hdfcbank.payzapp",                   // PayZapp
+        "com.snapwork.hdfc",                      // HDFC Bank
+        "com.msf.kbank.mobile"                    // Kotak811
+    )
+
+    fun isAutoDisableOnUpiEnabled(context: Context): Boolean {
+        return prefs(context).getBoolean(KEY_UPI_AUTO_DISABLE_ENABLED, false)
+    }
+
+    fun setAutoDisableOnUpiEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_UPI_AUTO_DISABLE_ENABLED, enabled).apply()
+    }
+
+    fun getUpiAutoDisablePackages(context: Context): Set<String> {
+        val sp = prefs(context)
+        return if (sp.contains(KEY_UPI_AUTO_DISABLE_PACKAGES)) {
+            sp.getStringSet(KEY_UPI_AUTO_DISABLE_PACKAGES, emptySet())?.toSet() ?: emptySet()
+        } else {
+            DEFAULT_UPI_PACKAGES
+        }
+    }
+
+    fun setUpiAutoDisablePackages(context: Context, packages: Set<String>) {
+        prefs(context).edit().putStringSet(KEY_UPI_AUTO_DISABLE_PACKAGES, packages).apply()
+    }
+
+    fun shouldAutoDisableForPackage(context: Context, packageName: String?): Boolean {
+        if (packageName.isNullOrBlank()) return false
+        if (!isAutoDisableOnUpiEnabled(context)) return false
+        return packageName in getUpiAutoDisablePackages(context)
+    }
+
+    fun loadCandidateUpiApps(context: Context): List<WhitelistAppEntry> {
+        val pm = context.packageManager
+        val selected = getUpiAutoDisablePackages(context)
+        val autoExcluded = getAutoExcludedPackages(context)
+        val allApps = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getInstalledApplications(0)
+            }
+        }.getOrDefault(emptyList())
+
+        return allApps.asSequence()
+            .filter { info ->
+                if (info.packageName in autoExcluded) return@filter false
+                val isUserOrUpdated = (info.flags and ApplicationInfo.FLAG_SYSTEM) == 0 ||
+                    (info.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                isUserOrUpdated || info.packageName in selected
+            }
+            .distinctBy { it.packageName }
+            .map { info ->
+                val label = runCatching { pm.getApplicationLabel(info).toString() }.getOrDefault(info.packageName)
+                val icon = runCatching { pm.getApplicationIcon(info) }.getOrNull()
+                WhitelistAppEntry(
+                    packageName = info.packageName,
+                    label = label,
+                    icon = icon,
+                    isExcluded = info.packageName in selected
+                )
+            }
+            .sortedWith(compareByDescending<WhitelistAppEntry> { it.isExcluded }.thenBy { it.label.lowercase() })
+            .toList()
+    }
 }

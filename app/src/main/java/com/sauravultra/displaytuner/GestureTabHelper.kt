@@ -81,6 +81,7 @@ class GestureTabController(
         buildStatusCard()
         buildControlsCard()
         buildWhitelistCard()
+        buildUpiAutoDisableCard()
         syncFromPrefs()
         loadWhitelistAppsAsync()
     }
@@ -759,6 +760,73 @@ class GestureTabController(
         if (!force && now - lastFlashAtMs < 140L) return
         lastFlashAtMs = now
         StatusBarOverlayService.flashEdgeGestureZones(1500L)
+    }
+
+    private fun buildUpiAutoDisableCard() {
+        val card = createCard().apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) }
+        }
+        card.addView(TextView(activity).apply {
+            text = "UPI / Banking Auto-Disable"
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        card.addView(TextView(activity).apply {
+            text = "Automatically turns off AccessibilityService (disableSelf) when a selected UPI or banking app opens so it doesn't block you. Re-enable Accessibility in Settings after finishing."
+            textSize = 11.5f
+            alpha = 0.8f
+            setPadding(0, dp(4), 0, dp(10))
+        })
+
+        val switchUpi = MaterialSwitch(activity).apply {
+            text = "Auto-disable Accessibility on UPI apps"
+            isChecked = GestureKillPrefs.isAutoDisableOnUpiEnabled(activity)
+            setOnCheckedChangeListener { _, checked ->
+                GestureKillPrefs.setAutoDisableOnUpiEnabled(activity, checked)
+                toast(if (checked) "UPI auto-disable enabled" else "UPI auto-disable off")
+            }
+        }
+        card.addView(switchUpi, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+
+        val btnSelectUpiApps = MaterialButton(activity).apply {
+            text = "Select UPI / Banking Apps (${GestureKillPrefs.getUpiAutoDisablePackages(activity).size})"
+            tag = "tonal_btn"
+            setOnClickListener {
+                showUpiAppsDialog { count ->
+                    text = "Select UPI / Banking Apps ($count)"
+                }
+            }
+        }
+        card.addView(btnSelectUpiApps, LinearLayout.LayoutParams(-1, dp(42)))
+        pageGestures.addView(card)
+    }
+
+    private fun showUpiAppsDialog(onUpdated: (Int) -> Unit) {
+        toast("Loading installed apps...")
+        Thread {
+            val apps = GestureKillPrefs.loadCandidateUpiApps(activity)
+            val selected = GestureKillPrefs.getUpiAutoDisablePackages(activity).toMutableSet()
+            activity.runOnUiThread {
+                if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                val labels = apps.map { "${it.label} (${it.packageName})" }.toTypedArray()
+                val checked = BooleanArray(apps.size) { i -> apps[i].packageName in selected }
+                val dialog = MaterialAlertDialogBuilder(activity)
+                    .setTitle("UPI / Banking Auto-Disable Apps")
+                    .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                        val pkg = apps[which].packageName
+                        if (isChecked) selected.add(pkg) else selected.remove(pkg)
+                    }
+                    .setPositiveButton("Save") { _, _ ->
+                        GestureKillPrefs.setUpiAutoDisablePackages(activity, selected)
+                        onUpdated(selected.size)
+                        toast("Saved ${selected.size} UPI/banking apps")
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .create()
+                dialog.show()
+                ThemePaletteManager.applyDialogGlassBlur(dialog)
+            }
+        }.start()
     }
 
     private fun createCard(): LinearLayout {

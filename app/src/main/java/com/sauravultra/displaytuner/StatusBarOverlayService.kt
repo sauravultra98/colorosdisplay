@@ -109,6 +109,17 @@ class StatusBarOverlayService : AccessibilityService() {
                 if (pkg !in LauncherDockPrefs.getCandidateLauncherPackages(this)) {
                     lastDrawerOpenSticky = false
                 }
+                if (!pkg.isNullOrBlank() && GestureKillPrefs.shouldAutoDisableForPackage(this, pkg)) {
+                    val label = GestureKillPrefs.resolveAppLabel(this, pkg)
+                    AppLogger.log(this, "UPI", "Auto-disabling AccessibilityService for $pkg ($label)")
+                    android.widget.Toast.makeText(
+                        this,
+                        "Accessibility auto-disabled for $label",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                    disableSelf()
+                    return
+                }
             }
         }
         edgeKillController?.onAccessibilityEvent(

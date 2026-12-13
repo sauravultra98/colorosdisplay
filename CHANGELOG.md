@@ -1,3 +1,9 @@
+## v1.7.5 (2026-12-13)
+- **UPI / Banking Auto-Disable:**
+  - Added **Auto-disable Accessibility on UPI apps** toggle & customizable app list in the **Gestures** tab. When a selected UPI/banking app opens, `StatusBarOverlayService` automatically calls `disableSelf()` so UPI apps are not blocked.
+- **UI Cleanup:**
+  - Moved Theme Studio access out of the top header bar so theming lives under the **About** tab.
+
 ## v1.7.4 (2026-12-09)
 - **Gestures Polish:**
   - Automatically hide edge touch zones while the soft keyboard (`TYPE_INPUT_METHOD`) is open so keyboard edge keys remain responsive.
