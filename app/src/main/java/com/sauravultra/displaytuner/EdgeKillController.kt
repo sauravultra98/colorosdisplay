@@ -382,7 +382,12 @@ class EdgeKillController(
         handler.postDelayed(autoKillTimeoutRunnable, 3000L)
 
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$targetPkg")).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_NO_ANIMATION or
+                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+            )
         }
         val noAnimOpts = ActivityOptions.makeCustomAnimation(service, 0, 0).toBundle()
         runCatching { service.startActivity(intent, noAnimOpts) }.onFailure { err ->
@@ -439,7 +444,7 @@ class EdgeKillController(
                 target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 AppLogger.log(service, "GESTURE", "Clicked Force stop for $killingTargetPackage")
                 handler.removeCallbacks(dialogFollowUpRunnable)
-                handler.postDelayed(dialogFollowUpRunnable, 140L)
+                handler.postDelayed(dialogFollowUpRunnable, 40L)
             }
             return
         }
@@ -459,10 +464,8 @@ class EdgeKillController(
         if (goBack) {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
         } else if (killed) {
-            handler.postDelayed({
-                service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-                Toast.makeText(service, "Killed $label", Toast.LENGTH_SHORT).show()
-            }, 30L)
+            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+            Toast.makeText(service, "Killed $label", Toast.LENGTH_SHORT).show()
         }
     }
 

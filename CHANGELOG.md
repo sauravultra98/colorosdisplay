@@ -1,3 +1,7 @@
+## v1.7.8 (2026-12-13)
+- **Faster Force-Stop Gesture:**
+  - Reduced the Force Stop confirmation click delay (`40ms`) and switched `GLOBAL_ACTION_HOME` to execute immediately after clicking OK, with `FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS` on the Settings intent.
+
 ## v1.7.7 (2026-12-13)
 - **Unified Dock Background Options:**
   - Updated Dock background styles to match Status Bar options: **ColorOS 17 Glass**, **Dark Scrim**, **Gradient Fade**, **Accent Tint**, and **Frosted Light**.
