@@ -6,6 +6,8 @@ import android.annotation.SuppressLint
 import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
+import android.widget.FrameLayout
+import android.widget.TextView
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -423,16 +425,17 @@ class EdgeKillController(
         handler.removeCallbacks(hideMaskRunnable)
         handler.removeCallbacks(maskFailsafeRunnable)
         if (maskView == null) {
+            val d = service.resources.displayMetrics.density
             val container = FrameLayout(service).apply {
                 setBackgroundColor(Color.parseColor("#EB000000"))
                 val pill = TextView(service).apply {
                     text = "Closing $appLabel..."
                     setTextColor(Color.WHITE)
                     textSize = 14f
-                    setPadding(dp(20), dp(10), dp(20), dp(10))
+                    setPadding((20 * d).toInt(), (10 * d).toInt(), (20 * d).toInt(), (10 * d).toInt())
                     background = GradientDrawable().apply {
                         setColor(Color.parseColor("#33FFFFFF"))
-                        cornerRadius = dp(24).toFloat()
+                        cornerRadius = 24f * d
                     }
                 }
                 addView(
