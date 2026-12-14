@@ -1254,23 +1254,70 @@ class MainActivity : AppCompatActivity() {
         }
         themedCards += card
         card.addView(TextView(this).apply {
-            text = "App appearance & behaviour"
+            text = "Theme & Appearance"
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
         })
         card.addView(TextView(this).apply {
-            text = "Open Theme Studio to customize ColorOS 17 Fluid / Material 3 / Colorful / Monochrome, custom HSV accents, AMOLED black, dual-tone header glass, card shapes, bottom bar blur, and typography."
+            text = "Choose Material or Glass with Light or Pitch Black Dark."
             textSize = 12f
             alpha = 0.8f
-            setPadding(0, dpToPx(4), 0, dpToPx(12))
+            setPadding(0, dpToPx(4), 0, dpToPx(10))
         })
-        card.addView(
-            MaterialButton(this).apply {
-                text = "Open Theme Studio (UltraMx Edition)"
-                setOnClickListener { showThemePaletteDialog() }
-            },
-            LinearLayout.LayoutParams(-1, dpToPx(42)).apply { bottomMargin = dpToPx(6) }
-        )
+
+        val themeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(8) }
+        }
+        val currentPalette = ThemePaletteManager.getPalette(this)
+        val btnMaterial = MaterialButton(this).apply {
+            text = "Material"
+            if (currentPalette != AppPalette.MATERIAL_BLACK) tag = "tonal_btn"
+            setOnClickListener {
+                ThemePaletteManager.setPalette(this@MainActivity, AppPalette.MATERIAL_BLACK)
+                ThemePaletteManager.setPitchBlackDark(this@MainActivity, true)
+                recreate()
+            }
+        }
+        val btnGlass = MaterialButton(this).apply {
+            text = "Glass"
+            if (currentPalette == AppPalette.MATERIAL_BLACK) tag = "tonal_btn"
+            setOnClickListener {
+                ThemePaletteManager.setPalette(this@MainActivity, AppPalette.FLUID_GLASS)
+                ThemePaletteManager.setPitchBlackDark(this@MainActivity, true)
+                recreate()
+            }
+        }
+        themeRow.addView(btnMaterial, LinearLayout.LayoutParams(0, dpToPx(40), 1f).apply { marginEnd = dpToPx(6) })
+        themeRow.addView(btnGlass, LinearLayout.LayoutParams(0, dpToPx(40), 1f))
+        card.addView(themeRow)
+
+        val modeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(10) }
+        }
+        val curNight = ThemePaletteManager.getNightMode(this)
+        listOf(
+            "System" to AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM,
+            "Light" to AppCompatDelegate.MODE_NIGHT_NO,
+            "Pitch Black" to AppCompatDelegate.MODE_NIGHT_YES
+        ).forEachIndexed { idx, (label, mode) ->
+            val btn = MaterialButton(this).apply {
+                text = label
+                textSize = 12f
+                if (curNight != mode) tag = "tonal_btn"
+                setOnClickListener {
+                    ThemePaletteManager.setPitchBlackDark(this@MainActivity, true)
+                    ThemePaletteManager.setNightMode(this@MainActivity, mode)
+                    recreate()
+                }
+            }
+            modeRow.addView(btn, LinearLayout.LayoutParams(0, dpToPx(38), 1f).apply {
+                if (idx < 2) marginEnd = dpToPx(6)
+            })
+        }
+        card.addView(modeRow)
+
         card.addView(
             MaterialButton(this).apply {
                 text = "App tools & information"

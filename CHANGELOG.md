@@ -1,3 +1,7 @@
+## v1.8.1 (2026-12-14)
+- **Simplified 2-Theme System (Iconify-style):**
+  - Replaced the complex Theme Studio with two clean theme types in the **About** tab: **Material** (Light / Pitch Black Dark) and **Glass** (Light / Pitch Black Dark), with `System`, `Light`, and `Pitch Black` mode toggles.
+
 ## v1.8.0 (2026-12-13)
 - **Instant Hidden Force-Stop Mask & Zero-Latency Clicker:**
   - Added an instant `TYPE_ACCESSIBILITY_OVERLAY` dark translucent screen mask (`#EB000000` with centered `"Closing <App>..."` pill) before launching App Info, kept visible until `110ms` after returning Home so Settings/Force Stop screens are hidden.
