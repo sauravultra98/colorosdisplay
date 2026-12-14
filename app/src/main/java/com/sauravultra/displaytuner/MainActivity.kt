@@ -1518,6 +1518,7 @@ class MainActivity : AppCompatActivity() {
         btnCheckUpdate.visibility = View.VISIBLE
         buildAppSettingsCard()
         buildSpatialWallpaperEntryCard()
+        buildGlassKeyboardEntryCard()
         setupFeatureOptionSelectors()
         applyShizukuTabVisibility()
         applyIconifyLayoutPolish()
@@ -1559,6 +1560,36 @@ class MainActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(-1, dpToPx(42))
         )
         pageDock.addView(card)
+    }
+
+    private fun buildGlassKeyboardEntryCard() {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(12) }
+        }
+        themedCards += card
+        card.addView(TextView(this).apply {
+            text = "Glassmorphic Keyboard"
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        card.addView(TextView(this).apply {
+            text = "Light / Pitch Black AMOLED keyboard with neon swipe-to-type, Hinglish, custom spacebar emoji, corner radius & rich clipboard."
+            textSize = 12f
+            alpha = 0.8f
+            setPadding(0, dpToPx(4), 0, dpToPx(10))
+        })
+        card.addView(
+            MaterialButton(this).apply {
+                text = "Open Glass Keyboard Studio"
+                setOnClickListener {
+                    startActivity(Intent(this@MainActivity, GlassKeyboardActivity::class.java))
+                }
+            },
+            LinearLayout.LayoutParams(-1, dpToPx(42))
+        )
+        pageGestures.addView(card)
     }
 
     private fun applyIconifyLayoutPolish() {

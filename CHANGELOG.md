@@ -1,3 +1,9 @@
+## v1.8.7 (2026-12-14)
+- **ColorOS Glass Keyboard (`InputMethodService`):**
+  - Added neomorphic/glassmorphic keyboard with Light Mode, Dark Mode, and Pitch Black AMOLED (`#000000`) themes + ruby-pink accent keys.
+  - Added Gesture Typing (neon swipe trail), customizable spacebar (`G` or custom emoji), adjustable Key Corner Radius (`4dp–24dp` + presets), English & Hinglish suggestions, and a 2-column Rich Clipboard Manager (text & images with Pin/Delete/Clear).
+  - Added **Glass Keyboard Studio** (`GlassKeyboardActivity`) in the **Gestures** tab with live interactive preview.
+
 ## v1.8.6 (2026-12-14)
 - **Spatial Depth Wallpaper Controls:**
   - Added **Full Screen Preview** button in Spatial Depth Studio to test 3D parallax across the entire screen.
