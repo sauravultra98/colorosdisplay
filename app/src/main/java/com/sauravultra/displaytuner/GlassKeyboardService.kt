@@ -65,7 +65,7 @@ class GlassKeyboardService : InputMethodService() {
                         ic.commitText(entry.text, 1)
                         return
                     }
-                    val uri = clipboardManager.getFileProviderUri(entry) ?: return
+                    val uri = this@GlassKeyboardService.clipboardManager.getFileProviderUri(entry) ?: return
                     val info = currentInputEditorInfo ?: return
                     val mimeTypes = EditorInfoCompat.getContentMimeTypes(info)
                     val supportsImage = mimeTypes.any { ClipDescription.compareMimeTypes(it, "image/png") }
