@@ -46,6 +46,7 @@ class SpatialDepthWallpaperService : WallpaperService() {
         private var bgBlurredBitmap: Bitmap? = null
         private var fgBitmap: Bitmap? = null
         private var cachedBlurRadius = -1
+        private var lastLoadedTimestamp = -1L
         private var config = SpatialDepthConfig()
 
         private var surfaceWidth = 0
@@ -133,11 +134,13 @@ class SpatialDepthWallpaperService : WallpaperService() {
             val fgFile = SpatialDepthPrefs.foregroundFile(this@SpatialDepthWallpaperService)
             val bgFile = SpatialDepthPrefs.backgroundFile(this@SpatialDepthWallpaperService)
             if (fgFile.exists() && bgFile.exists()) {
-                if (bgBitmap == null) {
+                val ts = fgFile.lastModified()
+                if (ts != lastLoadedTimestamp || bgBitmap == null || fgBitmap == null) {
+                    recycleBitmaps()
                     bgBitmap = BitmapFactory.decodeFile(bgFile.absolutePath)
-                }
-                if (fgBitmap == null) {
                     fgBitmap = BitmapFactory.decodeFile(fgFile.absolutePath)
+                    lastLoadedTimestamp = ts
+                    cachedBlurRadius = -1
                 }
                 val blur = config.backgroundBlurRadius
                 if (blur != cachedBlurRadius) {
@@ -175,7 +178,11 @@ class SpatialDepthWallpaperService : WallpaperService() {
                 }
 
                 val maxShiftPx = surfaceWidth * 0.045f * config.parallaxIntensity
-                val pageShift = (pageOffsetX - 0.5f) * maxShiftPx * 0.6f
+                val pageShift = if (config.wallpaperScrollingEnabled) {
+                    (pageOffsetX - 0.5f) * maxShiftPx * 0.6f
+                } else {
+                    0f
+                }
                 val bgShiftX = (currentTiltX * maxShiftPx) + pageShift
                 val bgShiftY = currentTiltY * maxShiftPx
 

@@ -1,3 +1,8 @@
+## v1.8.5 (2026-12-14)
+- **Spatial Depth Wallpaper Fixes:**
+  - Fixed live wallpaper not refreshing when a new photo is picked (`lastModified` timestamp check reloads updated layers automatically).
+  - Added **Wallpaper Scrolling (Launcher Page Swipe)** toggle in Spatial Depth Studio.
+
 ## v1.8.4 (2026-12-14)
 - **3D Spatial Depth Parallax Live Wallpaper (Rootless):**
   - Added on-device Google ML Kit Subject Segmentation (`SpatialLayerProcessor`) to isolate foreground subject cutouts and clean blurred backgrounds in `filesDir/spatial_wallpaper/`.

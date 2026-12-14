@@ -234,7 +234,18 @@ class SpatialWallpaperActivity : AppCompatActivity() {
                 previewView.updateConfig(config)
             }
         }
-        card.addView(switchClock, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(8) })
+        card.addView(switchClock, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(6) })
+
+        val switchScrolling = MaterialSwitch(this).apply {
+            text = "Wallpaper Scrolling (Page Swipe)"
+            setTextColor(palette.textPrimary)
+            isChecked = config.wallpaperScrollingEnabled
+            setOnCheckedChangeListener { _, checked ->
+                config = config.copy(wallpaperScrollingEnabled = checked)
+                SpatialDepthPrefs.save(this@SpatialWallpaperActivity, config)
+            }
+        }
+        card.addView(switchScrolling, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
         addSlider("Clock Vertical Offset", 5f, 65f, 1f, config.clockVerticalOffsetPct.toFloat(), { "${it.roundToInt()}%" }) {
             config = config.copy(clockVerticalOffsetPct = it.roundToInt())
