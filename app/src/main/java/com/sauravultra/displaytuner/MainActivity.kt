@@ -1595,7 +1595,7 @@ class MainActivity : AppCompatActivity() {
             if (firstChild is TextView && firstChild.textSize >= 15f) {
                 val titleText = firstChild.text?.toString().orEmpty()
                 val iconRes = when {
-                    titleText.contains("Status", true) -> R.drawable.ic_nav_status_bar
+                    titleText.contains("Status", true) -> R.drawable.ic_nav_status
                     titleText.contains("Dock", true) -> R.drawable.ic_nav_dock
                     titleText.contains("Display", true) || titleText.contains("Font", true) || titleText.contains("DPI", true) -> R.drawable.ic_nav_display
                     titleText.contains("Gesture", true) || titleText.contains("Swipe", true) || titleText.contains("UPI", true) || titleText.contains("Whitelist", true) -> R.drawable.ic_nav_gestures

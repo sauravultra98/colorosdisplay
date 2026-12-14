@@ -144,7 +144,7 @@ class SpatialDepthWallpaperService : WallpaperService() {
                     cachedBlurRadius = blur
                     bgBlurredBitmap?.recycle()
                     bgBlurredBitmap = if (blur > 0 && bgBitmap != null) {
-                        WallpaperBlurRenderer.stackBlur(bgBitmap!!, blur)
+                        SpatialLayerProcessor.fastBlur(bgBitmap!!, blur)
                     } else {
                         null
                     }

@@ -66,7 +66,7 @@ object SpatialLayerProcessor {
     private fun buildCleanBackground(source: Bitmap, fg: Bitmap): Bitmap {
         val out = source.copy(Bitmap.Config.ARGB_8888, true)
         // Subtle 18px blur behind the foreground silhouette so parallax tilt doesn't reveal sharp duplicate edges
-        val blurred = WallpaperBlurRenderer.stackBlur(source, 18)
+        val blurred = fastBlur(source, 18)
         val canvas = Canvas(out)
         val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         // Draw blurred pixels only where foreground subject exists
@@ -121,6 +121,17 @@ object SpatialLayerProcessor {
             }
         } else {
             raw
+        }
+    }
+
+    fun fastBlur(source: Bitmap, radius: Int): Bitmap {
+        if (radius <= 0) return source
+        val scale = (1f / (1f + radius * 0.25f)).coerceIn(0.08f, 0.5f)
+        val sw = (source.width * scale).toInt().coerceAtLeast(1)
+        val sh = (source.height * scale).toInt().coerceAtLeast(1)
+        val small = Bitmap.createScaledBitmap(source, sw, sh, true)
+        return Bitmap.createScaledBitmap(small, source.width, source.height, true).also {
+            if (small !== it) small.recycle()
         }
     }
 }
