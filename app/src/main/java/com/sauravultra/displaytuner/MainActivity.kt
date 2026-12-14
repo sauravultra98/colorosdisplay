@@ -1269,13 +1269,13 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(8) }
         }
-        val currentPalette = ThemePaletteManager.getPalette(this)
+        val currentPalette = ThemePaletteManager.getSelectedPalette(this)
         val btnMaterial = MaterialButton(this).apply {
             text = "Material"
             if (currentPalette != AppPalette.MATERIAL_BLACK) tag = "tonal_btn"
             setOnClickListener {
-                ThemePaletteManager.setPalette(this@MainActivity, AppPalette.MATERIAL_BLACK)
-                ThemePaletteManager.setPitchBlackDark(this@MainActivity, true)
+                ThemePaletteManager.setSelectedPalette(this@MainActivity, AppPalette.MATERIAL_BLACK)
+                ThemePaletteManager.setPitchBlackEnabled(this@MainActivity, true)
                 recreate()
             }
         }
@@ -1283,8 +1283,8 @@ class MainActivity : AppCompatActivity() {
             text = "Glass"
             if (currentPalette == AppPalette.MATERIAL_BLACK) tag = "tonal_btn"
             setOnClickListener {
-                ThemePaletteManager.setPalette(this@MainActivity, AppPalette.FLUID_GLASS)
-                ThemePaletteManager.setPitchBlackDark(this@MainActivity, true)
+                ThemePaletteManager.setSelectedPalette(this@MainActivity, AppPalette.FLUID_GLASS)
+                ThemePaletteManager.setPitchBlackEnabled(this@MainActivity, true)
                 recreate()
             }
         }
@@ -1296,19 +1296,19 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(10) }
         }
-        val curNight = ThemePaletteManager.getNightMode(this)
+        val curMode = ThemePaletteManager.getThemeMode(this)
         listOf(
-            "System" to AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM,
-            "Light" to AppCompatDelegate.MODE_NIGHT_NO,
-            "Pitch Black" to AppCompatDelegate.MODE_NIGHT_YES
+            "System" to AppThemeMode.SYSTEM,
+            "Light" to AppThemeMode.LIGHT,
+            "Pitch Black" to AppThemeMode.DARK
         ).forEachIndexed { idx, (label, mode) ->
             val btn = MaterialButton(this).apply {
                 text = label
                 textSize = 12f
-                if (curNight != mode) tag = "tonal_btn"
+                if (curMode != mode) tag = "tonal_btn"
                 setOnClickListener {
-                    ThemePaletteManager.setPitchBlackDark(this@MainActivity, true)
-                    ThemePaletteManager.setNightMode(this@MainActivity, mode)
+                    ThemePaletteManager.setPitchBlackEnabled(this@MainActivity, true)
+                    ThemePaletteManager.setThemeMode(this@MainActivity, mode)
                     recreate()
                 }
             }
