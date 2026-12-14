@@ -1,3 +1,8 @@
+## v1.8.6 (2026-12-14)
+- **Spatial Depth Wallpaper Controls:**
+  - Added **Full Screen Preview** button in Spatial Depth Studio to test 3D parallax across the entire screen.
+  - Added **Enable 3D Spatial Depth** toggle to pause/disable gyroscope parallax & depth rendering without removing the wallpaper.
+
 ## v1.8.5 (2026-12-14)
 - **Spatial Depth Wallpaper Fixes:**
   - Fixed live wallpaper not refreshing when a new photo is picked (`lastModified` timestamp check reloads updated layers automatically).

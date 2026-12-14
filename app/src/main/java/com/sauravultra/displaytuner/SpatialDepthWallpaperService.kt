@@ -75,11 +75,19 @@ class SpatialDepthWallpaperService : WallpaperService() {
             if (visible) {
                 config = SpatialDepthPrefs.load(this@SpatialDepthWallpaperService)
                 reloadAssets()
-                needsRecalibration = true
-                rotationSensor?.let {
-                    sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+                if (config.enabled) {
+                    needsRecalibration = true
+                    rotationSensor?.let {
+                        sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+                    }
+                    Choreographer.getInstance().postFrameCallback(this)
+                } else {
+                    sensorManager.unregisterListener(this)
+                    Choreographer.getInstance().removeFrameCallback(this)
+                    currentTiltX = 0f
+                    currentTiltY = 0f
+                    drawFrame()
                 }
-                Choreographer.getInstance().postFrameCallback(this)
             } else {
                 sensorManager.unregisterListener(this)
                 Choreographer.getInstance().removeFrameCallback(this)

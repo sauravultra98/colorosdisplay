@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.File
 
 data class SpatialDepthConfig(
+    val enabled: Boolean = true,
     val parallaxIntensity: Float = 1.0f,
     val depthSeparation: Float = 1.4f,
     val clockEnabled: Boolean = true,
@@ -14,6 +15,7 @@ data class SpatialDepthConfig(
 
 object SpatialDepthPrefs {
     private const val PREFS_NAME = "spatial_depth_prefs"
+    private const val KEY_ENABLED = "sd_enabled"
     private const val KEY_PARALLAX = "sd_parallax"
     private const val KEY_SEPARATION = "sd_separation"
     private const val KEY_CLOCK_ENABLED = "sd_clock_enabled"
@@ -24,6 +26,7 @@ object SpatialDepthPrefs {
     fun load(context: Context): SpatialDepthConfig {
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return SpatialDepthConfig(
+            enabled = sp.getBoolean(KEY_ENABLED, true),
             parallaxIntensity = sp.getFloat(KEY_PARALLAX, 1.0f).coerceIn(0.2f, 2.5f),
             depthSeparation = sp.getFloat(KEY_SEPARATION, 1.4f).coerceIn(0.5f, 2.5f),
             clockEnabled = sp.getBoolean(KEY_CLOCK_ENABLED, true),
@@ -35,6 +38,7 @@ object SpatialDepthPrefs {
 
     fun save(context: Context, config: SpatialDepthConfig) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_ENABLED, config.enabled)
             .putFloat(KEY_PARALLAX, config.parallaxIntensity.coerceIn(0.2f, 2.5f))
             .putFloat(KEY_SEPARATION, config.depthSeparation.coerceIn(0.5f, 2.5f))
             .putBoolean(KEY_CLOCK_ENABLED, config.clockEnabled)

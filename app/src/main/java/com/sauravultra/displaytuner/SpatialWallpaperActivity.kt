@@ -189,12 +189,30 @@ class SpatialWallpaperActivity : AppCompatActivity() {
         actionRow.addView(btnApply, LinearLayout.LayoutParams(0, dp(44), 1f))
         content.addView(actionRow)
 
+        val btnFullScreen = MaterialButton(this).apply {
+            text = "Full Screen Preview"
+            tag = "tonal_btn"
+            setOnClickListener { showFullScreenPreview() }
+        }
+        content.addView(btnFullScreen, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(12) })
+
         // Controls card
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
             ThemeEngine.applyCardSurface(this, palette, palette.cornerRadiusDp, palette.cardBorderEnabled)
         }
+
+        val switchEnabled = MaterialSwitch(this).apply {
+            text = "Enable 3D Spatial Depth"
+            setTextColor(palette.textPrimary)
+            isChecked = config.enabled
+            setOnCheckedChangeListener { _, checked ->
+                config = config.copy(enabled = checked)
+                SpatialDepthPrefs.save(this@SpatialWallpaperActivity, config)
+            }
+        }
+        card.addView(switchEnabled, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
         fun addSlider(labelPrefix: String, from: Float, to: Float, step: Float, initial: Float, format: (Float) -> String, onChange: (Float) -> Unit) {
             val tv = TextView(this).apply {
@@ -257,6 +275,33 @@ class SpatialWallpaperActivity : AppCompatActivity() {
         content.addView(card)
         ThemeEngine.applyControlsRecursively(root, palette, ThemePaletteManager.getSliderStyle(this), ThemePaletteManager.getAppFontStyle(this))
         setContentView(root)
+    }
+
+    private fun showFullScreenPreview() {
+        if (!SpatialDepthPrefs.hasCachedLayers(this)) {
+            Toast.makeText(this, "Pick a photo first!", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val dialog = android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val container = FrameLayout(this)
+        val fullPreview = SpatialPreviewView(this).apply {
+            updateConfig(config)
+            reloadLayers()
+        }
+        container.addView(fullPreview, FrameLayout.LayoutParams(-1, -1))
+        val btnClose = MaterialButton(this).apply {
+            text = "Close"
+            setOnClickListener { dialog.dismiss() }
+        }
+        container.addView(
+            btnClose,
+            FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(40)
+                marginEnd = dp(16)
+            }
+        )
+        dialog.setContentView(container)
+        dialog.show()
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).roundToInt()
