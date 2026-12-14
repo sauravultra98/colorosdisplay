@@ -1,3 +1,9 @@
+## v1.8.4 (2026-12-14)
+- **3D Spatial Depth Parallax Live Wallpaper (Rootless):**
+  - Added on-device Google ML Kit Subject Segmentation (`SpatialLayerProcessor`) to isolate foreground subject cutouts and clean blurred backgrounds in `filesDir/spatial_wallpaper/`.
+  - Added 120Hz-capable `SpatialDepthWallpaperService` with `TYPE_GAME_ROTATION_VECTOR` gyroscope parallax, launcher page-swipe offset support, and an optional iOS-style Depth Effect clock layer between background and subject.
+  - Added `SpatialWallpaperActivity` (accessible from the **Dock** tab) with `PickVisualMedia` photo picker, interactive live tilt preview, and sliders for Parallax Intensity, Depth Separation, Clock Overlay & Vertical Offset, and Background Blur.
+
 ## v1.8.3 (2026-12-14)
 - **Iconify Row-Based Card Redesign:**
   - Transformed feature cards across all tabs into **Iconify-style row cards** with tinted left icon badges, clean titles, and tap-to-expand/collapse bodies (`TransitionManager`).

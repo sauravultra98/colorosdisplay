@@ -89,6 +89,23 @@
             </intent-filter>
         </service>
 
+        <activity
+            android:name=".SpatialWallpaperActivity"
+            android:exported="false" />
+
+        <service
+            android:name=".SpatialDepthWallpaperService"
+            android:exported="true"
+            android:label="3D Spatial Depth Wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/spatial_wallpaper" />
+        </service>
+
         <receiver
             android:name=".OtaInstallReceiver"
             android:exported="false" />

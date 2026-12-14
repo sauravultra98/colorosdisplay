@@ -1517,6 +1517,7 @@ class MainActivity : AppCompatActivity() {
         btnMoreTools.visibility = View.VISIBLE
         btnCheckUpdate.visibility = View.VISIBLE
         buildAppSettingsCard()
+        buildSpatialWallpaperEntryCard()
         setupFeatureOptionSelectors()
         applyShizukuTabVisibility()
         applyIconifyLayoutPolish()
@@ -1528,6 +1529,36 @@ class MainActivity : AppCompatActivity() {
         syncStatusBarPreview()
         syncDockPreview()
         syncDisplayPreview()
+    }
+
+    private fun buildSpatialWallpaperEntryCard() {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(12) }
+        }
+        themedCards += card
+        card.addView(TextView(this).apply {
+            text = "3D Spatial Depth Wallpaper"
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        card.addView(TextView(this).apply {
+            text = "Rootless 120Hz gyroscope parallax live wallpaper with on-device ML Kit subject segmentation and iOS-style Depth Effect clock."
+            textSize = 12f
+            alpha = 0.8f
+            setPadding(0, dpToPx(4), 0, dpToPx(10))
+        })
+        card.addView(
+            MaterialButton(this).apply {
+                text = "Open Spatial Depth Studio"
+                setOnClickListener {
+                    startActivity(Intent(this@MainActivity, SpatialWallpaperActivity::class.java))
+                }
+            },
+            LinearLayout.LayoutParams(-1, dpToPx(42))
+        )
+        pageDock.addView(card)
     }
 
     private fun applyIconifyLayoutPolish() {
