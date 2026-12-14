@@ -1,3 +1,7 @@
+## v1.8.8 (2026-12-14)
+- **Removed Keyboard Feature:**
+  - Removed `GlassKeyboardService`, `GlassKeyboardActivity`, and related keyboard files.
+
 ## v1.8.7 (2026-12-14)
 - **ColorOS Glass Keyboard (`InputMethodService`):**
   - Added neomorphic/glassmorphic keyboard with Light Mode, Dark Mode, and Pitch Black AMOLED (`#000000`) themes + ruby-pink accent keys.

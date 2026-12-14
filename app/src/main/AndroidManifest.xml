@@ -106,23 +106,6 @@
                 android:resource="@xml/spatial_wallpaper" />
         </service>
 
-        <activity
-            android:name=".GlassKeyboardActivity"
-            android:exported="false" />
-
-        <service
-            android:name=".GlassKeyboardService"
-            android:exported="true"
-            android:label="ColorOS Glass Keyboard"
-            android:permission="android.permission.BIND_INPUT_METHOD">
-            <intent-filter>
-                <action android:name="android.view.InputMethod" />
-            </intent-filter>
-            <meta-data
-                android:name="android.view.im"
-                android:resource="@xml/method" />
-        </service>
-
         <receiver
             android:name=".OtaInstallReceiver"
             android:exported="false" />

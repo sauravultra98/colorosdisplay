@@ -1518,7 +1518,6 @@ class MainActivity : AppCompatActivity() {
         btnCheckUpdate.visibility = View.VISIBLE
         buildAppSettingsCard()
         buildSpatialWallpaperEntryCard()
-        buildGlassKeyboardEntryCard()
         setupFeatureOptionSelectors()
         applyShizukuTabVisibility()
         applyIconifyLayoutPolish()
