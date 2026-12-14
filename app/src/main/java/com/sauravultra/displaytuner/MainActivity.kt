@@ -1549,10 +1549,77 @@ class MainActivity : AppCompatActivity() {
             }
             page.addView(header, 0)
         }
+
+        val accent = ThemePaletteManager.resolvePrimaryAccentColor(this)
+        val badgeBgColor = androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 34)
+
         themedCards.forEach { card ->
             (card.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-                lp.bottomMargin = dpToPx(12)
+                lp.bottomMargin = dpToPx(10)
                 card.layoutParams = lp
+            }
+            if (card !is LinearLayout || card.childCount < 2) return@forEach
+            val firstChild = card.getChildAt(0)
+            // Skip cards that already have a custom horizontal row header
+            if (firstChild is TextView && firstChild.textSize >= 15f) {
+                val titleText = firstChild.text?.toString().orEmpty()
+                val iconRes = when {
+                    titleText.contains("Status", true) -> R.drawable.ic_nav_status_bar
+                    titleText.contains("Dock", true) -> R.drawable.ic_nav_dock
+                    titleText.contains("Display", true) || titleText.contains("Font", true) || titleText.contains("DPI", true) -> R.drawable.ic_nav_display
+                    titleText.contains("Gesture", true) || titleText.contains("Swipe", true) || titleText.contains("UPI", true) || titleText.contains("Whitelist", true) -> R.drawable.ic_nav_gestures
+                    else -> R.drawable.ic_nav_about
+                }
+
+                val bodyViews = (1 until card.childCount).map { card.getChildAt(it) }
+                card.removeViews(1, card.childCount - 1)
+                card.removeViewAt(0)
+
+                val rowHeader = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(0, dpToPx(2), 0, dpToPx(2))
+                }
+                val iconBadge = android.widget.ImageView(this).apply {
+                    setImageResource(iconRes)
+                    setColorFilter(accent)
+                    setPadding(dpToPx(8), dpToPx(8), dpToPx(8), dpToPx(8))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(badgeBgColor)
+                        cornerRadius = dpToPx(12).toFloat()
+                    }
+                }
+                rowHeader.addView(iconBadge, LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)).apply {
+                    marginEnd = dpToPx(12)
+                })
+                firstChild.setPadding(0, 0, 0, 0)
+                rowHeader.addView(firstChild, LinearLayout.LayoutParams(0, -2, 1f))
+
+                val chevron = TextView(this).apply {
+                    text = "▾"
+                    textSize = 15f
+                    alpha = 0.65f
+                    setPadding(dpToPx(8), 0, dpToPx(2), 0)
+                }
+                rowHeader.addView(chevron)
+                card.addView(rowHeader)
+
+                val bodyContainer = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, dpToPx(10), 0, 0)
+                    visibility = View.VISIBLE
+                }
+                bodyViews.forEach { bodyContainer.addView(it) }
+                card.addView(bodyContainer)
+
+                rowHeader.setOnClickListener {
+                    (card.parent as? ViewGroup)?.let { parent ->
+                        android.transition.TransitionManager.beginDelayedTransition(parent)
+                    }
+                    val expanded = bodyContainer.visibility == View.VISIBLE
+                    bodyContainer.visibility = if (expanded) View.GONE else View.VISIBLE
+                    chevron.text = if (expanded) "▸" else "▾"
+                }
             }
         }
     }

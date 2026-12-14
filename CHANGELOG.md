@@ -1,3 +1,7 @@
+## v1.8.3 (2026-12-14)
+- **Iconify Row-Based Card Redesign:**
+  - Transformed feature cards across all tabs into **Iconify-style row cards** with tinted left icon badges, clean titles, and tap-to-expand/collapse bodies (`TransitionManager`).
+
 ## v1.8.2 (2026-12-14)
 - **Iconify-Style Whole-App Redesign:**
   - Added Iconify-style uppercase section headers (`STATUS BAR`, `HOME DOCK`, `DISPLAY & FONT`, `GESTURES`, `SYSTEM & ABOUT`) and unified `20dp` row-based card spacing across all tabs.
