@@ -1519,6 +1519,7 @@ class MainActivity : AppCompatActivity() {
         buildAppSettingsCard()
         setupFeatureOptionSelectors()
         applyShizukuTabVisibility()
+        applyIconifyLayoutPolish()
         normalizeButtonSizes(findViewById(R.id.rootContainer))
 
         bottomNavigation.selectedItemId = R.id.nav_status_bar
@@ -1527,6 +1528,33 @@ class MainActivity : AppCompatActivity() {
         syncStatusBarPreview()
         syncDockPreview()
         syncDisplayPreview()
+    }
+
+    private fun applyIconifyLayoutPolish() {
+        val sections = listOf(
+            pageStatusBar to "STATUS BAR",
+            pageDock to "HOME DOCK",
+            pageDisplay to "DISPLAY & FONT",
+            pageGestures to "GESTURES",
+            pageAbout to "SYSTEM & ABOUT"
+        )
+        sections.forEach { (page, title) ->
+            val header = TextView(this).apply {
+                text = title
+                textSize = 11.5f
+                letterSpacing = 0.08f
+                alpha = 0.65f
+                setTypeface(typeface, Typeface.BOLD)
+                setPadding(dpToPx(6), dpToPx(2), dpToPx(6), dpToPx(8))
+            }
+            page.addView(header, 0)
+        }
+        themedCards.forEach { card ->
+            (card.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.bottomMargin = dpToPx(12)
+                card.layoutParams = lp
+            }
+        }
     }
 
     private fun addCommonQuickActionsDropdown(page: LinearLayout) {

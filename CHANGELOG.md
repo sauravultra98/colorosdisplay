@@ -1,3 +1,8 @@
+## v1.8.2 (2026-12-14)
+- **Iconify-Style Whole-App Redesign:**
+  - Added Iconify-style uppercase section headers (`STATUS BAR`, `HOME DOCK`, `DISPLAY & FONT`, `GESTURES`, `SYSTEM & ABOUT`) and unified `20dp` row-based card spacing across all tabs.
+  - Enabled **Pitch Black Dark** (`#000000`) by default for both **Material** and **Glass** themes.
+
 ## v1.8.1 (2026-12-14)
 - **Simplified 2-Theme System (Iconify-style):**
   - Replaced the complex Theme Studio with two clean theme types in the **About** tab: **Material** (Light / Pitch Black Dark) and **Glass** (Light / Pitch Black Dark), with `System`, `Light`, and `Pitch Black` mode toggles.

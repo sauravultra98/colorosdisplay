@@ -263,7 +263,7 @@ object ThemePaletteManager {
         prefs(context).edit().putString("theme_mode", mode.id).apply()
     }
 
-    fun isPitchBlackEnabled(context: Context): Boolean = prefs(context).getBoolean("pitch_black", false)
+    fun isPitchBlackEnabled(context: Context): Boolean = prefs(context).getBoolean("pitch_black", true)
     fun setPitchBlackEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean("pitch_black", enabled).apply()
     }
