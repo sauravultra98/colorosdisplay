@@ -1,6 +1,7 @@
 package com.sauravultra.displaytuner
 
 import android.annotation.SuppressLint
+import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -9,6 +10,7 @@ import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
@@ -18,11 +20,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowManager
 import android.view.animation.OvershootInterpolator
 import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextClock
 import android.widget.TextView
@@ -897,76 +901,128 @@ object ThemeEngine {
             val ctx = root.context
             val d = ctx.resources.displayMetrics.density
             val palette = resolvePalette(ctx)
-            val popup = ListPopupWindow(ctx)
-            popup.anchorView = root
-            popup.width = root.width.coerceAtLeast((256 * d).toInt())
-            popup.isModal = true
-            popup.verticalOffset = (6 * d).toInt()
-            val popupAlpha = if (palette.isDark) 216 else 234
-            popup.setBackgroundDrawable(GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 22f * d
-                setColor(ColorUtils.setAlphaComponent(palette.surfaceElevated, popupAlpha))
-                setStroke(
-                    (1.2f * d).toInt().coerceAtLeast(1),
-                    ColorUtils.setAlphaComponent(if (palette.isDark) Color.WHITE else palette.primary, if (palette.isDark) 48 else 64)
-                )
-            })
 
-            val adapter = object : ArrayAdapter<String>(ctx, android.R.layout.simple_list_item_1, items) {
-                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                    val container = (convertView as? LinearLayout) ?: LinearLayout(ctx).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        setPadding((8 * d).toInt(), (4 * d).toInt(), (8 * d).toInt(), (4 * d).toInt())
-                        addView(LinearLayout(ctx).apply {
-                            tag = "pill"
-                            orientation = LinearLayout.HORIZONTAL
-                            gravity = Gravity.CENTER_VERTICAL
-                            setPadding((14 * d).toInt(), (11 * d).toInt(), (14 * d).toInt(), (11 * d).toInt())
-                            layoutParams = LinearLayout.LayoutParams(-1, -2)
-                            addView(TextView(ctx).apply {
-                                tag = "title"
-                                textSize = 13.5f
-                                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-                            })
-                            addView(TextView(ctx).apply {
-                                tag = "check"
-                                textSize = 13f
-                                setTypeface(null, Typeface.BOLD)
-                                gravity = Gravity.CENTER
-                            })
-                        })
-                    }
-                    val pill = container.findViewWithTag<LinearLayout>("pill")
-                    val tv = container.findViewWithTag<TextView>("title")
-                    val check = container.findViewWithTag<TextView>("check")
-                    val isSel = showCheckmarkInPopup && position == selectedIndex
-                    tv.text = items[position]
-                    tv.setTypeface(null, if (isSel) Typeface.BOLD else Typeface.NORMAL)
-                    tv.setTextColor(if (isSel) palette.accentText else palette.textPrimary)
-                    check.text = if (isSel) "✓" else ""
-                    check.setTextColor(palette.accentText)
-                    pill.background = if (isSel) {
-                        GradientDrawable().apply {
-                            shape = GradientDrawable.RECTANGLE
-                            cornerRadius = 14f * d
-                            setColor(ColorUtils.setAlphaComponent(palette.primary, if (palette.isDark) 52 else 28))
-                            setStroke((1f * d).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(palette.primary, 100))
-                        }
-                    } else {
-                        null
-                    }
-                    return container
+            val dialog = Dialog(ctx)
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+
+            val card = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding((10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt())
+                val topBg = ColorUtils.setAlphaComponent(
+                    ColorUtils.blendARGB(palette.surfaceElevated, palette.primary, if (palette.isDark) 0.10f else 0.06f),
+                    if (palette.isDark) 196 else 218
+                )
+                val bottomBg = ColorUtils.setAlphaComponent(
+                    palette.surface,
+                    if (palette.isDark) 182 else 206
+                )
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(topBg, bottomBg)).apply {
+                    cornerRadius = 24f * d
+                    setStroke(
+                        (1.25f * d).toInt().coerceAtLeast(1),
+                        ColorUtils.setAlphaComponent(if (palette.isDark) Color.WHITE else palette.primary, if (palette.isDark) 62 else 74)
+                    )
                 }
             }
-            popup.setAdapter(adapter)
-            popup.setOnItemClickListener { _, _, position, _ ->
-                popup.dismiss()
-                if (fixedTitle == null) setSelectedIndex(position)
-                onSelect(position)
+
+            if (!fixedTitle.isNullOrBlank()) {
+                card.addView(TextView(ctx).apply {
+                    text = fixedTitle
+                    textSize = 12f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(palette.textSecondary)
+                    setPadding((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
+                })
             }
-            popup.show()
+
+            val listColumn = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+            items.forEachIndexed { position, label ->
+                val isSel = showCheckmarkInPopup && position == selectedIndex
+                val row = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding((14 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt())
+                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                        if (position < items.lastIndex) bottomMargin = (4 * d).toInt()
+                    }
+                    background = if (isSel) {
+                        GradientDrawable().apply {
+                            cornerRadius = 16f * d
+                            setColor(ColorUtils.setAlphaComponent(palette.primary, if (palette.isDark) 62 else 34))
+                            setStroke((1f * d).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(palette.primary, 130))
+                        }
+                    } else {
+                        RippleDrawable(
+                            ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.primary, 40)),
+                            null,
+                            GradientDrawable().apply {
+                                cornerRadius = 16f * d
+                                setColor(Color.WHITE)
+                            }
+                        )
+                    }
+                    setOnClickListener {
+                        dialog.dismiss()
+                        if (fixedTitle == null) setSelectedIndex(position)
+                        onSelect(position)
+                    }
+                }
+                row.addView(TextView(ctx).apply {
+                    text = label
+                    textSize = 14f
+                    setTypeface(null, if (isSel) Typeface.BOLD else Typeface.NORMAL)
+                    setTextColor(if (isSel) palette.accentText else palette.textPrimary)
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                if (isSel) {
+                    val checkBadge = TextView(ctx).apply {
+                        text = "✓"
+                        textSize = 12f
+                        setTypeface(null, Typeface.BOLD)
+                        gravity = Gravity.CENTER
+                        setTextColor(Color.WHITE)
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(palette.primary)
+                        }
+                    }
+                    row.addView(checkBadge, LinearLayout.LayoutParams((22 * d).toInt(), (22 * d).toInt()))
+                }
+                listColumn.addView(row)
+            }
+
+            if (items.size > 6) {
+                val scroll = ScrollView(ctx).apply {
+                    addView(listColumn)
+                }
+                card.addView(scroll, LinearLayout.LayoutParams(-1, (320 * d).toInt()))
+            } else {
+                card.addView(listColumn)
+            }
+
+            dialog.setContentView(card)
+            dialog.window?.let { win ->
+                win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                win.setDimAmount(if (palette.isDark) 0.28f else 0.16f)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    win.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    win.setBackgroundBlurRadius(56)
+                }
+                val loc = IntArray(2)
+                root.getLocationOnScreen(loc)
+                val targetWidth = root.width.coerceAtLeast((256 * d).toInt())
+                val screenW = ctx.resources.displayMetrics.widthPixels
+                val lp = win.attributes
+                lp.gravity = Gravity.TOP or Gravity.START
+                lp.width = targetWidth.coerceAtMost(screenW - (28 * d).toInt())
+                lp.height = WindowManager.LayoutParams.WRAP_CONTENT
+                lp.x = loc[0].coerceIn((14 * d).toInt(), (screenW - lp.width - (14 * d).toInt()).coerceAtLeast((14 * d).toInt()))
+                lp.y = (loc[1] + root.height + (6 * d).toInt()).coerceAtLeast((48 * d).toInt())
+                win.attributes = lp
+            }
+            dialog.setCanceledOnTouchOutside(true)
+            dialog.show()
         }
     }
 

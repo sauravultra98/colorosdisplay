@@ -1,3 +1,9 @@
+## v1.9.1 (2026-12-19)
+- **Colorful Glass Icons & True Blurred Popups:**
+  - Restored vibrant colorful circular icon badges (`#F43F5E`, `#3B82F6`, `#A855F7`, `#EC4899`, `#F59E0B`) with translucent frosted-glass gradient backgrounds, white specular borders, and matching tinted status pills & chevrons.
+  - Upgraded dropdown popups to an anchored floating glass `Dialog` with real OS-level blur (`FLAG_BLUR_BEHIND` + `setBackgroundBlurRadius(56)` on Android 12+), rounded `24dp` corners, and glowing capsule active selection with circular check badge.
+  - Floated the bottom navigation pill directly over the scrolling content container so scrolled cards show through the translucent frosted bar just like ULTRA Player.
+
 ## v1.9.0 (2026-12-19)
 - **ULTRA Player Glass UI Overhaul:**
   - All expandable row cards now **start collapsed by default** (`›`) and use translucent glass circular icon badges, status pills, and chevrons that follow the active glass theme.
