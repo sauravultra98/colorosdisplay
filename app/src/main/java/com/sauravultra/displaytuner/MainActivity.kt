@@ -1320,6 +1320,14 @@ class MainActivity : AppCompatActivity() {
 
         card.addView(
             MaterialButton(this).apply {
+                text = "Open Theme Studio (UltraMx Edition)"
+                setOnClickListener { showThemePaletteDialog() }
+            },
+            LinearLayout.LayoutParams(-1, dpToPx(42)).apply { bottomMargin = dpToPx(6) }
+        )
+
+        card.addView(
+            MaterialButton(this).apply {
                 text = "App tools & information"
                 tag = "tonal_btn"
                 setOnClickListener { showMoreToolsDialog() }
@@ -1581,25 +1589,39 @@ class MainActivity : AppCompatActivity() {
             page.addView(header, 0)
         }
 
-        val accent = ThemePaletteManager.resolvePrimaryAccentColor(this)
-        val badgeBgColor = androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 34)
+        val badgeColors = listOf(
+            Color.parseColor("#F43F5E"), // Ruby Red
+            Color.parseColor("#3B82F6"), // Cobalt Blue
+            Color.parseColor("#A855F7"), // Purple
+            Color.parseColor("#EC4899"), // Magenta Pink
+            Color.parseColor("#F59E0B")  // Amber
+        )
 
-        themedCards.forEach { card ->
+        themedCards.forEachIndexed { cardIndex, card ->
             (card.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-                lp.bottomMargin = dpToPx(10)
+                lp.bottomMargin = dpToPx(12)
                 card.layoutParams = lp
             }
-            if (card !is LinearLayout || card.childCount < 2) return@forEach
+            if (card !is LinearLayout || card.childCount < 2) return@forEachIndexed
             val firstChild = card.getChildAt(0)
-            // Skip cards that already have a custom horizontal row header
             if (firstChild is TextView && firstChild.textSize >= 15f) {
                 val titleText = firstChild.text?.toString().orEmpty()
                 val iconRes = when {
                     titleText.contains("Status", true) -> R.drawable.ic_nav_status
-                    titleText.contains("Dock", true) -> R.drawable.ic_nav_dock
+                    titleText.contains("Dock", true) || titleText.contains("Spatial", true) -> R.drawable.ic_nav_dock
                     titleText.contains("Display", true) || titleText.contains("Font", true) || titleText.contains("DPI", true) -> R.drawable.ic_nav_display
                     titleText.contains("Gesture", true) || titleText.contains("Swipe", true) || titleText.contains("UPI", true) || titleText.contains("Whitelist", true) -> R.drawable.ic_nav_gestures
                     else -> R.drawable.ic_nav_about
+                }
+                val badgeColor = badgeColors[cardIndex % badgeColors.size]
+                val statusLabel = when {
+                    titleText.contains("Theme", true) -> if (ThemePaletteManager.getThemeMode(this) == AppThemeMode.LIGHT) "Light" else "Dark"
+                    titleText.contains("Status", true) -> "Glass"
+                    titleText.contains("Dock", true) -> "Blur"
+                    titleText.contains("Spatial", true) -> "3D"
+                    titleText.contains("Display", true) || titleText.contains("DPI", true) -> "DPI"
+                    titleText.contains("Gesture", true) -> "Swipe"
+                    else -> "Active"
                 }
 
                 val bodyViews = (1 until card.childCount).map { card.getChildAt(it) }
@@ -1613,26 +1635,46 @@ class MainActivity : AppCompatActivity() {
                 }
                 val iconBadge = android.widget.ImageView(this).apply {
                     setImageResource(iconRes)
-                    setColorFilter(accent)
-                    setPadding(dpToPx(8), dpToPx(8), dpToPx(8), dpToPx(8))
+                    setColorFilter(Color.WHITE)
+                    setPadding(dpToPx(10), dpToPx(10), dpToPx(10), dpToPx(10))
                     background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(badgeBgColor)
-                        cornerRadius = dpToPx(12).toFloat()
+                        shape = android.graphics.drawable.GradientDrawable.OVAL
+                        setColor(badgeColor)
+                        setStroke(dpToPx(2), androidx.core.graphics.ColorUtils.setAlphaComponent(badgeColor, 90))
                     }
                 }
-                rowHeader.addView(iconBadge, LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)).apply {
+                rowHeader.addView(iconBadge, LinearLayout.LayoutParams(dpToPx(42), dpToPx(42)).apply {
                     marginEnd = dpToPx(12)
                 })
                 firstChild.setPadding(0, 0, 0, 0)
                 rowHeader.addView(firstChild, LinearLayout.LayoutParams(0, -2, 1f))
 
+                val statusPill = TextView(this).apply {
+                    text = statusLabel
+                    textSize = 11f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(badgeColor)
+                    setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(badgeColor, 32))
+                        cornerRadius = dpToPx(12).toFloat()
+                    }
+                }
+                rowHeader.addView(statusPill, LinearLayout.LayoutParams(-2, -2).apply {
+                    marginEnd = dpToPx(8)
+                })
+
                 val chevron = TextView(this).apply {
                     text = "▾"
-                    textSize = 15f
-                    alpha = 0.65f
-                    setPadding(dpToPx(8), 0, dpToPx(2), 0)
+                    textSize = 13f
+                    gravity = android.view.Gravity.CENTER
+                    setTextColor(badgeColor)
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.OVAL
+                        setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(badgeColor, 28))
+                    }
                 }
-                rowHeader.addView(chevron)
+                rowHeader.addView(chevron, LinearLayout.LayoutParams(dpToPx(30), dpToPx(30)))
                 card.addView(rowHeader)
 
                 val bodyContainer = LinearLayout(this).apply {
@@ -1649,7 +1691,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     val expanded = bodyContainer.visibility == View.VISIBLE
                     bodyContainer.visibility = if (expanded) View.GONE else View.VISIBLE
-                    chevron.text = if (expanded) "▸" else "▾"
+                    chevron.text = if (expanded) "›" else "▾"
                 }
             }
         }

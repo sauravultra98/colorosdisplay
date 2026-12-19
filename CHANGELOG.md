@@ -1,3 +1,8 @@
+## v1.8.9 (2026-12-19)
+- **ULTRA Player Glass UI Redesign:**
+  - Redesigned feature row cards with vibrant circular icon badges, right-side status pills, and circular chevron expand/collapse buttons.
+  - Restored **Open Theme Studio (UltraMx Edition)** directly inside the **About** tab for full access to floating bottom bar, progress bar, switch, dropdown, and preview theming.
+
 ## v1.8.8 (2026-12-14)
 - **Removed Keyboard Feature:**
   - Removed `GlassKeyboardService`, `GlassKeyboardActivity`, and related keyboard files.
