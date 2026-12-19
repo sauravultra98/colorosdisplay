@@ -1,3 +1,12 @@
+## v1.9.0 (2026-12-19)
+- **ULTRA Player Glass UI Overhaul:**
+  - All expandable row cards now **start collapsed by default** (`›`) and use translucent glass circular icon badges, status pills, and chevrons that follow the active glass theme.
+  - Increased ambient backdrop blur (`110f`), lowered glass card opacity for true frosted translucency, and matched floating bottom navigation bar blur & pill margins/padding (fixed squished nav bar insets).
+  - Upgraded **Switches** (`trackDecorationTintList` + high-contrast thumb), **Sliders/Progress Bars** (sleek thicker capsule seekbars + glass track), and **Dropdown Popups** (ULTRA Player floating rounded glass popup with capsule active highlight).
+  - Modernized all 5 bottom navigation icons (`Status Bar`, `Dock`, `Display`, `Gestures`, `About`).
+- **Shizuku Visibility Fix:**
+  - All Shizuku-dependent feature cards (including Network Mode & Shizuku Permissions) now stay completely hidden until **Show Shizuku features** is toggled ON in the **About** tab.
+
 ## v1.8.9 (2026-12-19)
 - **ULTRA Player Glass UI Redesign:**
   - Redesigned feature row cards with vibrant circular icon badges, right-side status pills, and circular chevron expand/collapse buttons.

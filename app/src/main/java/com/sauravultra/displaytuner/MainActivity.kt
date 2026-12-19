@@ -386,8 +386,12 @@ class MainActivity : AppCompatActivity() {
             headerBar.updatePadding(top = bars.top + dpToPx(10))
             applyHeaderTheme(ThemeEngine.resolvePalette(this))
             contentContainer.updatePadding(bottom = dpToPx(20))
-            findViewById<BottomNavigationView>(R.id.bottomNavigation)
-                .updatePadding(bottom = bars.bottom + dpToPx(4))
+            val nav = findViewById<BottomNavigationView>(R.id.bottomNavigation)
+            (nav.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.bottomMargin = bars.bottom + dpToPx(8)
+                nav.layoutParams = lp
+            }
+            nav.updatePadding(top = dpToPx(4), bottom = dpToPx(4))
             insets
         }
     }
@@ -1589,20 +1593,30 @@ class MainActivity : AppCompatActivity() {
             page.addView(header, 0)
         }
 
-        val badgeColors = listOf(
-            Color.parseColor("#F43F5E"), // Ruby Red
-            Color.parseColor("#3B82F6"), // Cobalt Blue
-            Color.parseColor("#A855F7"), // Purple
-            Color.parseColor("#EC4899"), // Magenta Pink
-            Color.parseColor("#F59E0B")  // Amber
+        val palette = ThemeEngine.resolvePalette(this)
+        val badgeFill = androidx.core.graphics.ColorUtils.setAlphaComponent(
+            palette.primary,
+            if (palette.isDark) 52 else 34
+        )
+        val badgeStroke = androidx.core.graphics.ColorUtils.setAlphaComponent(
+            if (palette.isDark) Color.WHITE else palette.primary,
+            if (palette.isDark) 58 else 72
+        )
+        val pillFill = androidx.core.graphics.ColorUtils.setAlphaComponent(
+            palette.primary,
+            if (palette.isDark) 36 else 24
+        )
+        val chevronFill = androidx.core.graphics.ColorUtils.setAlphaComponent(
+            if (palette.isDark) Color.WHITE else palette.primary,
+            if (palette.isDark) 24 else 22
         )
 
-        themedCards.forEachIndexed { cardIndex, card ->
+        themedCards.forEach { card ->
             (card.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
                 lp.bottomMargin = dpToPx(12)
                 card.layoutParams = lp
             }
-            if (card !is LinearLayout || card.childCount < 2) return@forEachIndexed
+            if (card !is LinearLayout || card.childCount < 2) return@forEach
             val firstChild = card.getChildAt(0)
             if (firstChild is TextView && firstChild.textSize >= 15f) {
                 val titleText = firstChild.text?.toString().orEmpty()
@@ -1613,7 +1627,6 @@ class MainActivity : AppCompatActivity() {
                     titleText.contains("Gesture", true) || titleText.contains("Swipe", true) || titleText.contains("UPI", true) || titleText.contains("Whitelist", true) -> R.drawable.ic_nav_gestures
                     else -> R.drawable.ic_nav_about
                 }
-                val badgeColor = badgeColors[cardIndex % badgeColors.size]
                 val statusLabel = when {
                     titleText.contains("Theme", true) -> if (ThemePaletteManager.getThemeMode(this) == AppThemeMode.LIGHT) "Light" else "Dark"
                     titleText.contains("Status", true) -> "Glass"
@@ -1635,29 +1648,31 @@ class MainActivity : AppCompatActivity() {
                 }
                 val iconBadge = android.widget.ImageView(this).apply {
                     setImageResource(iconRes)
-                    setColorFilter(Color.WHITE)
+                    setColorFilter(palette.accentText)
                     setPadding(dpToPx(10), dpToPx(10), dpToPx(10), dpToPx(10))
                     background = android.graphics.drawable.GradientDrawable().apply {
                         shape = android.graphics.drawable.GradientDrawable.OVAL
-                        setColor(badgeColor)
-                        setStroke(dpToPx(2), androidx.core.graphics.ColorUtils.setAlphaComponent(badgeColor, 90))
+                        setColor(badgeFill)
+                        setStroke(dpToPx(1), badgeStroke)
                     }
                 }
                 rowHeader.addView(iconBadge, LinearLayout.LayoutParams(dpToPx(42), dpToPx(42)).apply {
                     marginEnd = dpToPx(12)
                 })
                 firstChild.setPadding(0, 0, 0, 0)
+                firstChild.setTextColor(palette.textPrimary)
                 rowHeader.addView(firstChild, LinearLayout.LayoutParams(0, -2, 1f))
 
                 val statusPill = TextView(this).apply {
                     text = statusLabel
                     textSize = 11f
                     setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(badgeColor)
+                    setTextColor(palette.accentText)
                     setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4))
                     background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(badgeColor, 32))
+                        setColor(pillFill)
                         cornerRadius = dpToPx(12).toFloat()
+                        setStroke(dpToPx(1), badgeStroke)
                     }
                 }
                 rowHeader.addView(statusPill, LinearLayout.LayoutParams(-2, -2).apply {
@@ -1665,13 +1680,14 @@ class MainActivity : AppCompatActivity() {
                 })
 
                 val chevron = TextView(this).apply {
-                    text = "▾"
-                    textSize = 13f
+                    text = "›"
+                    textSize = 15f
                     gravity = android.view.Gravity.CENTER
-                    setTextColor(badgeColor)
+                    setTextColor(palette.accentText)
                     background = android.graphics.drawable.GradientDrawable().apply {
                         shape = android.graphics.drawable.GradientDrawable.OVAL
-                        setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(badgeColor, 28))
+                        setColor(chevronFill)
+                        setStroke(dpToPx(1), badgeStroke)
                     }
                 }
                 rowHeader.addView(chevron, LinearLayout.LayoutParams(dpToPx(30), dpToPx(30)))
@@ -1680,7 +1696,7 @@ class MainActivity : AppCompatActivity() {
                 val bodyContainer = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(0, dpToPx(10), 0, 0)
-                    visibility = View.VISIBLE
+                    visibility = View.GONE
                 }
                 bodyViews.forEach { bodyContainer.addView(it) }
                 card.addView(bodyContainer)
@@ -2536,6 +2552,18 @@ class MainActivity : AppCompatActivity() {
             .getBoolean("show_shizuku_features", false)
         shizukuFeatureCards.forEach { card ->
             card.visibility = if (show) View.VISIBLE else View.GONE
+        }
+        val shizukuIds = listOf(
+            R.id.tvPermShizuku,
+            R.id.btnConnectShizuku,
+            R.id.btnGrantSecureViaShizuku,
+            R.id.chipsNetworkMode,
+            R.id.chipsSimSlot
+        )
+        themedCards.forEach { card ->
+            if (shizukuIds.any { id -> card.findViewById<View>(id) != null }) {
+                card.visibility = if (show) View.VISIBLE else View.GONE
+            }
         }
     }
 

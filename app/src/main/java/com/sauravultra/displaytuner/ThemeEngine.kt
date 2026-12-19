@@ -254,8 +254,8 @@ object ThemeEngine {
             AppPalette.FLUID_GLASS, AppPalette.COLORFUL -> {
                 orbTop.visibility = View.VISIBLE
                 orbBottom.visibility = View.VISIBLE
-                val orbAlphaTop = if (palette.isAmoled) 56 else if (palette.isDark) 82 else 96
-                val orbAlphaBottom = if (palette.isAmoled) 48 else if (palette.isDark) 72 else 82
+                val orbAlphaTop = if (palette.isAmoled) 118 else if (palette.isDark) 128 else 112
+                val orbAlphaBottom = if (palette.isAmoled) 92 else if (palette.isDark) 104 else 94
                 orbTop.background = GradientDrawable(
                     GradientDrawable.Orientation.TL_BR,
                     intArrayOf(ColorUtils.setAlphaComponent(palette.primary, orbAlphaTop), Color.TRANSPARENT)
@@ -266,7 +266,7 @@ object ThemeEngine {
                 ).apply { shape = GradientDrawable.OVAL }
                 backdropLayer.setBackgroundColor(Color.TRANSPARENT)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    backdropLayer.setRenderEffect(RenderEffect.createBlurEffect(96f, 96f, Shader.TileMode.CLAMP))
+                    backdropLayer.setRenderEffect(RenderEffect.createBlurEffect(110f, 110f, Shader.TileMode.CLAMP))
                 }
             }
         }
@@ -390,21 +390,21 @@ object ThemeEngine {
                 }
             }
             CardSurfaceStyle.GLASS -> {
-                val baseTop = customTint?.let { ColorUtils.blendARGB(palette.surfaceElevated, it, 0.24f) }
+                val baseTop = customTint?.let { ColorUtils.blendARGB(palette.surfaceElevated, it, 0.22f) }
                     ?: palette.surfaceGlass
                 val baseBottom = customTint?.let { ColorUtils.blendARGB(palette.surface, it, 0.12f) }
                     ?: palette.surface
-                val top = ColorUtils.setAlphaComponent(baseTop, if (palette.isDark) 208 else 224)
-                val bottom = ColorUtils.setAlphaComponent(baseBottom, if (palette.isDark) 182 else 204)
+                val top = ColorUtils.setAlphaComponent(baseTop, if (palette.isDark) 142 else 172)
+                val bottom = ColorUtils.setAlphaComponent(baseBottom, if (palette.isDark) 118 else 148)
                 GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(top, bottom)).apply {
                     cornerRadius = radiusPx
                     if (showBorder) {
-                        val stroke = customTint?.let { ColorUtils.setAlphaComponent(it, 150) }
+                        val stroke = customTint?.let { ColorUtils.setAlphaComponent(it, 130) }
                             ?: ColorUtils.setAlphaComponent(
                                 if (palette.isDark) Color.WHITE else palette.primary,
-                                if (palette.isDark) 52 else 58
+                                if (palette.isDark) 46 else 54
                             )
-                        setStroke((1.1f * density).toInt().coerceAtLeast(1), stroke)
+                        setStroke((1.15f * density).toInt().coerceAtLeast(1), stroke)
                     }
                 }
             }
@@ -527,43 +527,54 @@ object ThemeEngine {
         val lp = bar.layoutParams as? ViewGroup.MarginLayoutParams
         val liq = liquidIntensity.coerceIn(0, 100) / 100f
         val alpha = if (blurEnabled) {
-            (248 - (blurIntensity.coerceIn(0, 100) * 0.78f)).toInt().coerceIn(155, 248)
+            (212 - (blurIntensity.coerceIn(0, 100) * 0.85f)).toInt().coerceIn(128, 212)
         } else {
-            255
+            245
         }
-        val radiusPx = if (style == BottomBarStyle.FLOATING_PILL) 30f * d else 0f
+        val radiusPx = if (style == BottomBarStyle.FLOATING_PILL) 34f * d else 0f
 
         if (style == BottomBarStyle.FLOATING_PILL) {
-            lp?.setMargins((12 * d).toInt(), (6 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
+            lp?.leftMargin = (14 * d).toInt()
+            lp?.rightMargin = (14 * d).toInt()
+            lp?.topMargin = (6 * d).toInt()
+            // Preserve inset bottomMargin set by setupInsets()
+            if ((lp?.bottomMargin ?: 0) < (10 * d).toInt()) {
+                lp?.bottomMargin = (10 * d).toInt()
+            }
             bar.layoutParams = lp
         } else {
-            lp?.setMargins(0, (4 * d).toInt(), 0, 0)
+            lp?.leftMargin = 0
+            lp?.rightMargin = 0
+            lp?.topMargin = (4 * d).toInt()
             bar.layoutParams = lp
         }
+        bar.setPadding((6 * d).toInt(), (4 * d).toInt(), (6 * d).toInt(), (4 * d).toInt())
+        bar.itemPaddingTop = (8 * d).toInt()
+        bar.itemPaddingBottom = (8 * d).toInt()
 
         bar.background = when (surfaceStyle) {
             CardSurfaceStyle.SOLID -> GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = radiusPx
                 setColor(ColorUtils.setAlphaComponent(palette.surfaceElevated, alpha))
-                setStroke((1.0f * d).toInt().coerceAtLeast(1), palette.strokeColor)
+                setStroke((1.1f * d).toInt().coerceAtLeast(1), palette.strokeColor)
             }
             CardSurfaceStyle.GLASS -> {
                 val top = ColorUtils.setAlphaComponent(
-                    ColorUtils.blendARGB(palette.surfaceElevated, palette.primary, 0.08f + 0.16f * liq),
+                    ColorUtils.blendARGB(palette.surfaceElevated, palette.primary, 0.10f + 0.16f * liq),
                     alpha
                 )
                 val bottom = ColorUtils.setAlphaComponent(
-                    ColorUtils.blendARGB(palette.surface, palette.secondary, 0.04f + 0.10f * liq),
-                    alpha
+                    ColorUtils.blendARGB(palette.surface, palette.secondary, 0.05f + 0.10f * liq),
+                    (alpha - 16).coerceAtLeast(110)
                 )
                 GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(top, bottom)).apply {
                     cornerRadius = radiusPx
                     val stroke = ColorUtils.setAlphaComponent(
                         if (palette.isDark) Color.WHITE else palette.primary,
-                        (48 + 90 * liq).toInt().coerceIn(30, 180)
+                        (54 + 78 * liq).toInt().coerceIn(40, 165)
                     )
-                    setStroke(((1.0f + 0.6f * liq) * d).toInt().coerceAtLeast(1), stroke)
+                    setStroke(((1.1f + 0.4f * liq) * d).toInt().coerceAtLeast(1), stroke)
                 }
             }
             CardSurfaceStyle.NEUMORPH -> {
@@ -585,14 +596,16 @@ object ThemeEngine {
 
         val itemTint = ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(palette.accentText, palette.textSecondary)
+            intArrayOf(palette.accentText, ColorUtils.setAlphaComponent(palette.textSecondary, 210))
         )
         bar.itemIconTintList = itemTint
         bar.itemTextColor = itemTint
-        bar.itemActiveIndicatorColor = ColorStateList.valueOf(palette.primaryContainer)
+        bar.itemActiveIndicatorColor = ColorStateList.valueOf(
+            ColorUtils.setAlphaComponent(palette.primary, if (palette.isDark) 58 else 42)
+        )
         bar.elevation = when (surfaceStyle) {
-            CardSurfaceStyle.NEUMORPH -> 10f * d
-            CardSurfaceStyle.GLASS -> 6f * d
+            CardSurfaceStyle.NEUMORPH -> 12f * d
+            CardSurfaceStyle.GLASS -> 10f * d
             CardSurfaceStyle.SOLID -> 8f * d
         }
     }
@@ -617,52 +630,69 @@ object ThemeEngine {
         when (root) {
             is Slider -> {
                 val (trackH, thumbR) = when (sliderStyle) {
-                    SliderStyle.MATERIAL -> (5 * d).toInt() to (10 * d).toInt()
-                    SliderStyle.THICK -> (9 * d).toInt() to (12 * d).toInt()
-                    SliderStyle.SLIM -> (3 * d).toInt() to (8 * d).toInt()
+                    SliderStyle.MATERIAL -> (7 * d).toInt() to (10 * d).toInt()
+                    SliderStyle.THICK -> (11 * d).toInt() to (12 * d).toInt()
+                    SliderStyle.SLIM -> (4 * d).toInt() to (8 * d).toInt()
                 }
                 root.trackHeight = trackH
                 root.thumbRadius = thumbR
-                root.thumbStrokeWidth = (if (sliderStyle == SliderStyle.SLIM) 1.5f else 2f) * d
+                root.thumbStrokeWidth = (if (sliderStyle == SliderStyle.SLIM) 1.5f else 2.2f) * d
                 root.trackActiveTintList = ColorStateList.valueOf(palette.primary)
                 root.trackInactiveTintList = ColorStateList.valueOf(
-                    ColorUtils.setAlphaComponent(palette.textSecondary, 56)
+                    ColorUtils.setAlphaComponent(if (palette.isDark) Color.WHITE else palette.textSecondary, if (palette.isDark) 38 else 48)
                 )
-                root.thumbTintList = ColorStateList.valueOf(palette.onPrimary)
+                root.thumbTintList = ColorStateList.valueOf(Color.WHITE)
                 root.thumbStrokeColor = ColorStateList.valueOf(palette.primary)
                 root.haloTintList = ColorStateList.valueOf(
-                    ColorUtils.setAlphaComponent(palette.primary, 52)
+                    ColorUtils.setAlphaComponent(palette.primary, 68)
                 )
             }
             is RangeSlider -> {
                 val (trackH, thumbR) = when (sliderStyle) {
-                    SliderStyle.MATERIAL -> (5 * d).toInt() to (10 * d).toInt()
-                    SliderStyle.THICK -> (9 * d).toInt() to (12 * d).toInt()
-                    SliderStyle.SLIM -> (3 * d).toInt() to (8 * d).toInt()
+                    SliderStyle.MATERIAL -> (7 * d).toInt() to (10 * d).toInt()
+                    SliderStyle.THICK -> (11 * d).toInt() to (12 * d).toInt()
+                    SliderStyle.SLIM -> (4 * d).toInt() to (8 * d).toInt()
                 }
                 root.trackHeight = trackH
                 root.thumbRadius = thumbR
-                root.thumbStrokeWidth = (if (sliderStyle == SliderStyle.SLIM) 1.5f else 2f) * d
+                root.thumbStrokeWidth = (if (sliderStyle == SliderStyle.SLIM) 1.5f else 2.2f) * d
                 root.trackActiveTintList = ColorStateList.valueOf(palette.primary)
                 root.trackInactiveTintList = ColorStateList.valueOf(
-                    ColorUtils.setAlphaComponent(palette.textSecondary, 56)
+                    ColorUtils.setAlphaComponent(if (palette.isDark) Color.WHITE else palette.textSecondary, if (palette.isDark) 38 else 48)
                 )
-                root.thumbTintList = ColorStateList.valueOf(palette.onPrimary)
+                root.thumbTintList = ColorStateList.valueOf(Color.WHITE)
                 root.thumbStrokeColor = ColorStateList.valueOf(palette.primary)
                 root.haloTintList = ColorStateList.valueOf(
-                    ColorUtils.setAlphaComponent(palette.primary, 52)
+                    ColorUtils.setAlphaComponent(palette.primary, 68)
                 )
+            }
+            is ProgressBar -> {
+                root.progressTintList = ColorStateList.valueOf(palette.primary)
+                root.progressBackgroundTintList = ColorStateList.valueOf(
+                    ColorUtils.setAlphaComponent(if (palette.isDark) Color.WHITE else palette.textSecondary, 40)
+                )
+                root.indeterminateTintList = ColorStateList.valueOf(palette.primary)
             }
             is MaterialSwitch -> {
                 root.setTextColor(palette.textPrimary)
                 root.setTypeface(baseTypeface, root.typeface?.style ?: Typeface.NORMAL)
                 root.thumbTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(palette.onPrimary, palette.textSecondary)
+                    intArrayOf(Color.WHITE, ColorUtils.setAlphaComponent(if (palette.isDark) Color.WHITE else palette.textSecondary, 210))
                 )
                 root.trackTintList = ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(palette.primary, ColorUtils.setAlphaComponent(palette.surfaceElevated, 220))
+                    intArrayOf(
+                        palette.primary,
+                        ColorUtils.setAlphaComponent(if (palette.isDark) Color.WHITE else palette.surfaceElevated, if (palette.isDark) 32 else 190)
+                    )
+                )
+                root.trackDecorationTintList = ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(
+                        ColorUtils.setAlphaComponent(Color.WHITE, 90),
+                        ColorUtils.setAlphaComponent(if (palette.isDark) Color.WHITE else palette.strokeColor, if (palette.isDark) 68 else 140)
+                    )
                 )
             }
             is Chip -> {
@@ -869,46 +899,65 @@ object ThemeEngine {
             val palette = resolvePalette(ctx)
             val popup = ListPopupWindow(ctx)
             popup.anchorView = root
-            popup.width = root.width.coerceAtLeast((240 * d).toInt())
+            popup.width = root.width.coerceAtLeast((256 * d).toInt())
             popup.isModal = true
-            popup.verticalOffset = (4 * d).toInt()
+            popup.verticalOffset = (6 * d).toInt()
+            val popupAlpha = if (palette.isDark) 216 else 234
             popup.setBackgroundDrawable(GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 18f * d
-                setColor(palette.surfaceElevated)
-                setStroke((1.2f * d).toInt().coerceAtLeast(1), palette.strokeColor)
+                cornerRadius = 22f * d
+                setColor(ColorUtils.setAlphaComponent(palette.surfaceElevated, popupAlpha))
+                setStroke(
+                    (1.2f * d).toInt().coerceAtLeast(1),
+                    ColorUtils.setAlphaComponent(if (palette.isDark) Color.WHITE else palette.primary, if (palette.isDark) 48 else 64)
+                )
             })
 
             val adapter = object : ArrayAdapter<String>(ctx, android.R.layout.simple_list_item_1, items) {
                 override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                    val row = (convertView as? LinearLayout) ?: LinearLayout(ctx).apply {
+                    val container = (convertView as? LinearLayout) ?: LinearLayout(ctx).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        setPadding((14 * d).toInt(), (11 * d).toInt(), (14 * d).toInt(), (11 * d).toInt())
-                        addView(TextView(ctx).apply {
-                            tag = "title"
-                            textSize = 13.5f
-                            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-                        })
-                        addView(TextView(ctx).apply {
-                            tag = "check"
-                            textSize = 14f
-                            setTypeface(null, Typeface.BOLD)
+                        setPadding((8 * d).toInt(), (4 * d).toInt(), (8 * d).toInt(), (4 * d).toInt())
+                        addView(LinearLayout(ctx).apply {
+                            tag = "pill"
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            setPadding((14 * d).toInt(), (11 * d).toInt(), (14 * d).toInt(), (11 * d).toInt())
+                            layoutParams = LinearLayout.LayoutParams(-1, -2)
+                            addView(TextView(ctx).apply {
+                                tag = "title"
+                                textSize = 13.5f
+                                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                            })
+                            addView(TextView(ctx).apply {
+                                tag = "check"
+                                textSize = 13f
+                                setTypeface(null, Typeface.BOLD)
+                                gravity = Gravity.CENTER
+                            })
                         })
                     }
-                    val tv = row.findViewWithTag<TextView>("title")
-                    val check = row.findViewWithTag<TextView>("check")
+                    val pill = container.findViewWithTag<LinearLayout>("pill")
+                    val tv = container.findViewWithTag<TextView>("title")
+                    val check = container.findViewWithTag<TextView>("check")
                     val isSel = showCheckmarkInPopup && position == selectedIndex
                     tv.text = items[position]
                     tv.setTypeface(null, if (isSel) Typeface.BOLD else Typeface.NORMAL)
                     tv.setTextColor(if (isSel) palette.accentText else palette.textPrimary)
                     check.text = if (isSel) "✓" else ""
                     check.setTextColor(palette.accentText)
-                    row.setBackgroundColor(
-                        if (isSel) ColorUtils.setAlphaComponent(palette.primary, if (palette.isDark) 36 else 22)
-                        else Color.TRANSPARENT
-                    )
-                    return row
+                    pill.background = if (isSel) {
+                        GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = 14f * d
+                            setColor(ColorUtils.setAlphaComponent(palette.primary, if (palette.isDark) 52 else 28))
+                            setStroke((1f * d).toInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(palette.primary, 100))
+                        }
+                    } else {
+                        null
+                    }
+                    return container
                 }
             }
             popup.setAdapter(adapter)
