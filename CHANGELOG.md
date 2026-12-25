@@ -1,3 +1,6 @@
+## v1.9.9 (2026-12-25)
+- **Status bar border rim:** Like the dock, the status bar background now has a *Border rim* switch with *Rim opacity* (0-100%) and *Rim width* (0.5-6 dp) sliders. The rim follows the bottom edge and the rounded bottom corners, with no lines along the screen edges. It appears in the live preview and the full-screen preview as you adjust it.
+
 ## v1.9.8 (2026-12-25)
 - **Removed "Quick actions"** from every tab. Accessibility, home settings and OTA are already in their own cards and in the header.
 - **Cleaner, simpler wording:** Short card titles (Home screen dock, Status bar background, Font size, Network mode, Display info & reset, App logs, Updates). Plain slider labels like "Blur · 72 px" and "Bottom offset · +18 dp". Short switch names and short tips instead of long paragraphs.

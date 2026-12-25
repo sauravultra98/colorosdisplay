@@ -196,6 +196,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvStatusBarCornerRadius: TextView
     private lateinit var sliderStatusBarCornerRadius: Slider
     private lateinit var switchStatusBarDivider: MaterialSwitch
+    private lateinit var switchStatusBarRim: MaterialSwitch
+    private lateinit var tvStatusBarRimOpacity: TextView
+    private lateinit var sliderStatusBarRimOpacity: Slider
+    private lateinit var tvStatusBarRimWidth: TextView
+    private lateinit var sliderStatusBarRimWidth: Slider
     private lateinit var switchStatusBarAutoHide: MaterialSwitch
 
     private lateinit var tvDpiValue: TextView
@@ -484,6 +489,11 @@ class MainActivity : AppCompatActivity() {
         tvStatusBarCornerRadius = findViewById(R.id.tvStatusBarCornerRadius)
         sliderStatusBarCornerRadius = findViewById(R.id.sliderStatusBarCornerRadius)
         switchStatusBarDivider = findViewById(R.id.switchStatusBarDivider)
+        switchStatusBarRim = findViewById(R.id.switchStatusBarRim)
+        tvStatusBarRimOpacity = findViewById(R.id.tvStatusBarRimOpacity)
+        sliderStatusBarRimOpacity = findViewById(R.id.sliderStatusBarRimOpacity)
+        tvStatusBarRimWidth = findViewById(R.id.tvStatusBarRimWidth)
+        sliderStatusBarRimWidth = findViewById(R.id.sliderStatusBarRimWidth)
         switchStatusBarAutoHide = findViewById(R.id.switchStatusBarAutoHide)
 
         tvDpiValue = findViewById(R.id.tvDpiValue)
@@ -886,6 +896,29 @@ class MainActivity : AppCompatActivity() {
             val cur = StatusBarOverlayPrefs.load(this)
             StatusBarOverlayPrefs.save(this, cur.copy(bottomDivider = isChecked))
             syncStatusBarPreview()
+        }
+        switchStatusBarRim.setOnCheckedChangeListener { _, isChecked ->
+            sliderStatusBarRimOpacity.isEnabled = isChecked
+            sliderStatusBarRimWidth.isEnabled = isChecked
+            if (suppressStatusBarEvents) return@setOnCheckedChangeListener
+            val cur = StatusBarOverlayPrefs.load(this)
+            StatusBarOverlayPrefs.save(this, cur.copy(borderRim = isChecked))
+            syncStatusBarPreview()
+        }
+        sliderStatusBarRimOpacity.addOnChangeListener { _, value, fromUser ->
+            val pct = value.roundToInt()
+            tvStatusBarRimOpacity.text = "Rim opacity · $pct%"
+            if (fromUser && !suppressStatusBarEvents) {
+                StatusBarOverlayPrefs.save(this, StatusBarOverlayPrefs.load(this).copy(borderOpacityPercent = pct))
+                syncStatusBarPreview()
+            }
+        }
+        sliderStatusBarRimWidth.addOnChangeListener { _, value, fromUser ->
+            tvStatusBarRimWidth.text = "Rim width · ${"%.1f".format(value)} dp"
+            if (fromUser && !suppressStatusBarEvents) {
+                StatusBarOverlayPrefs.save(this, StatusBarOverlayPrefs.load(this).copy(borderWidthDp = value))
+                syncStatusBarPreview()
+            }
         }
         switchStatusBarAutoHide.setOnCheckedChangeListener { _, isChecked ->
             if (suppressStatusBarEvents) return@setOnCheckedChangeListener
@@ -2432,11 +2465,14 @@ class MainActivity : AppCompatActivity() {
         val bottom = Color.argb(bottomAlpha, Color.red(base), Color.green(base), Color.blue(base))
         val radius = dpToPx((cfg.bottomCornerRadiusDp * 0.75f).roundToInt()).toFloat()
 
-        statusPreviewTint?.background = GradientDrawable(
+        val previewBg = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)
         ).apply {
             cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, radius, radius, radius, radius)
         }
+        val previewRim = StatusBarOverlayPrefs.buildRimDrawable(cfg, radius, resources.displayMetrics.density)
+        statusPreviewTint?.background =
+            if (previewRim != null) android.graphics.drawable.LayerDrawable(arrayOf(previewBg, previewRim)) else previewBg
         val heightDp = (34f + cfg.heightOffsetDp * 0.22f).roundToInt().coerceIn(22, 82)
         scrim.layoutParams = FrameLayout.LayoutParams(-1, dpToPx(heightDp), android.view.Gravity.TOP)
 
@@ -2846,9 +2882,11 @@ class MainActivity : AppCompatActivity() {
         val sbTop = Color.argb(sbAlpha, Color.red(sbBase), Color.green(sbBase), Color.blue(sbBase))
         val sbBot = Color.argb(if (status.style == StatusBarStyle.GRADIENT_FADE) 0 else (sbAlpha * 0.78f).roundToInt(), Color.red(sbBase), Color.green(sbBase), Color.blue(sbBase))
         val sbTint = FrameLayout(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(sbTop, sbBot)).apply {
+            val sbBg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(sbTop, sbBot)).apply {
                 cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, sbCorner, sbCorner, sbCorner, sbCorner)
             }
+            val sbRim = StatusBarOverlayPrefs.buildRimDrawable(status, sbCorner, resources.displayMetrics.density)
+            background = if (sbRim != null) android.graphics.drawable.LayerDrawable(arrayOf(sbBg, sbRim)) else sbBg
             setPadding(dpToPx(14), dpToPx(6), dpToPx(14), dpToPx(6))
         }
         val sbTextColor = if (status.style == StatusBarStyle.FROSTED_LIGHT) Color.DKGRAY else Color.WHITE
@@ -3348,6 +3386,15 @@ class MainActivity : AppCompatActivity() {
             tvStatusBarCornerRadius.text = "Bottom corners · $snappedCorner dp"
 
             switchStatusBarDivider.isChecked = cfg.bottomDivider
+            switchStatusBarRim.isChecked = cfg.borderRim
+            val sbRimOpacity = ((cfg.borderOpacityPercent / 5f).roundToInt() * 5).coerceIn(0, 100)
+            sliderStatusBarRimOpacity.value = sbRimOpacity.toFloat()
+            tvStatusBarRimOpacity.text = "Rim opacity · $sbRimOpacity%"
+            val sbRimWidth = ((cfg.borderWidthDp * 2f).roundToInt() / 2f).coerceIn(0.5f, 6f)
+            sliderStatusBarRimWidth.value = sbRimWidth
+            tvStatusBarRimWidth.text = "Rim width · ${"%.1f".format(sbRimWidth)} dp"
+            sliderStatusBarRimOpacity.isEnabled = cfg.borderRim
+            sliderStatusBarRimWidth.isEnabled = cfg.borderRim
             switchStatusBarAutoHide.isChecked = cfg.autoHideFullscreen || cfg.autoHideLandscape
 
             for (i in 0 until chipsStatusBarStyle.childCount) {

@@ -274,7 +274,8 @@ class StatusBarOverlayService : AccessibilityService() {
         }.apply {
             cornerRadii = radii
         }
-        scrim.background = bgDrawable
+        val rim = StatusBarOverlayPrefs.buildRimDrawable(cfg, bottomRadiusPx, resources.displayMetrics.density)
+        scrim.background = if (rim != null) android.graphics.drawable.LayerDrawable(arrayOf(bgDrawable, rim)) else bgDrawable
 
         divider.visibility = if (cfg.bottomDivider) View.VISIBLE else View.GONE
         divider.setBackgroundColor(

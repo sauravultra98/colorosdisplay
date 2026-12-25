@@ -26,6 +26,9 @@ data class StatusBarOverlayConfig(
     val heightOffsetDp: Int = 0,
     val bottomCornerRadiusDp: Int = 0,
     val bottomDivider: Boolean = true,
+    val borderRim: Boolean = false,
+    val borderOpacityPercent: Int = 55,
+    val borderWidthDp: Float = 1f,
     val autoHideFullscreen: Boolean = true,
     val autoHideLandscape: Boolean = true
 )
@@ -39,6 +42,9 @@ object StatusBarOverlayPrefs {
     private const val KEY_HEIGHT_OFFSET = "sb_height_offset_dp"
     private const val KEY_BOTTOM_CORNER_RADIUS = "sb_bottom_corner_radius_dp"
     private const val KEY_BOTTOM_DIVIDER = "sb_bottom_divider"
+    private const val KEY_BORDER_RIM = "sb_border_rim"
+    private const val KEY_BORDER_OPACITY = "sb_border_opacity"
+    private const val KEY_BORDER_WIDTH = "sb_border_width_dp"
     private const val KEY_AUTO_HIDE_FULLSCREEN = "sb_auto_hide_fullscreen"
     private const val KEY_AUTO_HIDE_LANDSCAPE = "sb_auto_hide_landscape"
 
@@ -52,6 +58,9 @@ object StatusBarOverlayPrefs {
             heightOffsetDp = sp.getInt(KEY_HEIGHT_OFFSET, 0).coerceIn(-24, 250),
             bottomCornerRadiusDp = sp.getInt(KEY_BOTTOM_CORNER_RADIUS, 0).coerceIn(0, 48),
             bottomDivider = sp.getBoolean(KEY_BOTTOM_DIVIDER, true),
+            borderRim = sp.getBoolean(KEY_BORDER_RIM, false),
+            borderOpacityPercent = sp.getInt(KEY_BORDER_OPACITY, 55).coerceIn(0, 100),
+            borderWidthDp = sp.getFloat(KEY_BORDER_WIDTH, 1f).coerceIn(0.5f, 6f),
             autoHideFullscreen = sp.getBoolean(KEY_AUTO_HIDE_FULLSCREEN, true),
             autoHideLandscape = sp.getBoolean(KEY_AUTO_HIDE_LANDSCAPE, true)
         )
@@ -67,6 +76,9 @@ object StatusBarOverlayPrefs {
             .putInt(KEY_HEIGHT_OFFSET, config.heightOffsetDp.coerceIn(-24, 250))
             .putInt(KEY_BOTTOM_CORNER_RADIUS, config.bottomCornerRadiusDp.coerceIn(0, 48))
             .putBoolean(KEY_BOTTOM_DIVIDER, config.bottomDivider)
+            .putBoolean(KEY_BORDER_RIM, config.borderRim)
+            .putInt(KEY_BORDER_OPACITY, config.borderOpacityPercent.coerceIn(0, 100))
+            .putFloat(KEY_BORDER_WIDTH, config.borderWidthDp.coerceIn(0.5f, 6f))
             .putBoolean(KEY_AUTO_HIDE_FULLSCREEN, config.autoHideFullscreen)
             .putBoolean(KEY_AUTO_HIDE_LANDSCAPE, config.autoHideLandscape)
             .apply()
@@ -95,6 +107,29 @@ object StatusBarOverlayPrefs {
             }
         }
         return false
+    }
+
+    /** Rim colour: white on dark styles, black on Frosted Light, at the user's rim opacity. */
+    fun resolveBorderColor(cfg: StatusBarOverlayConfig): Int {
+        val a = cfg.borderOpacityPercent.coerceIn(0, 100) * 255 / 100
+        return if (cfg.style == StatusBarStyle.FROSTED_LIGHT) Color.argb(a, 0, 0, 0) else Color.argb(a, 255, 255, 255)
+    }
+
+    /**
+     * Rim drawn along the bottom edge and bottom corners only: the stroke's top, left and
+     * right sides are pushed off-canvas so no line runs along the screen edges.
+     */
+    fun buildRimDrawable(cfg: StatusBarOverlayConfig, bottomRadiusPx: Float, density: Float): android.graphics.drawable.Drawable? {
+        if (!cfg.borderRim) return null
+        val w = (cfg.borderWidthDp.coerceIn(0.5f, 6f) * density).toInt().coerceAtLeast(1)
+        val rim = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            setStroke(w, resolveBorderColor(cfg))
+            cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, bottomRadiusPx, bottomRadiusPx, bottomRadiusPx, bottomRadiusPx)
+        }
+        return android.graphics.drawable.LayerDrawable(arrayOf(rim)).apply {
+            setLayerInset(0, -w, -w, -w, 0)
+        }
     }
 
     fun resolveBaseColor(context: Context, style: StatusBarStyle): Int {
