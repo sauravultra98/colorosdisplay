@@ -898,8 +898,8 @@ class MainActivity : AppCompatActivity() {
             syncStatusBarPreview()
         }
         switchStatusBarRim.setOnCheckedChangeListener { _, isChecked ->
-            sliderStatusBarRimOpacity.isEnabled = isChecked
-            sliderStatusBarRimWidth.isEnabled = isChecked
+            (if (isChecked) View.VISIBLE else View.GONE).let { sliderStatusBarRimOpacity.visibility = it; tvStatusBarRimOpacity.visibility = it }
+            (if (isChecked) View.VISIBLE else View.GONE).let { sliderStatusBarRimWidth.visibility = it; tvStatusBarRimWidth.visibility = it }
             if (suppressStatusBarEvents) return@setOnCheckedChangeListener
             val cur = StatusBarOverlayPrefs.load(this)
             StatusBarOverlayPrefs.save(this, cur.copy(borderRim = isChecked))
@@ -1047,8 +1047,8 @@ class MainActivity : AppCompatActivity() {
         }
         switchDockBorder.setOnCheckedChangeListener { _, isChecked ->
             if (!suppressDockEvents) updateDockConfig { it.copy(glassBorder = isChecked) }
-            sliderDockBorderOpacity.isEnabled = isChecked
-            sliderDockBorderWidth.isEnabled = isChecked
+            (if (isChecked) View.VISIBLE else View.GONE).let { sliderDockBorderOpacity.visibility = it; tvDockBorderOpacity.visibility = it }
+            (if (isChecked) View.VISIBLE else View.GONE).let { sliderDockBorderWidth.visibility = it; tvDockBorderWidth.visibility = it }
         }
         sliderDockBorderOpacity.addOnChangeListener { _, value, fromUser ->
             val pct = value.roundToInt()
@@ -3319,8 +3319,8 @@ class MainActivity : AppCompatActivity() {
             val snappedRimWidth = ((cfg.borderWidthDp * 2f).roundToInt() / 2f).coerceIn(0.5f, 6f)
             sliderDockBorderWidth.value = snappedRimWidth
             tvDockBorderWidth.text = "Rim width · ${"%.1f".format(snappedRimWidth)} dp"
-            sliderDockBorderOpacity.isEnabled = cfg.glassBorder
-            sliderDockBorderWidth.isEnabled = cfg.glassBorder
+            (if (cfg.glassBorder) View.VISIBLE else View.GONE).let { sliderDockBorderOpacity.visibility = it; tvDockBorderOpacity.visibility = it }
+            (if (cfg.glassBorder) View.VISIBLE else View.GONE).let { sliderDockBorderWidth.visibility = it; tvDockBorderWidth.visibility = it }
             switchDockHomeOnly.isChecked = cfg.homeScreenOnly
             switchDockIconsForeground.isChecked = cfg.iconsForeground
             updateDockModeStatus(cfg)
@@ -3393,8 +3393,8 @@ class MainActivity : AppCompatActivity() {
             val sbRimWidth = ((cfg.borderWidthDp * 2f).roundToInt() / 2f).coerceIn(0.5f, 6f)
             sliderStatusBarRimWidth.value = sbRimWidth
             tvStatusBarRimWidth.text = "Rim width · ${"%.1f".format(sbRimWidth)} dp"
-            sliderStatusBarRimOpacity.isEnabled = cfg.borderRim
-            sliderStatusBarRimWidth.isEnabled = cfg.borderRim
+            (if (cfg.borderRim) View.VISIBLE else View.GONE).let { sliderStatusBarRimOpacity.visibility = it; tvStatusBarRimOpacity.visibility = it }
+            (if (cfg.borderRim) View.VISIBLE else View.GONE).let { sliderStatusBarRimWidth.visibility = it; tvStatusBarRimWidth.visibility = it }
             switchStatusBarAutoHide.isChecked = cfg.autoHideFullscreen || cfg.autoHideLandscape
 
             for (i in 0 until chipsStatusBarStyle.childCount) {
