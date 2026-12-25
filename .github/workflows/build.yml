@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - Clone-Gpt
+      - redesign-*
   workflow_dispatch:
     inputs:
       changelog:
@@ -147,7 +148,7 @@ jobs:
           PY
 
       - name: Remove Older APK Assets from Latest Release
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/Clone-Gpt'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -159,7 +160,7 @@ jobs:
           done
 
       - name: Publish APK & OTA Metadata to GitHub Release
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/Clone-Gpt'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
@@ -172,7 +173,7 @@ jobs:
           make_latest: true
 
       - name: Write Direct APK Download Link to Summary
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/Clone-Gpt'
         run: |
           echo "### OTA Release Published (v${{ steps.meta.outputs.version_name }} / code ${{ steps.meta.outputs.version_code }})" >> "$GITHUB_STEP_SUMMARY"
           echo "- Direct APK: https://github.com/${{ github.repository }}/releases/download/latest/${{ steps.meta.outputs.apk_name }}" >> "$GITHUB_STEP_SUMMARY"

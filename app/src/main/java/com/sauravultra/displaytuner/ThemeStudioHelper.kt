@@ -586,20 +586,20 @@ object ThemeStudioHelper {
         }
 
         val resetBtn = addDialogButton("Reset Default", false) {
-            state.palette = AppPalette.FLUID_GLASS
+            state.palette = AppPalette.MATERIAL_BLACK
             state.brightness = AppThemeMode.SYSTEM
             state.pitchBlack = false
             state.accent = AccentColor.COBALT_BLUE
             state.customHex = 0
-            state.dualToneHeader = true
+            state.dualToneHeader = false
             state.dualToneBlur = 60
             state.dualToneLiquid = 55
-            state.cardShape = CardShape.SQUIRCLE
-            state.cardSurface = CardSurfaceStyle.GLASS
+            state.cardShape = CardShape.SQUARE
+            state.cardSurface = CardSurfaceStyle.SOLID
             state.cardBorder = true
-            state.bottomBarStyle = BottomBarStyle.FLOATING_PILL
-            state.bottomBarSurface = CardSurfaceStyle.GLASS
-            state.bottomBarBlur = true
+            state.bottomBarStyle = BottomBarStyle.DOCKED_EDGE
+            state.bottomBarSurface = CardSurfaceStyle.SOLID
+            state.bottomBarBlur = false
             state.bottomBarBlurIntensity = 70
             state.bottomBarLiquidIntensity = 50
             state.sliderStyle = SliderStyle.MATERIAL

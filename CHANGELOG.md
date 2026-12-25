@@ -1,3 +1,10 @@
+## v1.9.2 (2026-12-25)
+- **New Flat design (default):** Removed all blur and glass effects from the app's own screens: no blurred backdrop or glow orbs, no blurred dropdowns or dialogs, no translucent nav bar. Plain white / dark surfaces with thin borders and no shadows.
+- **Bottom-edge tab bar:** The navigation bar is now docked to the bottom edge and fully opaque.
+- **Light, Dark & Pitch Black:** "Dark" is now a true dark grey and **Pitch Black** is pure black for AMOLED. Pick one in Theme Studio.
+- Existing installs switch to the Flat style once; your Light/Dark choice and accent colour are kept. The old Fluid Glass, Colorful and Monochrome styles are still in Theme Studio (without blur).
+- The dock, status bar and spatial wallpaper blur *features* are unchanged.
+
 ## v1.9.1 (2026-12-19)
 - **Colorful Glass Icons & True Blurred Popups:**
   - Restored vibrant colorful circular icon badges (`#F43F5E`, `#3B82F6`, `#A855F7`, `#EC4899`, `#F59E0B`) with translucent frosted-glass gradient backgrounds, white specular borders, and matching tinted status pills & chevrons.

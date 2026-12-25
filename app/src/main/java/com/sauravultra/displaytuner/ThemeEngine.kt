@@ -123,8 +123,12 @@ object ThemeEngine {
             Color.WHITE
         }
 
+        val isFlat = style == AppPalette.MATERIAL_BLACK
+
         val bg = when {
             isAmoled -> Color.BLACK
+            isFlat && isDark -> Color.parseColor("#121212")
+            isFlat -> Color.WHITE
             isMono && isDark -> Color.parseColor("#0B0B0E")
             isMono -> Color.parseColor("#F5F5F7")
             isDark && style == AppPalette.FLUID_GLASS -> Color.parseColor("#080D16")
@@ -142,6 +146,9 @@ object ThemeEngine {
         }
 
         val surface = when {
+            isFlat && isAmoled -> Color.BLACK
+            isFlat && isDark -> Color.parseColor("#121212")
+            isFlat -> Color.WHITE
             isAmoled -> Color.parseColor("#0D1017")
             isMono && isDark -> Color.parseColor("#141418")
             isMono -> Color.parseColor("#FFFFFF")
@@ -152,6 +159,9 @@ object ThemeEngine {
         }
 
         val surfaceElevated = when {
+            isFlat && isAmoled -> Color.parseColor("#111113")
+            isFlat && isDark -> Color.parseColor("#1C1C1F")
+            isFlat -> Color.parseColor("#F4F4F6")
             isAmoled -> Color.parseColor("#151A24")
             isMono && isDark -> Color.parseColor("#1D1D23")
             isMono -> Color.parseColor("#EAEAEF")
@@ -173,6 +183,9 @@ object ThemeEngine {
         }
 
         val strokeColor = when {
+            isFlat && isAmoled -> Color.parseColor("#1F1F22")
+            isFlat && isDark -> Color.parseColor("#2A2A2E")
+            isFlat -> Color.parseColor("#E6E6EA")
             style == AppPalette.FLUID_GLASS || style == AppPalette.COLORFUL -> {
                 if (isDark) Color.parseColor("#38FFFFFF") else Color.parseColor("#B8FFFFFF")
             }
@@ -180,8 +193,18 @@ object ThemeEngine {
             else -> Color.parseColor("#1E0F172A")
         }
 
-        val textPrimary = if (isDark) Color.parseColor("#F8FAFC") else Color.parseColor("#0F172A")
-        val textSecondary = if (isDark) Color.parseColor("#94A3B8") else Color.parseColor("#475569")
+        val textPrimary = when {
+            isFlat && isDark -> Color.parseColor("#EDEDEF")
+            isFlat -> Color.parseColor("#121212")
+            isDark -> Color.parseColor("#F8FAFC")
+            else -> Color.parseColor("#0F172A")
+        }
+        val textSecondary = when {
+            isFlat && isDark -> Color.parseColor("#9A9AA2")
+            isFlat -> Color.parseColor("#6B6B72")
+            isDark -> Color.parseColor("#94A3B8")
+            else -> Color.parseColor("#475569")
+        }
 
         return ResolvedThemePalette(
             designStyle = style,
@@ -214,66 +237,12 @@ object ThemeEngine {
         orbBottom: View,
         palette: ResolvedThemePalette
     ) {
-        if (palette.isFluid) {
-            rootContainer.background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(palette.backgroundAccentTop, palette.background, palette.background)
-            )
-        } else {
-            rootContainer.setBackgroundColor(palette.background)
-        }
-
-        if (palette.isAmoled && palette.designStyle == AppPalette.MATERIAL_BLACK) {
-            orbTop.visibility = View.GONE
-            orbBottom.visibility = View.GONE
-            backdropLayer.setBackgroundColor(Color.BLACK)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) backdropLayer.setRenderEffect(null)
-            return
-        }
-
-        when (palette.designStyle) {
-            AppPalette.MATERIAL_BLACK -> {
-                orbTop.visibility = View.GONE
-                orbBottom.visibility = View.GONE
-                backdropLayer.setBackgroundColor(Color.TRANSPARENT)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) backdropLayer.setRenderEffect(null)
-            }
-            AppPalette.MONOCHROME -> {
-                orbTop.visibility = View.VISIBLE
-                orbBottom.visibility = View.VISIBLE
-                val alpha = if (palette.isAmoled) 28 else 44
-                orbTop.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(ColorUtils.setAlphaComponent(palette.primary, alpha))
-                }
-                orbBottom.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(ColorUtils.setAlphaComponent(palette.secondary, alpha))
-                }
-                backdropLayer.setBackgroundColor(Color.TRANSPARENT)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    backdropLayer.setRenderEffect(RenderEffect.createBlurEffect(90f, 90f, Shader.TileMode.CLAMP))
-                }
-            }
-            AppPalette.FLUID_GLASS, AppPalette.COLORFUL -> {
-                orbTop.visibility = View.VISIBLE
-                orbBottom.visibility = View.VISIBLE
-                val orbAlphaTop = if (palette.isAmoled) 118 else if (palette.isDark) 128 else 112
-                val orbAlphaBottom = if (palette.isAmoled) 92 else if (palette.isDark) 104 else 94
-                orbTop.background = GradientDrawable(
-                    GradientDrawable.Orientation.TL_BR,
-                    intArrayOf(ColorUtils.setAlphaComponent(palette.primary, orbAlphaTop), Color.TRANSPARENT)
-                ).apply { shape = GradientDrawable.OVAL }
-                orbBottom.background = GradientDrawable(
-                    GradientDrawable.Orientation.BR_TL,
-                    intArrayOf(ColorUtils.setAlphaComponent(palette.secondary, orbAlphaBottom), Color.TRANSPARENT)
-                ).apply { shape = GradientDrawable.OVAL }
-                backdropLayer.setBackgroundColor(Color.TRANSPARENT)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    backdropLayer.setRenderEffect(RenderEffect.createBlurEffect(110f, 110f, Shader.TileMode.CLAMP))
-                }
-            }
-        }
+        // v1.9.2 flat redesign: plain solid background, no glow orbs, no blur.
+        rootContainer.setBackgroundColor(palette.background)
+        orbTop.visibility = View.GONE
+        orbBottom.visibility = View.GONE
+        backdropLayer.setBackgroundColor(Color.TRANSPARENT)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) backdropLayer.setRenderEffect(null)
     }
 
     fun applyDualToneGlassHeader(
@@ -449,7 +418,7 @@ object ThemeEngine {
         view.elevation = when (surfaceMode) {
             CardSurfaceStyle.NEUMORPH -> 6f * density
             CardSurfaceStyle.GLASS -> 0f
-            CardSurfaceStyle.SOLID -> if (palette.isFluid) 0f else if (elevated) 4f * density else 1.5f * density
+            CardSurfaceStyle.SOLID -> 0f
         }
     }
 
@@ -530,11 +499,8 @@ object ThemeEngine {
         val d = bar.resources.displayMetrics.density
         val lp = bar.layoutParams as? ViewGroup.MarginLayoutParams
         val liq = liquidIntensity.coerceIn(0, 100) / 100f
-        val alpha = if (blurEnabled) {
-            (212 - (blurIntensity.coerceIn(0, 100) * 0.85f)).toInt().coerceIn(128, 212)
-        } else {
-            245
-        }
+        // v1.9.2: the bar is always opaque (no translucent/blurred look).
+        val alpha = 255
         val radiusPx = if (style == BottomBarStyle.FLOATING_PILL) 34f * d else 0f
 
         if (style == BottomBarStyle.FLOATING_PILL) {
@@ -610,7 +576,7 @@ object ThemeEngine {
         bar.elevation = when (surfaceStyle) {
             CardSurfaceStyle.NEUMORPH -> 12f * d
             CardSurfaceStyle.GLASS -> 10f * d
-            CardSurfaceStyle.SOLID -> 8f * d
+            CardSurfaceStyle.SOLID -> 0f
         }
     }
 
@@ -910,11 +876,11 @@ object ThemeEngine {
                 setPadding((10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt(), (10 * d).toInt())
                 val topBg = ColorUtils.setAlphaComponent(
                     ColorUtils.blendARGB(palette.surfaceElevated, palette.primary, if (palette.isDark) 0.10f else 0.06f),
-                    if (palette.isDark) 196 else 218
+                    255
                 )
                 val bottomBg = ColorUtils.setAlphaComponent(
                     palette.surface,
-                    if (palette.isDark) 182 else 206
+                    255
                 )
                 background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(topBg, bottomBg)).apply {
                     cornerRadius = 24f * d
@@ -1005,10 +971,6 @@ object ThemeEngine {
             dialog.window?.let { win ->
                 win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
                 win.setDimAmount(if (palette.isDark) 0.28f else 0.16f)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    win.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    win.setBackgroundBlurRadius(56)
-                }
                 val loc = IntArray(2)
                 root.getLocationOnScreen(loc)
                 val targetWidth = root.width.coerceAtLeast((256 * d).toInt())

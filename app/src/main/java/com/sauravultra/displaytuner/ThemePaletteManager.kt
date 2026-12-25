@@ -30,8 +30,8 @@ enum class AppPalette(
     ),
     MATERIAL_BLACK(
         "material_black",
-        "Material 3",
-        "Clean tonal surfaces, crisp cards & Material You",
+        "Flat",
+        "Minimal solid surfaces, hairline borders, no blur",
         R.style.Theme_ColorOSDisplayTuner_MaterialBlack,
         R.style.Theme_ColorOSDisplayTuner_MaterialBlack_Dark
     ),
@@ -51,7 +51,7 @@ enum class AppPalette(
     );
 
     companion object {
-        fun fromId(id: String?): AppPalette = entries.firstOrNull { it.id == id } ?: FLUID_GLASS
+        fun fromId(id: String?): AppPalette = entries.firstOrNull { it.id == id } ?: MATERIAL_BLACK
     }
 }
 
@@ -157,7 +157,7 @@ enum class AppThemeMode(val id: String, val label: String) {
     SYSTEM("system", "Follow System"),
     LIGHT("light", "Light"),
     DARK("dark", "Dark"),
-    AMOLED("amoled", "AMOLED Black");
+    AMOLED("amoled", "Pitch Black");
 
     companion object {
         fun fromId(id: String?): AppThemeMode = entries.firstOrNull { it.id == id } ?: SYSTEM
@@ -228,7 +228,7 @@ object ThemePaletteManager {
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun getSelectedPalette(context: Context): AppPalette =
-        AppPalette.fromId(prefs(context).getString("selected_palette", AppPalette.FLUID_GLASS.id))
+        AppPalette.fromId(prefs(context).getString("selected_palette", AppPalette.MATERIAL_BLACK.id))
 
     fun setSelectedPalette(context: Context, palette: AppPalette) {
         prefs(context).edit().putString("selected_palette", palette.id).apply()
@@ -263,12 +263,12 @@ object ThemePaletteManager {
         prefs(context).edit().putString("theme_mode", mode.id).apply()
     }
 
-    fun isPitchBlackEnabled(context: Context): Boolean = prefs(context).getBoolean("pitch_black", true)
+    fun isPitchBlackEnabled(context: Context): Boolean = prefs(context).getBoolean("pitch_black", false)
     fun setPitchBlackEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean("pitch_black", enabled).apply()
     }
 
-    fun isDualToneHeaderEnabled(context: Context): Boolean = prefs(context).getBoolean("dual_tone_header", true)
+    fun isDualToneHeaderEnabled(context: Context): Boolean = prefs(context).getBoolean("dual_tone_header", false)
     fun setDualToneHeaderEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean("dual_tone_header", enabled).apply()
     }
@@ -286,13 +286,13 @@ object ThemePaletteManager {
     }
 
     fun getCardShape(context: Context): CardShape =
-        CardShape.fromId(prefs(context).getString("card_shape", CardShape.SQUIRCLE.id))
+        CardShape.fromId(prefs(context).getString("card_shape", CardShape.SQUARE.id))
     fun setCardShape(context: Context, shape: CardShape) {
         prefs(context).edit().putString("card_shape", shape.id).apply()
     }
 
     fun getCardSurfaceStyle(context: Context): CardSurfaceStyle =
-        CardSurfaceStyle.fromId(prefs(context).getString("card_surface", CardSurfaceStyle.GLASS.id))
+        CardSurfaceStyle.fromId(prefs(context).getString("card_surface", CardSurfaceStyle.SOLID.id))
     fun setCardSurfaceStyle(context: Context, style: CardSurfaceStyle) {
         prefs(context).edit().putString("card_surface", style.id).apply()
     }
@@ -303,18 +303,18 @@ object ThemePaletteManager {
     }
 
     fun getBottomBarStyle(context: Context): BottomBarStyle =
-        BottomBarStyle.fromId(prefs(context).getString("bottom_bar_style", BottomBarStyle.FLOATING_PILL.id))
+        BottomBarStyle.fromId(prefs(context).getString("bottom_bar_style", BottomBarStyle.DOCKED_EDGE.id))
     fun setBottomBarStyle(context: Context, style: BottomBarStyle) {
         prefs(context).edit().putString("bottom_bar_style", style.id).apply()
     }
 
     fun getBottomBarSurfaceStyle(context: Context): CardSurfaceStyle =
-        CardSurfaceStyle.fromId(prefs(context).getString("bottom_bar_surface", CardSurfaceStyle.GLASS.id))
+        CardSurfaceStyle.fromId(prefs(context).getString("bottom_bar_surface", CardSurfaceStyle.SOLID.id))
     fun setBottomBarSurfaceStyle(context: Context, style: CardSurfaceStyle) {
         prefs(context).edit().putString("bottom_bar_surface", style.id).apply()
     }
 
-    fun isBottomBarBlurEnabled(context: Context): Boolean = prefs(context).getBoolean("bottom_bar_blur", true)
+    fun isBottomBarBlurEnabled(context: Context): Boolean = prefs(context).getBoolean("bottom_bar_blur", false)
     fun setBottomBarBlurEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean("bottom_bar_blur", enabled).apply()
     }
@@ -373,7 +373,28 @@ object ThemePaletteManager {
         return ColorUtils.blendARGB(p, Color.BLACK, 0.45f)
     }
 
+    /**
+     * v1.9.2 flat redesign: switch existing installs to the Flat style once.
+     * Keeps the user's Light/Dark/Pitch Black choice and accent colour.
+     */
+    private fun migrateToFlatOnce(context: Context) {
+        val p = prefs(context)
+        if (p.getBoolean("flat_v192_applied", false)) return
+        p.edit()
+            .putString("selected_palette", AppPalette.MATERIAL_BLACK.id)
+            .putString("card_surface", CardSurfaceStyle.SOLID.id)
+            .putString("card_shape", CardShape.SQUARE.id)
+            .putString("bottom_bar_style", BottomBarStyle.DOCKED_EDGE.id)
+            .putString("bottom_bar_surface", CardSurfaceStyle.SOLID.id)
+            .putBoolean("bottom_bar_blur", false)
+            .putBoolean("dual_tone_header", false)
+            .putBoolean("pitch_black", false)
+            .putBoolean("flat_v192_applied", true)
+            .apply()
+    }
+
     fun applyThemeBeforeSuper(activity: Activity) {
+        migrateToFlatOnce(activity)
         val mode = getThemeMode(activity)
         AppCompatDelegate.setDefaultNightMode(
             when (mode) {
@@ -405,11 +426,7 @@ object ThemePaletteManager {
         ThemeEngine.applyRootBackdrop(activity.findViewById(R.id.rootContainer) ?: backdropLayer, backdropLayer, orbTop, orbBottom, resolved)
     }
 
-    fun applyDialogGlassBlur(dialog: Dialog) {
-        val style = getSelectedPalette(dialog.context)
-        if ((style != AppPalette.FLUID_GLASS && style != AppPalette.COLORFUL) || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val window = dialog.window ?: return
-        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-        window.setBackgroundBlurRadius(48)
-    }
+    /** Blur behind dialogs was removed in v1.9.2 (flat redesign); kept as a no-op for existing callers. */
+    @Suppress("UNUSED_PARAMETER")
+    fun applyDialogGlassBlur(dialog: Dialog) = Unit
 }
