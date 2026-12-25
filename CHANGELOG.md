@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.8.0
+- **New minimal design:** Removed all glass and blur effects from the app's own screens. Flat white (or dark) surfaces, simple lists and one accent colour.
+- **Tabs by task:** Display · Overlays · Tools · More, with a bottom navigation bar. Controls that need Shizuku are marked with a small "SHIZUKU" label instead of living in a separate tab.
+- **Pitch Black theme:** Appearance now offers Auto, Light, Dark and Pitch Black (true black for AMOLED screens), right in the More tab.
+- **Accent colours:** New default Blue accent; Aqua, Emerald, Amber, Violet, Slate and Wallpaper (Monet) are still available.
+- The dock and status bar blur *features* are unchanged.
+
 ## v1.7.6
 - **UPI reboot guidance:** Updated the banking help steps to include restarting the phone after disabling the Accessibility Service when a UPI app explicitly requires a reboot.
 

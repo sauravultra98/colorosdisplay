@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
+    android:minHeight="64dp"
     android:orientation="horizontal"
-    android:paddingVertical="6dp">
+    android:paddingStart="20dp"
+    android:paddingEnd="8dp">
 
     <TextView
         android:id="@+id/tvProfileSummary"
@@ -12,25 +15,24 @@
         android:layout_height="wrap_content"
         android:layout_marginEnd="8dp"
         android:layout_weight="1"
-        android:textAppearance="?attr/textAppearanceBodyMedium" />
+        android:lineSpacingMultiplier="1.15"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="15sp" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnProfileApply"
-        style="@style/Widget.Material3.Button.TonalButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="6dp"
-        android:minWidth="0dp"
-        android:paddingHorizontal="12dp"
+        style="@style/Flat.Link"
         android:text="Apply" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnProfileDelete"
-        style="@style/Widget.Material3.Button.OutlinedButton"
+        style="@style/Widget.Material3.Button.IconButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:minWidth="0dp"
-        android:paddingHorizontal="12dp"
-        android:text="Del" />
+        android:contentDescription="Delete profile"
+        app:icon="@drawable/ic_delete_outline"
+        app:iconTint="?attr/colorOnSurfaceVariant" />
 
 </LinearLayout>

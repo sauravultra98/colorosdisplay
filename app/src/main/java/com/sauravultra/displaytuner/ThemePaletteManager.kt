@@ -1,78 +1,36 @@
 package com.sauravultra.displaytuner
 
 import android.app.Activity
-import android.app.Dialog
 import android.content.Context
-import android.graphics.RenderEffect
-import android.graphics.Shader
-import android.graphics.drawable.GradientDrawable
-import android.os.Build
-import android.view.View
-import android.view.WindowManager
+import androidx.annotation.ColorRes
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.content.ContextCompat
 import com.google.android.material.color.DynamicColors
 
 enum class AppPalette(
     val id: String,
     val label: String,
     val styleRes: Int,
-    val orbTopColorRes: Int,
-    val orbBottomColorRes: Int
+    @ColorRes val swatchColorRes: Int
 ) {
-    MONET(
-        id = "monet",
-        label = "Dynamic Monet",
-        styleRes = R.style.Theme_ColorOSDisplayTuner_Aqua,
-        orbTopColorRes = R.color.aqua_orb_top,
-        orbBottomColorRes = R.color.aqua_orb_bottom
-    ),
-    AQUA(
-        id = "aqua",
-        label = "ColorOS Aqua",
-        styleRes = R.style.Theme_ColorOSDisplayTuner_Aqua,
-        orbTopColorRes = R.color.aqua_orb_top,
-        orbBottomColorRes = R.color.aqua_orb_bottom
-    ),
-    EMERALD(
-        id = "emerald",
-        label = "Oxygen Emerald",
-        styleRes = R.style.Theme_ColorOSDisplayTuner_Emerald,
-        orbTopColorRes = R.color.emerald_orb_top,
-        orbBottomColorRes = R.color.emerald_orb_bottom
-    ),
-    AMBER(
-        id = "amber",
-        label = "Sunset Amber",
-        styleRes = R.style.Theme_ColorOSDisplayTuner_Amber,
-        orbTopColorRes = R.color.amber_orb_top,
-        orbBottomColorRes = R.color.amber_orb_bottom
-    ),
-    VIOLET(
-        id = "violet",
-        label = "Violet Nebula",
-        styleRes = R.style.Theme_ColorOSDisplayTuner_Violet,
-        orbTopColorRes = R.color.violet_orb_top,
-        orbBottomColorRes = R.color.violet_orb_bottom
-    ),
-    SLATE(
-        id = "slate",
-        label = "Monochrome Slate",
-        styleRes = R.style.Theme_ColorOSDisplayTuner_Slate,
-        orbTopColorRes = R.color.slate_orb_top,
-        orbBottomColorRes = R.color.slate_orb_bottom
-    );
+    BLUE("blue", "Blue", R.style.Theme_ColorOSDisplayTuner_Blue, R.color.blue_primary),
+    MONET("monet", "Wallpaper (Monet)", R.style.Theme_ColorOSDisplayTuner_Blue, R.color.blue_primary),
+    AQUA("aqua", "Aqua", R.style.Theme_ColorOSDisplayTuner_Aqua, R.color.aqua_primary),
+    EMERALD("emerald", "Emerald", R.style.Theme_ColorOSDisplayTuner_Emerald, R.color.emerald_primary),
+    AMBER("amber", "Amber", R.style.Theme_ColorOSDisplayTuner_Amber, R.color.amber_primary),
+    VIOLET("violet", "Violet", R.style.Theme_ColorOSDisplayTuner_Violet, R.color.violet_primary),
+    SLATE("slate", "Slate", R.style.Theme_ColorOSDisplayTuner_Slate, R.color.slate_primary);
 
     companion object {
         fun fromId(id: String?): AppPalette =
-            entries.firstOrNull { it.id == id } ?: AQUA
+            entries.firstOrNull { it.id == id } ?: BLUE
     }
 }
 
 enum class NightAppearance(val id: String, val label: String, val mode: Int) {
-    SYSTEM("system", "System", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM),
+    SYSTEM("system", "Auto", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM),
     LIGHT("light", "Light", AppCompatDelegate.MODE_NIGHT_NO),
-    DARK("dark", "Dark", AppCompatDelegate.MODE_NIGHT_YES);
+    DARK("dark", "Dark", AppCompatDelegate.MODE_NIGHT_YES),
+    BLACK("black", "Pitch Black", AppCompatDelegate.MODE_NIGHT_YES);
 
     companion object {
         fun fromId(id: String?): NightAppearance =
@@ -87,7 +45,7 @@ object ThemePaletteManager {
 
     fun getSelectedPalette(context: Context): AppPalette {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_PALETTE, AppPalette.AQUA.id)
+            .getString(KEY_PALETTE, AppPalette.BLUE.id)
         return AppPalette.fromId(raw)
     }
 
@@ -111,6 +69,7 @@ object ThemePaletteManager {
             .apply()
     }
 
+    /** Must run before super.onCreate(). */
     fun applyThemeBeforeSuper(activity: Activity) {
         val appearance = getSelectedAppearance(activity)
         AppCompatDelegate.setDefaultNightMode(appearance.mode)
@@ -120,59 +79,9 @@ object ThemePaletteManager {
         if (palette == AppPalette.MONET && DynamicColors.isDynamicColorAvailable()) {
             DynamicColors.applyToActivityIfAvailable(activity)
         }
-    }
-
-    fun applyLiquidGlassBackdrop(
-        activity: Activity,
-        backdropLayer: View,
-        orbTop: View,
-        orbBottom: View
-    ) {
-        val palette = getSelectedPalette(activity)
-        val topColor = if (palette == AppPalette.MONET && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            resolveAttrColor(activity, com.google.android.material.R.attr.colorPrimaryContainer)
-        } else {
-            ContextCompat.getColor(activity, palette.orbTopColorRes)
+        // Pitch Black goes last so it wins over Monet's surface colours too.
+        if (appearance == NightAppearance.BLACK) {
+            activity.theme.applyStyle(R.style.ThemeOverlay_ColorOSDisplayTuner_PitchBlack, true)
         }
-        val bottomColor = if (palette == AppPalette.MONET && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            resolveAttrColor(activity, com.google.android.material.R.attr.colorTertiaryContainer)
-        } else {
-            ContextCompat.getColor(activity, palette.orbBottomColorRes)
-        }
-
-        orbTop.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(topColor, 0x00000000)
-        ).apply {
-            shape = GradientDrawable.OVAL
-        }
-
-        orbBottom.background = GradientDrawable(
-            GradientDrawable.Orientation.BR_TL,
-            intArrayOf(bottomColor, 0x00000000)
-        ).apply {
-            shape = GradientDrawable.OVAL
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            backdropLayer.setRenderEffect(
-                RenderEffect.createBlurEffect(96f, 96f, Shader.TileMode.CLAMP)
-            )
-        }
-    }
-
-    fun applyDialogGlassBlur(dialog: Dialog) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val win = dialog.window ?: return
-            win.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            win.setBackgroundBlurRadius(48)
-        }
-    }
-
-    private fun resolveAttrColor(context: Context, attr: Int): Int {
-        val ta = context.obtainStyledAttributes(intArrayOf(attr))
-        val color = ta.getColor(0, ContextCompat.getColor(context, R.color.aqua_orb_top))
-        ta.recycle()
-        return color
     }
 }

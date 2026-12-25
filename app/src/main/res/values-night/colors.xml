@@ -1,25 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Liquid Glass Dark Surface Tokens -->
-    <color name="backdrop_base">#090D16</color>
-    <color name="glass_surface">#9E151C2B</color>
-    <color name="glass_stroke">#30FFFFFF</color>
-    <color name="glass_pill_bg">#8C172031</color>
-    <color name="glass_inner_surface">#751F2A3D</color>
-    <color name="glass_tab_indicator">#2EFFFFFF</color>
+    <color name="seed_on_primary">#000000</color>
+    <color name="seed_on_primary_container">#E8E8EC</color>
 
-    <color name="aqua_orb_top">#660EA5E9</color>
-    <color name="aqua_orb_bottom">#5514B8A6</color>
+    <color name="status_warn">#FF6B6B</color>
 
-    <color name="emerald_orb_top">#6610B981</color>
-    <color name="emerald_orb_bottom">#5506B6D4</color>
+    <!-- Flat surface tokens (dark) -->
+    <color name="app_bg">#121212</color>
+    <color name="app_on_bg">#EDEDEF</color>
+    <color name="app_on_bg_variant">#9A9AA2</color>
+    <color name="app_divider">#26262A</color>
+    <color name="app_outline">#3A3A40</color>
+    <color name="app_container">#1C1C1F</color>
+    <color name="app_container_high">#232327</color>
 
-    <color name="amber_orb_top">#66F59E0B</color>
-    <color name="amber_orb_bottom">#55E11D48</color>
-
-    <color name="violet_orb_top">#667C3AED</color>
-    <color name="violet_orb_bottom">#55DB2777</color>
-
-    <color name="slate_orb_top">#55475569</color>
-    <color name="slate_orb_bottom">#44334155</color>
+    <!-- Accent palettes (lighter for dark backgrounds) -->
+    <color name="blue_primary">#8FA8FF</color>
+    <color name="blue_container">#1C2747</color>
+    <color name="aqua_primary">#56C4F5</color>
+    <color name="aqua_container">#0C3044</color>
+    <color name="emerald_primary">#4FD8C4</color>
+    <color name="emerald_container">#0B3A33</color>
+    <color name="amber_primary">#FBBF24</color>
+    <color name="amber_container">#3D2A08</color>
+    <color name="violet_primary">#B39DFB</color>
+    <color name="violet_container">#2A1E4A</color>
+    <color name="slate_primary">#CBD5E1</color>
+    <color name="slate_container">#26303D</color>
 </resources>

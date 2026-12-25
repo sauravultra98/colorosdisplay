@@ -42,13 +42,14 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
-import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputEditText
 import rikka.shizuku.Shizuku
 import java.io.File
@@ -60,10 +61,18 @@ import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var tabLayout: TabLayout
+    private lateinit var bottomNav: BottomNavigationView
     private lateinit var scrollView: NestedScrollView
-    private lateinit var tabWithoutShizuku: LinearLayout
-    private lateinit var tabWithShizuku: LinearLayout
+    private lateinit var tvPageTitle: TextView
+    private lateinit var tabPanes: Map<Int, Pair<View, String>>
+    private lateinit var toggleOverlayKind: MaterialButtonToggleGroup
+    private lateinit var groupDock: View
+    private lateinit var groupStatusBar: View
+    private lateinit var toggleAppearance: MaterialButtonToggleGroup
+    private lateinit var rowWriteSettings: View
+    private lateinit var tvStatDpi: TextView
+    private lateinit var tvStatFontScale: TextView
+    private lateinit var tvStatFontWeight: TextView
     private lateinit var btnMasterReset: MaterialButton
 
     private lateinit var tvHeaderVersion: TextView
@@ -259,17 +268,11 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         AppLogger.log(this, "APP", "MainActivity onCreate v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
 
-        ThemePaletteManager.applyLiquidGlassBackdrop(
-            this,
-            findViewById(R.id.backdropLayer),
-            findViewById(R.id.orbTop),
-            findViewById(R.id.orbBottom)
-        )
-
         setupInsets()
         bindViews()
         setupPresets()
         setupListeners()
+        selectTab(savedInstanceState?.getInt(STATE_TAB) ?: R.id.navDisplay)
 
         Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
         Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
@@ -278,6 +281,28 @@ class MainActivity : AppCompatActivity() {
         syncUiFromSystem()
         renderProfiles()
         checkOtaSilently()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_TAB, bottomNav.selectedItemId)
+    }
+
+    private fun selectTab(itemId: Int) {
+        val target = if (tabPanes.containsKey(itemId)) itemId else R.id.navDisplay
+        if (bottomNav.selectedItemId != target) {
+            bottomNav.selectedItemId = target // triggers the listener, which calls showTab
+        } else {
+            showTab(target)
+        }
+    }
+
+    private fun showTab(itemId: Int) {
+        tabPanes.forEach { (id, pane) ->
+            pane.first.visibility = if (id == itemId) View.VISIBLE else View.GONE
+        }
+        tvPageTitle.text = tabPanes[itemId]?.second ?: ""
+        scrollView.scrollTo(0, 0)
     }
 
     override fun onResume() {
@@ -301,8 +326,12 @@ class MainActivity : AppCompatActivity() {
         val contentContainer = findViewById<LinearLayout>(R.id.contentContainer)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootContainer)) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            headerBar.updatePadding(top = bars.top + dpToPx(10))
-            contentContainer.updatePadding(bottom = bars.bottom + dpToPx(24))
+            headerBar.updatePadding(
+                left = bars.left + dpToPx(20),
+                top = bars.top + dpToPx(12),
+                right = bars.right + dpToPx(12)
+            )
+            contentContainer.updatePadding(left = bars.left, right = bars.right)
             insets
         }
     }
@@ -315,14 +344,28 @@ class MainActivity : AppCompatActivity() {
         btnCheckOtaCard = findViewById(R.id.btnCheckOtaCard)
         btnViewChangelog = findViewById(R.id.btnViewChangelog)
 
-        tvHeaderVersion.text = "v${BuildConfig.VERSION_NAME} • ColorOS 17 Non-Root"
-        tvOtaStatus.text = "Installed: v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})"
+        tvHeaderVersion.text = "ColorOS Tuner · v${BuildConfig.VERSION_NAME}"
+        tvOtaStatus.text = "Installed v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})"
 
-        tabLayout = findViewById(R.id.tabLayout)
+        bottomNav = findViewById(R.id.bottomNav)
         scrollView = findViewById(R.id.scrollView)
-        tabWithoutShizuku = findViewById(R.id.tabWithoutShizuku)
-        tabWithShizuku = findViewById(R.id.tabWithShizuku)
+        tvPageTitle = findViewById(R.id.tvPageTitle)
+        tabPanes = mapOf(
+            R.id.navDisplay to (findViewById<View>(R.id.tabDisplay) to "Display"),
+            R.id.navOverlays to (findViewById<View>(R.id.tabOverlays) to "Overlays"),
+            R.id.navTools to (findViewById<View>(R.id.tabTools) to "Tools"),
+            R.id.navMore to (findViewById<View>(R.id.tabMore) to "More")
+        )
+        toggleOverlayKind = findViewById(R.id.toggleOverlayKind)
+        groupDock = findViewById(R.id.groupDock)
+        groupStatusBar = findViewById(R.id.groupStatusBar)
+        toggleAppearance = findViewById(R.id.toggleAppearance)
+        rowWriteSettings = findViewById(R.id.rowWriteSettings)
+        tvStatDpi = findViewById(R.id.tvStatDpi)
+        tvStatFontScale = findViewById(R.id.tvStatFontScale)
+        tvStatFontWeight = findViewById(R.id.tvStatFontWeight)
         btnMasterReset = findViewById(R.id.btnMasterReset)
+        btnThemePalette.text = "Accent colour · ${ThemePaletteManager.getSelectedPalette(this).label}"
 
         tvSnapshot = findViewById(R.id.tvSnapshot)
         tvPermWriteSettings = findViewById(R.id.tvPermWriteSettings)
@@ -500,7 +543,7 @@ class MainActivity : AppCompatActivity() {
                     sliderAnimScale.value = pct.toFloat()
                     tvAnimScaleStatus.text = String.format(
                         Locale.US,
-                        "Target Speed: %.2fx (tap Apply Speed)",
+                        "Target %.2f× · tap Apply",
                         pct / 100f
                     )
                 }
@@ -514,17 +557,36 @@ class MainActivity : AppCompatActivity() {
         btnCheckOtaCard.setOnClickListener { checkOtaInteractive() }
         btnViewChangelog.setOnClickListener { showLatestChangelogDialog() }
 
-        tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: TabLayout.Tab) {
-                val showShizuku = tab.position == 1
-                tabWithoutShizuku.visibility = if (showShizuku) View.GONE else View.VISIBLE
-                tabWithShizuku.visibility = if (showShizuku) View.VISIBLE else View.GONE
-                scrollView.smoothScrollTo(0, 0)
-            }
+        bottomNav.setOnItemSelectedListener { item ->
+            showTab(item.itemId)
+            true
+        }
+        bottomNav.setOnItemReselectedListener { scrollView.smoothScrollTo(0, 0) }
 
-            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
-            override fun onTabReselected(tab: TabLayout.Tab) = Unit
-        })
+        toggleOverlayKind.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val showDock = checkedId == R.id.btnSegDock
+            groupDock.visibility = if (showDock) View.VISIBLE else View.GONE
+            groupStatusBar.visibility = if (showDock) View.GONE else View.VISIBLE
+        }
+
+        val appearanceButtons = mapOf(
+            NightAppearance.SYSTEM to R.id.btnAppearanceSystem,
+            NightAppearance.LIGHT to R.id.btnAppearanceLight,
+            NightAppearance.DARK to R.id.btnAppearanceDark,
+            NightAppearance.BLACK to R.id.btnAppearanceBlack
+        )
+        val currentAppearance = ThemePaletteManager.getSelectedAppearance(this)
+        appearanceButtons[currentAppearance]?.let { toggleAppearance.check(it) }
+        toggleAppearance.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val picked = appearanceButtons.entries.firstOrNull { it.value == checkedId }?.key
+                ?: return@addOnButtonCheckedListener
+            if (picked == ThemePaletteManager.getSelectedAppearance(this)) return@addOnButtonCheckedListener
+            ThemePaletteManager.setSelectedAppearance(this, picked)
+            // applyThemeBeforeSuper() applies the night mode + Pitch Black overlay on recreate.
+            recreate()
+        }
 
         btnMasterReset.setOnClickListener {
             confirmMasterReset()
@@ -736,7 +798,7 @@ class MainActivity : AppCompatActivity() {
         }
         sliderStatusBarOpacity.addOnChangeListener { _, value, fromUser ->
             val pct = value.roundToInt()
-            tvStatusBarOpacity.text = "Scrim Opacity: $pct%"
+            tvStatusBarOpacity.text = "$pct%"
             if (fromUser && !suppressStatusBarEvents) {
                 val cur = StatusBarOverlayPrefs.load(this)
                 StatusBarOverlayPrefs.save(this, cur.copy(opacityPercent = pct))
@@ -744,7 +806,7 @@ class MainActivity : AppCompatActivity() {
         }
         sliderStatusBarBlur.addOnChangeListener { _, value, fromUser ->
             val blur = value.roundToInt()
-            tvStatusBarBlur.text = "Glass Blur Behind: $blur px (Android 12+)"
+            tvStatusBarBlur.text = "$blur px"
             if (fromUser && !suppressStatusBarEvents) {
                 val cur = StatusBarOverlayPrefs.load(this)
                 StatusBarOverlayPrefs.save(this, cur.copy(blurRadius = blur))
@@ -753,7 +815,7 @@ class MainActivity : AppCompatActivity() {
         sliderStatusBarHeightOffset.addOnChangeListener { _, value, fromUser ->
             val offset = value.roundToInt()
             val sign = if (offset > 0) "+" else ""
-            tvStatusBarHeightOffset.text = "Height Offset: ${sign}${offset} dp"
+            tvStatusBarHeightOffset.text = "${sign}${offset} dp"
             if (fromUser && !suppressStatusBarEvents) {
                 val cur = StatusBarOverlayPrefs.load(this)
                 StatusBarOverlayPrefs.save(this, cur.copy(heightOffsetDp = offset))
@@ -761,7 +823,7 @@ class MainActivity : AppCompatActivity() {
         }
         sliderStatusBarCornerRadius.addOnChangeListener { _, value, fromUser ->
             val radius = value.roundToInt()
-            tvStatusBarCornerRadius.text = "Bottom Corner Radius: $radius dp"
+            tvStatusBarCornerRadius.text = "$radius dp"
             if (fromUser && !suppressStatusBarEvents) {
                 val cur = StatusBarOverlayPrefs.load(this)
                 StatusBarOverlayPrefs.save(this, cur.copy(bottomCornerRadiusDp = radius))
@@ -790,9 +852,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnOpenRadioInfoNoShizuku).setOnClickListener {
             if (!NetworkModeHelper.openRadioInfoWithoutShizuku(this)) {
                 if (NetworkModeHelper.openDialer4636(this)) {
-                    toast("ColorOS blocks direct RadioInfo; press call or use With Shizuku tab.")
+                    toast("ColorOS blocks direct RadioInfo; press call, or use Network mode in Tools with Shizuku.")
                 } else {
-                    toast("Use the 'With Shizuku' tab for 1-tap 3G/4G/5G switching.")
+                    toast("Use Network mode in Tools (needs Shizuku) for 1-tap 3G/4G/5G switching.")
                 }
             }
         }
@@ -817,7 +879,6 @@ class MainActivity : AppCompatActivity() {
                     .setNegativeButton("Cancel", null)
                     .create()
                 warnDialog.show()
-                ThemePaletteManager.applyDialogGlassBlur(warnDialog)
             } else {
                 applyNetworkModeNow(slot, mode)
             }
@@ -867,33 +928,33 @@ class MainActivity : AppCompatActivity() {
         }
         sliderDockOpacity.addOnChangeListener { _, value, fromUser ->
             val pct = value.roundToInt()
-            tvDockOpacity.text = "Dock Tint Opacity: $pct%"
+            tvDockOpacity.text = "$pct%"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(opacityPercent = pct) }
         }
         sliderDockBlur.addOnChangeListener { _, value, fromUser ->
             val blur = value.roundToInt()
-            tvDockBlur.text = "Liquid Glass Blur Strength: $blur px (Android 12+)"
+            tvDockBlur.text = "$blur px"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(blurRadius = blur) }
         }
         sliderDockHeight.addOnChangeListener { _, value, fromUser ->
             val h = value.roundToInt()
-            tvDockHeight.text = "Dock Pill Height: $h dp"
+            tvDockHeight.text = "$h dp"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(heightDp = h) }
         }
         sliderDockBottomOffset.addOnChangeListener { _, value, fromUser ->
             val off = value.roundToInt()
             val sign = if (off > 0) "+" else ""
-            tvDockBottomOffset.text = "Bottom Offset (-250 to +250 dp): ${sign}${off} dp"
+            tvDockBottomOffset.text = "${sign}${off} dp"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(bottomOffsetDp = off) }
         }
         sliderDockMargin.addOnChangeListener { _, value, fromUser ->
             val margin = value.roundToInt()
-            tvDockMargin.text = "Side Margin (-40 to +250 dp): $margin dp"
+            tvDockMargin.text = "$margin dp"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(horizontalMarginDp = margin) }
         }
         sliderDockCornerRadius.addOnChangeListener { _, value, fromUser ->
             val radius = value.roundToInt()
-            tvDockCornerRadius.text = "Corner Radius: $radius dp"
+            tvDockCornerRadius.text = "$radius dp"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(cornerRadiusDp = radius) }
         }
         switchDockBorder.setOnCheckedChangeListener { _, isChecked ->
@@ -959,7 +1020,7 @@ class MainActivity : AppCompatActivity() {
             if (fromUser) {
                 tvAnimScaleStatus.text = String.format(
                     Locale.US,
-                    "Target Speed: %.2fx (tap Apply Speed)",
+                    "Target %.2f× · tap Apply",
                     value.roundToInt() / 100f
                 )
             }
@@ -1016,74 +1077,33 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showThemePaletteDialog() {
-        val currentPalette = ThemePaletteManager.getSelectedPalette(this)
-        val currentAppearance = ThemePaletteManager.getSelectedAppearance(this)
-
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dpToPx(22), dpToPx(12), dpToPx(22), dpToPx(8))
-        }
-
-        val appearanceLabel = TextView(this).apply {
-            text = "Appearance Mode"
-            setPadding(0, 0, 0, dpToPx(6))
-        }
-        container.addView(appearanceLabel)
-
-        val appearanceChips = ChipGroup(this).apply { isSingleSelection = true }
-        var selectedAppearance = currentAppearance
-        NightAppearance.entries.forEach { mode ->
-            val chip = Chip(this).apply {
-                text = mode.label
-                isCheckable = true
-                isChecked = mode == currentAppearance
-                setOnClickListener { selectedAppearance = mode }
-            }
-            appearanceChips.addView(chip)
-        }
-        container.addView(appearanceChips)
-
-        val paletteLabel = TextView(this).apply {
-            text = "Theme Palette"
-            setPadding(0, dpToPx(14), 0, dpToPx(6))
-        }
-        container.addView(paletteLabel)
-
-        val paletteGroup = RadioGroup(this)
-        var selectedPalette = currentPalette
-        val availablePalettes = AppPalette.entries.filter {
+        val current = ThemePaletteManager.getSelectedPalette(this)
+        val palettes = AppPalette.entries.filter {
             it != AppPalette.MONET || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         }
-        availablePalettes.forEach { palette ->
-            val rb = RadioButton(this).apply {
-                id = View.generateViewId()
-                text = palette.label
-                isChecked = palette == currentPalette
-                setOnClickListener { selectedPalette = palette }
-            }
-            paletteGroup.addView(rb)
-        }
-        container.addView(paletteGroup)
-
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle("Theme & Liquid Glass Palette")
-            .setView(ScrollView(this).apply { addView(container) })
-            .setPositiveButton("Apply") { _, _ ->
-                ThemePaletteManager.setSelectedAppearance(this, selectedAppearance)
-                ThemePaletteManager.setSelectedPalette(this, selectedPalette)
-                recreate()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Accent colour")
+            .setSingleChoiceItems(
+                palettes.map { it.label }.toTypedArray(),
+                palettes.indexOf(current).coerceAtLeast(0)
+            ) { dialog, which ->
+                dialog.dismiss()
+                val picked = palettes[which]
+                if (picked != current) {
+                    ThemePaletteManager.setSelectedPalette(this, picked)
+                    recreate()
+                }
             }
             .setNegativeButton("Cancel", null)
-            .create()
-        dialog.show()
-        ThemePaletteManager.applyDialogGlassBlur(dialog)
+            .show()
     }
 
     private fun checkOtaSilently() {
         OtaUpdateManager.checkForUpdate { result ->
             result.onSuccess { info ->
                 if (info != null) {
-                    btnCheckUpdate.text = "v${info.versionName}!"
+                    btnCheckUpdate.text = "Update v${info.versionName}"
+                    btnCheckUpdate.visibility = View.VISIBLE
                     tvOtaStatus.text =
                         "Update available: v${info.versionName} (Installed: v${BuildConfig.VERSION_NAME})"
                 }
@@ -1100,7 +1120,8 @@ class MainActivity : AppCompatActivity() {
                         "Up to date: v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})"
                     toast("You are on the latest version (v${BuildConfig.VERSION_NAME}).")
                 } else {
-                    btnCheckUpdate.text = "v${info.versionName}!"
+                    btnCheckUpdate.text = "Update v${info.versionName}"
+                    btnCheckUpdate.visibility = View.VISIBLE
                     tvOtaStatus.text =
                         "Update available: v${info.versionName} (Installed: v${BuildConfig.VERSION_NAME})"
                     showOtaUpdateDialog(info)
@@ -1130,7 +1151,6 @@ class MainActivity : AppCompatActivity() {
                 }
                 val dialog = builder.create()
                 dialog.show()
-                ThemePaletteManager.applyDialogGlassBlur(dialog)
             }.onFailure { err ->
                 tvOtaStatus.text = "Installed: v${BuildConfig.VERSION_NAME}"
                 toast("Could not load changelog: ${err.message}")
@@ -1152,7 +1172,6 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Later", null)
             .create()
         dialog.show()
-        ThemePaletteManager.applyDialogGlassBlur(dialog)
     }
 
     private fun startOtaDownload(info: OtaReleaseInfo) {
@@ -1178,7 +1197,6 @@ class MainActivity : AppCompatActivity() {
             .setCancelable(false)
             .create()
         progressDialog.show()
-        ThemePaletteManager.applyDialogGlassBlur(progressDialog)
 
         OtaUpdateManager.downloadApk(
             context = this,
@@ -1228,7 +1246,6 @@ class MainActivity : AppCompatActivity() {
                 .setNegativeButton("Cancel", null)
                 .create()
             dialog.show()
-            ThemePaletteManager.applyDialogGlassBlur(dialog)
         } else {
             launchPackageInstallerWithPermissionCheck(apkFile)
         }
@@ -1246,7 +1263,6 @@ class MainActivity : AppCompatActivity() {
                 .setNegativeButton("Cancel", null)
                 .create()
             dialog.show()
-            ThemePaletteManager.applyDialogGlassBlur(dialog)
             return
         }
         OtaUpdateManager.installViaPackageInstallerSession(this, apkFile) { msg ->
@@ -1290,28 +1306,28 @@ class MainActivity : AppCompatActivity() {
 
             val snappedOpacity = ((cfg.opacityPercent / 2f).roundToInt() * 2).coerceIn(0, 90)
             sliderDockOpacity.value = snappedOpacity.toFloat()
-            tvDockOpacity.text = "Dock Tint Opacity: $snappedOpacity%"
+            tvDockOpacity.text = "$snappedOpacity%"
 
             val snappedBlur = ((cfg.blurRadius / 2f).roundToInt() * 2).coerceIn(0, 150)
             sliderDockBlur.value = snappedBlur.toFloat()
-            tvDockBlur.text = "Liquid Glass Blur Strength: $snappedBlur px (Android 12+)"
+            tvDockBlur.text = "$snappedBlur px"
 
             val snappedHeight = ((cfg.heightDp / 2f).roundToInt() * 2).coerceIn(20, 250)
             sliderDockHeight.value = snappedHeight.toFloat()
-            tvDockHeight.text = "Dock Pill Height: $snappedHeight dp"
+            tvDockHeight.text = "$snappedHeight dp"
 
             val snappedOffset = ((cfg.bottomOffsetDp / 2f).roundToInt() * 2).coerceIn(-250, 250)
             sliderDockBottomOffset.value = snappedOffset.toFloat()
             val sign = if (snappedOffset > 0) "+" else ""
-            tvDockBottomOffset.text = "Bottom Offset (-250 to +250 dp): ${sign}${snappedOffset} dp"
+            tvDockBottomOffset.text = "${sign}${snappedOffset} dp"
 
             val snappedMargin = ((cfg.horizontalMarginDp / 2f).roundToInt() * 2).coerceIn(-40, 250)
             sliderDockMargin.value = snappedMargin.toFloat()
-            tvDockMargin.text = "Side Margin (-40 to +250 dp): $snappedMargin dp"
+            tvDockMargin.text = "$snappedMargin dp"
 
             val snappedCorner = ((cfg.cornerRadiusDp / 2f).roundToInt() * 2).coerceIn(0, 100)
             sliderDockCornerRadius.value = snappedCorner.toFloat()
-            tvDockCornerRadius.text = "Corner Radius: $snappedCorner dp"
+            tvDockCornerRadius.text = "$snappedCorner dp"
 
             switchDockBorder.isChecked = cfg.glassBorder
             switchDockHomeOnly.isChecked = cfg.homeScreenOnly
@@ -1345,7 +1361,7 @@ class MainActivity : AppCompatActivity() {
         sliderAnimScale.value = pct.toFloat()
         tvAnimScaleStatus.text = String.format(
             Locale.US,
-            "Win: %.2fx | Trans: %.2fx | Anim: %.2fx",
+            "Window %.2f× · Transition %.2f× · Animator %.2f×",
             anim.windowScale,
             anim.transitionScale,
             anim.animatorScale
@@ -1359,20 +1375,20 @@ class MainActivity : AppCompatActivity() {
             switchStatusBarEnabled.isChecked = cfg.enabled
             val snappedOpacity = ((cfg.opacityPercent / 2f).roundToInt() * 2).coerceIn(0, 90)
             sliderStatusBarOpacity.value = snappedOpacity.toFloat()
-            tvStatusBarOpacity.text = "Scrim Opacity: $snappedOpacity%"
+            tvStatusBarOpacity.text = "$snappedOpacity%"
 
             val snappedBlur = ((cfg.blurRadius / 2f).roundToInt() * 2).coerceIn(0, 150)
             sliderStatusBarBlur.value = snappedBlur.toFloat()
-            tvStatusBarBlur.text = "Glass Blur Behind: $snappedBlur px (Android 12+)"
+            tvStatusBarBlur.text = "$snappedBlur px"
 
             val offset = ((cfg.heightOffsetDp / 2f).roundToInt() * 2).coerceIn(-24, 250)
             sliderStatusBarHeightOffset.value = offset.toFloat()
             val sign = if (offset > 0) "+" else ""
-            tvStatusBarHeightOffset.text = "Height Offset: ${sign}${offset} dp"
+            tvStatusBarHeightOffset.text = "${sign}${offset} dp"
 
             val snappedCorner = ((cfg.bottomCornerRadiusDp / 2f).roundToInt() * 2).coerceIn(0, 48)
             sliderStatusBarCornerRadius.value = snappedCorner.toFloat()
-            tvStatusBarCornerRadius.text = "Bottom Corner Radius: $snappedCorner dp"
+            tvStatusBarCornerRadius.text = "$snappedCorner dp"
 
             switchStatusBarDivider.isChecked = cfg.bottomDivider
             switchStatusBarAutoHide.isChecked = cfg.autoHideFullscreen || cfg.autoHideLandscape
@@ -1393,18 +1409,12 @@ class MainActivity : AppCompatActivity() {
         val snap = DisplayTunerHelper.readSnapshot(this)
         lastSnapshot = snap
 
-        tvSnapshot.text = buildString {
-            appendLine("Resolution : ${snap.widthPx} x ${snap.heightPx} px")
-            appendLine("Current DPI: ${snap.currentDpi} dpi (sw${snap.smallestWidthDp}dp)")
-            appendLine("Font Scale : ${String.format(Locale.US, "%.2fx", snap.fontScale)}")
-            append("Font Weight: ${snap.fontWeightAdjustment}")
-        }
+        tvStatDpi.text = "${snap.currentDpi}"
+        tvStatFontScale.text = String.format(Locale.US, "%.2f×", snap.fontScale)
+        tvStatFontWeight.text = "${if (snap.fontWeightAdjustment > 0) "+" else ""}${snap.fontWeightAdjustment}"
+        tvSnapshot.text = "${snap.widthPx} × ${snap.heightPx} px · sw${snap.smallestWidthDp}dp"
 
-        tvPermWriteSettings.text = if (snap.canWriteSettings) {
-            "• Modify system settings (Font Size): GRANTED"
-        } else {
-            "• Modify system settings (Font Size): NOT GRANTED"
-        }
+        rowWriteSettings.visibility = if (snap.canWriteSettings) View.GONE else View.VISIBLE
 
         val accEnabled = StatusBarOverlayPrefs.isAccessibilityEnabled(this)
         val sbEnabled = StatusBarOverlayPrefs.load(this).enabled
@@ -1538,12 +1548,12 @@ class MainActivity : AppCompatActivity() {
         }
         val snap = lastSnapshot ?: DisplayTunerHelper.readSnapshot(this)
         val sw = DisplayTunerHelper.calculateSmallestWidthDp(snap.widthPx, snap.heightPx, clamped)
-        tvDpiValue.text = "Target: $clamped DPI (sw${sw}dp)"
+        tvDpiValue.text = "Target $clamped dpi · sw${sw}dp"
     }
 
     private fun updateFontScaleLabel(percent: Int) {
         val scale = percent / 100f
-        tvFontScaleValue.text = String.format(Locale.US, "Scale: %.2fx (%d%%)", scale, percent)
+        tvFontScaleValue.text = String.format(Locale.US, "%.2f×", scale)
         tvFontPreviewSample.textSize = 16f * scale
     }
 
@@ -1557,7 +1567,7 @@ class MainActivity : AppCompatActivity() {
             weight < 350 -> "Bold"
             else -> "Heavy"
         }
-        tvFontWeightValue.text = "Weight adjustment: $weight ($tag)"
+        tvFontWeightValue.text = "${if (weight > 0) "+" else ""}$weight · $tag"
         applyPreviewVariation(weight)
     }
 
@@ -1637,7 +1647,6 @@ class MainActivity : AppCompatActivity() {
             .create()
 
         dialog.show()
-        ThemePaletteManager.applyDialogGlassBlur(dialog)
         timer = object : CountDownTimer(15_000L, 1_000L) {
             override fun onTick(millisUntilFinished: Long) {
                 val secs = (millisUntilFinished / 1000L) + 1L
@@ -1694,7 +1703,6 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Cancel", null)
             .create()
         dialog.show()
-        ThemePaletteManager.applyDialogGlassBlur(dialog)
     }
 
     private fun renderProfiles() {
@@ -1742,7 +1750,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun resetPreviewFont() {
         previewFontFile = null
-        tvFontPreviewName.text = "Preview font: System Default"
+        tvFontPreviewName.text = "System default font"
         tvFontPreviewSample.typeface = Typeface.DEFAULT
     }
 
@@ -1757,7 +1765,7 @@ class MainActivity : AppCompatActivity() {
         dockPreviewStage.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             intArrayOf(Color.rgb(22, 38, 58), Color.rgb(86, 62, 94), Color.rgb(35, 66, 78))
-        )
+        ).apply { cornerRadius = dpToPx(16).toFloat() }
         dockPreviewPill.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             colors
@@ -1825,12 +1833,10 @@ class MainActivity : AppCompatActivity() {
                     .setPositiveButton("OK", null)
                     .create()
                 resultDialog.show()
-                ThemePaletteManager.applyDialogGlassBlur(resultDialog)
             }
             .setNegativeButton("Cancel", null)
             .create()
         dialog.show()
-        ThemePaletteManager.applyDialogGlassBlur(dialog)
     }
 
     private fun inspectColorOsSettings() {
@@ -1902,7 +1908,6 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Close", null)
             .create()
         dialog.show()
-        ThemePaletteManager.applyDialogGlassBlur(dialog)
     }
 
     private fun saveLogsToUri(uri: Uri) {
@@ -1946,5 +1951,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val REQ_SHIZUKU_PERMISSION = 1001
+        private const val STATE_TAB = "state_selected_tab"
     }
 }

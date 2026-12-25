@@ -1,14 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.ColorOSDisplayTuner" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/aqua_primary</item>
+        <item name="colorPrimary">@color/blue_primary</item>
         <item name="colorOnPrimary">@color/seed_on_primary</item>
-        <item name="colorPrimaryContainer">@color/aqua_container</item>
+        <item name="colorPrimaryContainer">@color/blue_container</item>
         <item name="colorOnPrimaryContainer">@color/seed_on_primary_container</item>
-        <item name="android:windowBackground">@color/backdrop_base</item>
+        <item name="colorSecondaryContainer">?attr/colorPrimaryContainer</item>
+        <item name="colorOnSecondaryContainer">@color/seed_on_primary_container</item>
+
+        <item name="android:colorBackground">@color/app_bg</item>
+        <item name="android:windowBackground">@color/app_bg</item>
+        <item name="colorSurface">@color/app_bg</item>
+        <item name="colorOnSurface">@color/app_on_bg</item>
+        <item name="colorOnBackground">@color/app_on_bg</item>
+        <item name="colorOnSurfaceVariant">@color/app_on_bg_variant</item>
+        <item name="colorOutline">@color/app_outline</item>
+        <item name="colorOutlineVariant">@color/app_divider</item>
+        <item name="colorSurfaceContainerLowest">@color/app_bg</item>
+        <item name="colorSurfaceContainerLow">@color/app_container</item>
+        <item name="colorSurfaceContainer">@color/app_container</item>
+        <item name="colorSurfaceContainerHigh">@color/app_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/app_container</item>
+
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+
+    <style name="Theme.ColorOSDisplayTuner.Blue" parent="Theme.ColorOSDisplayTuner" />
 
     <style name="Theme.ColorOSDisplayTuner.Aqua" parent="Theme.ColorOSDisplayTuner">
         <item name="colorPrimary">@color/aqua_primary</item>
@@ -33,5 +51,19 @@
     <style name="Theme.ColorOSDisplayTuner.Slate" parent="Theme.ColorOSDisplayTuner">
         <item name="colorPrimary">@color/slate_primary</item>
         <item name="colorPrimaryContainer">@color/slate_container</item>
+    </style>
+
+    <!-- Applied on top of any palette when "Pitch Black" appearance is selected (night mode forced on). -->
+    <style name="ThemeOverlay.ColorOSDisplayTuner.PitchBlack" parent="">
+        <item name="android:colorBackground">@color/black_bg</item>
+        <item name="android:windowBackground">@color/black_bg</item>
+        <item name="colorSurface">@color/black_bg</item>
+        <item name="colorOutline">@color/black_outline</item>
+        <item name="colorOutlineVariant">@color/black_divider</item>
+        <item name="colorSurfaceContainerLowest">@color/black_bg</item>
+        <item name="colorSurfaceContainerLow">@color/black_container</item>
+        <item name="colorSurfaceContainer">@color/black_container</item>
+        <item name="colorSurfaceContainerHigh">@color/black_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/black_container</item>
     </style>
 </resources>

@@ -1,250 +1,213 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/backdrop_base">
+    android:background="?android:attr/colorBackground"
+    android:orientation="vertical">
 
-    <!-- Ambient Liquid Glass Blurred Backdrop Layer -->
-    <FrameLayout
-        android:id="@+id/backdropLayer"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent">
-
-        <View
-            android:id="@+id/orbTop"
-            android:layout_width="340dp"
-            android:layout_height="340dp"
-            android:layout_gravity="top|end"
-            android:layout_marginTop="-60dp"
-            android:layout_marginEnd="-70dp" />
-
-        <View
-            android:id="@+id/orbBottom"
-            android:layout_width="360dp"
-            android:layout_height="360dp"
-            android:layout_gravity="bottom|start"
-            android:layout_marginStart="-90dp"
-            android:layout_marginBottom="-60dp" />
-    </FrameLayout>
-
+    <!-- ============ Header ============ -->
     <LinearLayout
+        android:id="@+id/headerBar"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="8dp">
 
-        <!-- Modern Glass Header -->
         <LinearLayout
-            android:id="@+id/headerBar"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="18dp"
-            android:paddingTop="12dp"
-            android:paddingBottom="10dp">
+            android:layout_weight="1"
+            android:orientation="vertical">
 
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/app_name"
-                    android:textAppearance="?attr/textAppearanceTitleLarge"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvHeaderVersion"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:alpha="0.75"
-                    android:text="@string/subtitle_non_root"
-                    android:textAppearance="?attr/textAppearanceBodySmall" />
-            </LinearLayout>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnThemePalette"
-                style="@style/Widget.Material3.Button.TonalButton"
+            <TextView
+                android:id="@+id/tvPageTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="12dp"
-                android:text="Theme" />
+                android:text="Display"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="28sp"
+                android:textStyle="bold" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnCheckUpdate"
-                style="@style/Widget.Material3.Button.TonalButton"
+            <TextView
+                android:id="@+id/tvHeaderVersion"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:paddingHorizontal="12dp"
-                android:text="OTA" />
+                android:layout_marginTop="2dp"
+                android:text="@string/subtitle_non_root"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- Floating Liquid Glass Pill Tab Switcher -->
-        <FrameLayout
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCheckUpdate"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="Update"
+            android:textAllCaps="false"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:id="@+id/contentContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginBottom="8dp"
-            android:background="@drawable/bg_glass_pill"
-            android:padding="4dp">
+            android:orientation="vertical"
+            android:paddingBottom="28dp">
 
-            <com.google.android.material.tabs.TabLayout
-                android:id="@+id/tabLayout"
-                android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:background="@android:color/transparent"
-                app:tabBackground="@android:color/transparent"
-                app:tabIndicator="@drawable/bg_tab_selected"
-                app:tabIndicatorColor="?attr/colorPrimaryContainer"
-                app:tabIndicatorFullWidth="true"
-                app:tabIndicatorGravity="stretch"
-                app:tabMode="fixed"
-                app:tabRippleColor="@android:color/transparent"
-                app:tabSelectedTextColor="?attr/colorPrimary"
-                app:tabTextColor="?attr/colorOnSurface">
-
-                <com.google.android.material.tabs.TabItem
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Without Shizuku" />
-
-                <com.google.android.material.tabs.TabItem
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="With Shizuku" />
-            </com.google.android.material.tabs.TabLayout>
-        </FrameLayout>
-
-        <androidx.core.widget.NestedScrollView
-            android:id="@+id/scrollView"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:clipToPadding="false">
-
+            <!-- =====================================================
+                 TAB 1 — DISPLAY
+                 ===================================================== -->
             <LinearLayout
-                android:id="@+id/contentContainer"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingHorizontal="16dp"
-                android:paddingTop="6dp"
-                android:paddingBottom="24dp">
+                android:id="@+id/tabDisplay"
+                style="@style/Flat.Pane">
 
-                <!-- Shared Live Status & Master Reset Glass Card -->
+                <!-- Overview -->
                 <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="14dp"
-                    android:background="@drawable/bg_glass_card"
-                    android:orientation="vertical"
-                    android:padding="18dp">
+                    style="@style/Flat.Group"
+                    android:layout_marginTop="8dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Current Display &amp; Master Control"
-                        android:textAppearance="?attr/textAppearanceTitleMedium"
-                        android:textStyle="bold" />
+                        android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:baselineAligned="false"
+                        android:orientation="horizontal"
+                        android:paddingTop="14dp"
+                        android:paddingBottom="10dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:paddingStart="20dp">
+
+                            <TextView
+                                android:id="@+id/tvStatDpi"
+                                style="@style/Flat.StatValue"
+                                android:text="—" />
+
+                            <TextView
+                                style="@style/Flat.Caption"
+                                android:text="DPI" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:paddingStart="20dp">
+
+                            <TextView
+                                android:id="@+id/tvStatFontScale"
+                                style="@style/Flat.StatValue"
+                                android:text="—" />
+
+                            <TextView
+                                style="@style/Flat.Caption"
+                                android:text="Font size" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:paddingStart="20dp">
+
+                            <TextView
+                                android:id="@+id/tvStatFontWeight"
+                                style="@style/Flat.StatValue"
+                                android:text="—" />
+
+                            <TextView
+                                style="@style/Flat.Caption"
+                                android:text="Weight" />
+                        </LinearLayout>
+                    </LinearLayout>
 
                     <TextView
                         android:id="@+id/tvSnapshot"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:background="@drawable/bg_glass_inner"
-                        android:fontFamily="monospace"
-                        android:padding="12dp"
-                        android:text="Loading..."
-                        android:textAppearance="?attr/textAppearanceBodyMedium" />
+                        style="@style/Flat.Caption"
+                        android:paddingStart="20dp"
+                        android:paddingEnd="20dp"
+                        android:paddingTop="10dp"
+                        android:paddingBottom="12dp"
+                        android:text="Loading…" />
+                    </LinearLayout>
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnMasterReset"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:backgroundTint="@color/status_warn"
-                        android:text="Master Reset All Changes"
-                        android:textColor="@color/seed_on_primary" />
-                </LinearLayout>
-
-                <!-- TAB 1: WITHOUT SHIZUKU -->
-                <LinearLayout
-                    android:id="@+id/tabWithoutShizuku"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:visibility="visible">
-
-                    <!-- No-Shizuku Permissions Card -->
                     <LinearLayout
+                        android:id="@+id/rowWriteSettings"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="14dp"
-                        android:background="@drawable/bg_glass_card"
-                        android:orientation="vertical"
-                        android:padding="18dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Works Without Shizuku"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textStyle="bold" />
+                        android:gravity="center_vertical"
+                        android:minHeight="56dp"
+                        android:orientation="horizontal"
+                        android:paddingStart="20dp"
+                        android:paddingEnd="8dp">
 
                         <TextView
                             android:id="@+id/tvPermWriteSettings"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
+                            style="@style/Flat.Label"
+                            android:text="Allow “Modify system settings” to change font size" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnGrantWriteSettings"
-                            style="@style/Widget.Material3.Button.TonalButton"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:text="Allow Font Size (Modify System Settings)" />
+                            style="@style/Flat.Link"
+                            android:text="Allow" />
                     </LinearLayout>
+                </LinearLayout>
 
-                    <!-- Multilevel Font Size Card -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="14dp"
-                        android:background="@drawable/bg_glass_card"
-                        android:orientation="vertical"
-                        android:padding="18dp">
+                <!-- Font size -->
+                <LinearLayout style="@style/Flat.SectionHeader">
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Multilevel Font Size (font_scale)"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textStyle="bold" />
+                    <TextView
+                        style="@style/Flat.SectionTitle"
+                        android:text="Font size" />
+                </LinearLayout>
 
-                        <TextView
-                            android:id="@+id/tvFontScaleValue"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="Scale: 1.00x (100%)"
-                            android:textAppearance="?attr/textAppearanceBodyMedium" />
+                <LinearLayout style="@style/Flat.Group">
+
+                    <LinearLayout style="@style/Flat.Block">
+
+                        <LinearLayout style="@style/Flat.LabelRow">
+
+                            <TextView
+                                android:id="@+id/tvFontScaleValue"
+                                style="@style/Flat.Big"
+                                android:text="1.00×" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnResetFontScale"
+                                style="@style/Flat.Link"
+                                android:text="Reset" />
+                        </LinearLayout>
 
                         <com.google.android.material.slider.Slider
                             android:id="@+id/sliderFontScale"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
+                            style="@style/Flat.Slider"
                             android:stepSize="1"
                             android:value="100"
                             android:valueFrom="70"
@@ -253,868 +216,223 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
                             android:orientation="horizontal">
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnScaleMinus"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
+                                style="@style/Flat.Button.Small"
+                                android:layout_width="56dp"
+                                android:layout_weight="0"
+                                android:layout_marginTop="0dp"
+                                android:text="−" />
+
+                            <HorizontalScrollView
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:text="-0.01x" />
+                                android:layout_marginStart="8dp"
+                                android:layout_marginEnd="8dp"
+                                android:layout_weight="1"
+                                android:overScrollMode="never"
+                                android:scrollbars="none">
+
+                                <com.google.android.material.chip.ChipGroup
+                                    android:id="@+id/chipsFontScale"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    app:singleLine="true" />
+                            </HorizontalScrollView>
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnScalePlus"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
-                                android:text="+0.01x" />
+                                style="@style/Flat.Button.Small"
+                                android:layout_width="56dp"
+                                android:layout_weight="0"
+                                android:layout_marginTop="0dp"
+                                android:text="+" />
                         </LinearLayout>
 
-                        <HorizontalScrollView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:scrollbars="none">
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnApplyFontScale"
+                            style="@style/Flat.Button"
+                            android:text="Apply font size" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Font weight -->
+                <LinearLayout style="@style/Flat.SectionHeader">
+
+                    <TextView
+                        style="@style/Flat.SectionTitle"
+                        android:text="Font weight" />
+
+                    <TextView style="@style/Flat.Badge" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Flat.Group">
+
+                    <LinearLayout style="@style/Flat.Block">
+
+                        <LinearLayout style="@style/Flat.LabelRow">
+
+                            <TextView
+                                android:id="@+id/tvFontWeightValue"
+                                style="@style/Flat.Big"
+                                android:text="0" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnResetFontWeight"
+                                style="@style/Flat.Link"
+                                android:text="Reset" />
+                        </LinearLayout>
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderFontWeight"
+                            style="@style/Flat.Slider"
+                            android:stepSize="25"
+                            android:value="0"
+                            android:valueFrom="-200"
+                            android:valueTo="400" />
+
+                        <HorizontalScrollView style="@style/Flat.ChipScroll">
 
                             <com.google.android.material.chip.ChipGroup
-                                android:id="@+id/chipsFontScale"
+                                android:id="@+id/chipsFontWeight"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 app:singleLine="true" />
                         </HorizontalScrollView>
 
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnApplyFontScale"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1"
-                                android:text="Apply Size" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnResetFontScale"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Reset (1.00x)" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <!-- ColorOS 17 Launcher Home Blur Dock Card (No Root / No Shizuku) -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="14dp"
-                        android:background="@drawable/bg_glass_card"
-                        android:orientation="vertical"
-                        android:padding="18dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="ColorOS 17 Launcher • Blur Dock Background"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvDockOverlayState"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="Dock Overlay: OFF | Home Launcher: Detecting..."
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnDockAccessibility"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1"
-                                android:text="Accessibility" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnOpenLauncherPrefs"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1"
-                                android:text="Home Settings" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnOpenDefaultHome"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Default" />
-                        </LinearLayout>
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchDockEnabled"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="Show Blur Dock on Home Screen" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="Dock Layer Mode"
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <HorizontalScrollView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:scrollbars="none">
-
-                            <com.google.android.material.chip.ChipGroup
-                                android:id="@+id/chipsDockRenderMode"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                app:selectionRequired="true"
-                                app:singleLine="true"
-                                app:singleSelection="true" />
-                        </HorizontalScrollView>
-
-                        <TextView
-                            android:id="@+id/tvDockWallpaperStatus"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:alpha="0.85"
-                            android:text="Wallpaper: Ambient fallback | Live Wallpaper: Not active"
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnPickDockWallpaper"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1"
-                                android:text="Pick Photo" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnApplyLiveWallpaper"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1.2"
-                                android:text="Set Wallpaper" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnClearDockWallpaper"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Clear" />
-                        </LinearLayout>
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="Live Dock Preview"
-                            android:textAppearance="?attr/textAppearanceTitleSmall"
-                            android:textStyle="bold" />
-
-                        <FrameLayout
-                            android:id="@+id/dockPreviewStage"
-                            android:layout_width="match_parent"
-                            android:layout_height="112dp"
-                            android:layout_marginTop="8dp"
-                            android:background="#26394F"
-                            android:clipToOutline="true">
-
-                            <View
-                                android:id="@+id/dockPreviewBackdrop"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:background="@drawable/bg_glass_card" />
-
-                            <View
-                                android:id="@+id/dockPreviewPill"
-                                android:layout_width="match_parent"
-                                android:layout_height="54dp"
-                                android:layout_gravity="bottom|center_horizontal"
-                                android:layout_marginStart="24dp"
-                                android:layout_marginEnd="24dp"
-                                android:layout_marginBottom="14dp" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_gravity="top|center_horizontal"
-                                android:layout_marginTop="14dp"
-                                android:text="Preview updates as you adjust settings"
-                                android:textColor="#FFFFFFFF"
-                                android:textSize="12sp" />
-                        </FrameLayout>
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:text="Dock Glass Style"
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <HorizontalScrollView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:scrollbars="none">
-
-                            <com.google.android.material.chip.ChipGroup
-                                android:id="@+id/chipsDockStyle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                app:selectionRequired="true"
-                                app:singleLine="true"
-                                app:singleSelection="true" />
-                        </HorizontalScrollView>
-
-                        <TextView
-                            android:id="@+id/tvDockOpacity"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="Dock Tint Opacity: 26%"
-                            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                        <com.google.android.material.slider.Slider
-                            android:id="@+id/sliderDockOpacity"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:stepSize="2"
-                            android:value="26"
-                            android:valueFrom="0"
-                            android:valueTo="90" />
-
-                        <TextView
-                            android:id="@+id/tvDockBlur"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Liquid Glass Blur Strength: 72 px (Android 12+)"
-                            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                        <com.google.android.material.slider.Slider
-                            android:id="@+id/sliderDockBlur"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:stepSize="2"
-                            android:value="72"
-                            android:valueFrom="0"
-                            android:valueTo="150" />
-
-                        <TextView
-                            android:id="@+id/tvDockHeight"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Dock Pill Height: 84 dp"
-                            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                        <com.google.android.material.slider.Slider
-                            android:id="@+id/sliderDockHeight"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:stepSize="2"
-                            android:value="84"
-                            android:valueFrom="20"
-                            android:valueTo="250" />
-
-                        <TextView
-                            android:id="@+id/tvDockBottomOffset"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Bottom Offset (-250 to +250 dp): 18 dp"
-                            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                        <com.google.android.material.slider.Slider
-                            android:id="@+id/sliderDockBottomOffset"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:stepSize="2"
-                            android:value="18"
-                            android:valueFrom="-250"
-                            android:valueTo="250" />
-
-                        <TextView
-                            android:id="@+id/tvDockMargin"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Side Margin (-40 to +250 dp): 14 dp"
-                            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                        <com.google.android.material.slider.Slider
-                            android:id="@+id/sliderDockMargin"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:stepSize="2"
-                            android:value="14"
-                            android:valueFrom="-40"
-                            android:valueTo="250" />
-
-                        <TextView
-                            android:id="@+id/tvDockCornerRadius"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Corner Radius: 28 dp"
-                            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                        <com.google.android.material.slider.Slider
-                            android:id="@+id/sliderDockCornerRadius"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:stepSize="2"
-                            android:value="28"
-                            android:valueFrom="0"
-                            android:valueTo="100" />
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchDockBorder"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Luminous Glass Border Rim" />
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchDockHomeOnly"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Show Only on Home Screen Launcher" />
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchDockHideInAppDrawer"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Hide in App Drawer / All Apps" />
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchDockAutoHideLandscape"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Auto-Hide in Landscape / Keyboard / Shade" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:alpha="0.82"
-                            android:text="Recommended: Select 'Live Wallpaper (Behind Your Icons)' -&gt; Pick Photo -&gt; Set Wallpaper. Your ColorOS 17 Glass blur dock renders directly behind your real launcher icons &amp; widgets and never leaks into apps or the app drawer."
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnPreviewDock"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1"
-                                android:text="Preview Here (6s)" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnResetDock"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Reset Dock" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <!-- Status Bar Background Overlay Card (No Root / No Shizuku) -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="14dp"
-                        android:background="@drawable/bg_glass_card"
-                        android:orientation="vertical"
-                        android:padding="18dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Status Bar Background (All Apps &amp; Launcher)"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvStatusBarOverlayState"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="Accessibility Service: NOT ENABLED"
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnEnableAccessibility"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1"
-                                android:text="Accessibility Settings" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnOpenAppInfoRestricted"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Allow Restricted" />
-                        </LinearLayout>
-
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnBankingAccessibilityGuide"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="Banking &amp; UPI Payment Help" />
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchStatusBarEnabled"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="Show Status Bar Background Layer" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="Tint Style"
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <HorizontalScrollView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:scrollbars="none">
-
-                            <com.google.android.material.chip.ChipGroup
-                                android:id="@+id/chipsStatusBarStyle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                app:selectionRequired="true"
-                                app:singleLine="true"
-                                app:singleSelection="true" />
-                        </HorizontalScrollView>
-
-                        <TextView
-                            android:id="@+id/tvStatusBarOpacity"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="Scrim Opacity: 32%"
-                            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                        <com.google.android.material.slider.Slider
-                            android:id="@+id/sliderStatusBarOpacity"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:stepSize="2"
-                            android:value="32"
-                            android:valueFrom="0"
-                            android:valueTo="90" />
-
-                        <TextView
-                            android:id="@+id/tvStatusBarBlur"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Glass Blur Behind: 48 px (Android 12+)"
-                            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                        <com.google.android.material.slider.Slider
-                            android:id="@+id/sliderStatusBarBlur"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:stepSize="2"
-                            android:value="48"
-                            android:valueFrom="0"
-                            android:valueTo="150" />
-
-                        <TextView
-                            android:id="@+id/tvStatusBarHeightOffset"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Height Offset: 0 dp"
-                            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                        <com.google.android.material.slider.Slider
-                            android:id="@+id/sliderStatusBarHeightOffset"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:stepSize="2"
-                            android:value="0"
-                            android:valueFrom="-24"
-                            android:valueTo="250" />
-
-                        <TextView
-                            android:id="@+id/tvStatusBarCornerRadius"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Bottom Corner Radius: 0 dp"
-                            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                        <com.google.android.material.slider.Slider
-                            android:id="@+id/sliderStatusBarCornerRadius"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:stepSize="2"
-                            android:value="0"
-                            android:valueFrom="0"
-                            android:valueTo="48" />
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchStatusBarDivider"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Subtle Bottom Edge Line" />
-
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/switchStatusBarAutoHide"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Auto-Hide in Fullscreen / Landscape" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:alpha="0.8"
-                            android:text="Note: Non-root Accessibility overlay sits above status bar icons with pass-through touches (so notification pull-down still works). Keep opacity ~20–35% for crisp icon readability. Sideloaded APKs require App Info → ⋮ → Allow restricted settings once."
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnResetStatusBar"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:text="Reset Status Bar Background" />
+                            android:id="@+id/btnApplyFontWeight"
+                            style="@style/Flat.Button"
+                            android:text="Apply font weight" />
                     </LinearLayout>
+                </LinearLayout>
 
-                    <!-- Custom Font Preview Card -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="14dp"
-                        android:background="@drawable/bg_glass_card"
-                        android:orientation="vertical"
-                        android:padding="18dp">
+                <!-- Font preview -->
+                <LinearLayout style="@style/Flat.SectionHeader">
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Custom Font Preview (.ttf / .otf)"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textStyle="bold" />
+                    <TextView
+                        style="@style/Flat.SectionTitle"
+                        android:text="Preview" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Flat.Group">
+
+                    <LinearLayout style="@style/Flat.Block">
 
                         <TextView
                             android:id="@+id/tvFontPreviewName"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="Preview font: System Default"
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
+                            style="@style/Flat.Caption"
+                            android:text="System default font" />
 
                         <TextView
                             android:id="@+id/tvFontPreviewSample"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:background="@drawable/bg_glass_inner"
-                            android:padding="12dp"
+                            android:background="@drawable/bg_sample"
+                            android:padding="14dp"
                             android:text="@string/font_preview_sample"
+                            android:textColor="?attr/colorOnSurface"
                             android:textSize="16sp" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:alpha="0.8"
-                            android:text="Android/ColorOS 17 blocks non-root apps from replacing system-wide .ttf fonts. Preview .ttf/.otf fonts at your exact size/weight here, or open ColorOS Display Settings."
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnPickFont"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1"
-                                android:text="Pick .ttf/.otf" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnResetPreviewFont"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Reset" />
-                        </LinearLayout>
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnOpenColorOsDisplay"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="Open ColorOS Display &amp; Font Settings" />
                     </LinearLayout>
 
-                    <!-- Force Network 3G/4G/5G (Without Shizuku Shortcut) -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="14dp"
-                        android:background="@drawable/bg_glass_card"
-                        android:orientation="vertical"
-                        android:padding="18dp">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnPickFont"
+                        style="@style/Flat.RowButton"
+                        android:text="Preview a .ttf / .otf font" />
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Force Network 3G / 4G / 5G (Shortcut)"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:alpha="0.82"
-                            android:text="Without Shizuku, Android restricts direct radio switches. Open Phone Info (*#*#4636#*#*) or Mobile Network settings here—or use the With Shizuku tab for 1-tap switching."
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnOpenRadioInfoNoShizuku"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1"
-                                android:text="Phone Info (4636)" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnOpenMobileNetSettings"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="SIM Settings" />
-                        </LinearLayout>
-                    </LinearLayout>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnResetPreviewFont"
+                        style="@style/Flat.RowButton"
+                        android:text="Back to system font" />
                 </LinearLayout>
 
-                <!-- TAB 2: WITH SHIZUKU -->
-                <LinearLayout
-                    android:id="@+id/tabWithShizuku"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:visibility="gone">
+                <!-- Display density -->
+                <LinearLayout style="@style/Flat.SectionHeader">
 
-                    <!-- Shizuku Status Card -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="14dp"
-                        android:background="@drawable/bg_glass_card"
-                        android:orientation="vertical"
-                        android:padding="18dp">
+                    <TextView
+                        style="@style/Flat.SectionTitle"
+                        android:text="Display density" />
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Works With Shizuku (or ADB Secure)"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textStyle="bold" />
+                    <TextView style="@style/Flat.Badge" />
+                </LinearLayout>
 
-                        <TextView
-                            android:id="@+id/tvPermShizuku"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
+                <LinearLayout style="@style/Flat.Group">
 
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnConnectShizuku"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1"
-                                android:text="Shizuku Auth" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnGrantSecureViaShizuku"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="6dp"
-                                android:layout_weight="1"
-                                android:text="Auto-Grant Secure" />
-                        </LinearLayout>
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnCopyAdb"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="Copy ADB Grant Command" />
-                    </LinearLayout>
-
-                    <!-- Specific DPI Card -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="14dp"
-                        android:background="@drawable/bg_glass_card"
-                        android:orientation="vertical"
-                        android:padding="18dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Specific DPI (Display Density)"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textStyle="bold" />
+                    <LinearLayout style="@style/Flat.Block">
 
                         <TextView
                             android:id="@+id/tvDpiValue"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="Target: 440 DPI (sw392dp)"
-                            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                        <com.google.android.material.slider.Slider
-                            android:id="@+id/sliderDpi"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:stepSize="1"
-                            android:value="440"
-                            android:valueFrom="280"
-                            android:valueTo="680" />
+                            style="@style/Flat.Caption"
+                            android:text="Target 440 dpi · sw392dp" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnDpiMinus10"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:minWidth="48dp"
-                                android:paddingHorizontal="8dp"
-                                android:text="-10" />
+                                style="@style/Flat.Button.Small"
+                                android:text="−10" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnDpiMinus1"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="4dp"
-                                android:minWidth="44dp"
-                                android:paddingHorizontal="8dp"
-                                android:text="-1" />
+                                style="@style/Flat.Button.Small"
+                                android:layout_marginStart="6dp"
+                                android:text="−1" />
 
                             <com.google.android.material.textfield.TextInputLayout
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_marginHorizontal="6dp"
-                                android:layout_weight="1"
-                                android:hint="Exact DPI">
+                                android:layout_marginStart="6dp"
+                                android:layout_marginEnd="6dp"
+                                android:layout_weight="1.5"
+                                app:boxCornerRadiusBottomEnd="10dp"
+                                app:boxCornerRadiusBottomStart="10dp"
+                                app:boxCornerRadiusTopEnd="10dp"
+                                app:boxCornerRadiusTopStart="10dp">
 
                                 <com.google.android.material.textfield.TextInputEditText
                                     android:id="@+id/etDpiInput"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
+                                    android:gravity="center"
                                     android:inputType="number"
                                     android:maxLength="3"
-                                    android:text="440" />
+                                    android:text="440"
+                                    android:textSize="20sp"
+                                    android:textStyle="bold" />
                             </com.google.android.material.textfield.TextInputLayout>
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnDpiPlus1"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="4dp"
-                                android:minWidth="44dp"
-                                android:paddingHorizontal="8dp"
+                                style="@style/Flat.Button.Small"
+                                android:layout_marginEnd="6dp"
                                 android:text="+1" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnDpiPlus10"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:minWidth="48dp"
-                                android:paddingHorizontal="8dp"
+                                style="@style/Flat.Button.Small"
                                 android:text="+10" />
                         </LinearLayout>
 
-                        <HorizontalScrollView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderDpi"
+                            style="@style/Flat.Slider"
                             android:layout_marginTop="8dp"
-                            android:scrollbars="none">
+                            android:stepSize="1"
+                            android:value="440"
+                            android:valueFrom="280"
+                            android:valueTo="680" />
+
+                        <HorizontalScrollView style="@style/Flat.ChipScroll">
 
                             <com.google.android.material.chip.ChipGroup
                                 android:id="@+id/chipsDpi"
@@ -1126,245 +444,639 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
                             android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnApplyDpi"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1"
-                                android:text="Apply DPI (15s Safe)" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnResetDpi"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Reset Stock" />
+                                style="@style/Flat.Button.Outlined"
+                                android:layout_width="0dp"
+                                android:layout_marginEnd="8dp"
+                                android:layout_weight="1"
+                                android:text="Stock" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnApplyDpi"
+                                style="@style/Flat.Button"
+                                android:layout_width="0dp"
+                                android:layout_weight="2"
+                                android:text="Apply" />
                         </LinearLayout>
-                    </LinearLayout>
-
-                    <!-- Multilevel Font Weight Card -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="14dp"
-                        android:background="@drawable/bg_glass_card"
-                        android:orientation="vertical"
-                        android:padding="18dp">
 
                         <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Multilevel Font Weight / Thickness"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvFontWeightValue"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="Weight adjustment: 0 (Default)"
-                            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                        <com.google.android.material.slider.Slider
-                            android:id="@+id/sliderFontWeight"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:stepSize="25"
-                            android:value="0"
-                            android:valueFrom="-200"
-                            android:valueTo="400" />
-
-                        <HorizontalScrollView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:scrollbars="none">
-
-                            <com.google.android.material.chip.ChipGroup
-                                android:id="@+id/chipsFontWeight"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                app:singleLine="true" />
-                        </HorizontalScrollView>
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:alpha="0.8"
-                            android:text="Adjusts system font_weight_adjustment (-200 to +400). Smoothness depends on your active ColorOS variable font."
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            style="@style/Flat.Caption"
                             android:layout_marginTop="10dp"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnApplyFontWeight"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1"
-                                android:text="Apply Weight" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnResetFontWeight"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Reset (0)" />
-                        </LinearLayout>
+                            android:text="New DPI reverts automatically after 15 seconds unless you confirm it." />
                     </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
 
-                    <!-- ColorOS 17 Launcher Extras Card (With Shizuku) -->
-                    <LinearLayout
+            <!-- =====================================================
+                 TAB 2 — OVERLAYS
+                 ===================================================== -->
+            <LinearLayout
+                android:id="@+id/tabOverlays"
+                style="@style/Flat.Pane"
+                android:visibility="gone">
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/toggleOverlayKind"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="20dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginEnd="20dp"
+                    app:checkedButton="@+id/btnSegDock"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSegDock"
+                        style="@style/Flat.Segment"
+                        android:text="Dock" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSegStatusBar"
+                        style="@style/Flat.Segment"
+                        android:text="Status bar" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <!-- Dock -->
+                <LinearLayout
+                    android:id="@+id/groupDock"
+                    style="@style/Flat.Pane">
+
+                    <FrameLayout
+                        android:id="@+id/dockPreviewStage"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="14dp"
-                        android:background="@drawable/bg_glass_card"
-                        android:orientation="vertical"
-                        android:padding="18dp">
+                        android:layout_height="132dp"
+                        android:layout_marginStart="20dp"
+                        android:layout_marginTop="16dp"
+                        android:layout_marginEnd="20dp"
+                        android:clipToOutline="true">
+
+                        <View
+                            android:id="@+id/dockPreviewBackdrop"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:background="@drawable/bg_preview_wallpaper" />
+
+                        <View
+                            android:id="@+id/dockPreviewPill"
+                            android:layout_width="match_parent"
+                            android:layout_height="54dp"
+                            android:layout_gravity="bottom|center_horizontal"
+                            android:layout_marginStart="20dp"
+                            android:layout_marginEnd="20dp"
+                            android:layout_marginBottom="14dp" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="ColorOS 17 Launcher Extras (Shizuku)"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textStyle="bold" />
+                            android:layout_gravity="top|center_horizontal"
+                            android:layout_marginTop="12dp"
+                            android:text="Live preview"
+                            android:textColor="#E6FFFFFF"
+                            android:textSize="12sp" />
+                    </FrameLayout>
+
+                    <LinearLayout style="@style/Flat.SectionHeader">
 
                         <TextView
-                            android:id="@+id/tvAnimScaleStatus"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:background="@drawable/bg_glass_inner"
-                            android:fontFamily="monospace"
-                            android:padding="10dp"
-                            android:text="Launcher Animation Speed: 1.00x"
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
+                            style="@style/Flat.SectionTitle"
+                            android:text="Status" />
+                    </LinearLayout>
 
-                        <com.google.android.material.slider.Slider
-                            android:id="@+id/sliderAnimScale"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:stepSize="5"
-                            android:value="100"
-                            android:valueFrom="0"
-                            android:valueTo="150" />
+                    <LinearLayout style="@style/Flat.Group">
 
-                        <HorizontalScrollView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:scrollbars="none">
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchDockEnabled"
+                            style="@style/Flat.SwitchRow"
+                            android:text="Show dock background" />
 
-                            <com.google.android.material.chip.ChipGroup
-                                android:id="@+id/chipsAnimScale"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                app:singleLine="true" />
-                        </HorizontalScrollView>
+                        <LinearLayout style="@style/Flat.Block">
 
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:alpha="0.82"
-                            android:text="Fine-tune folder open/close, app launch, and home gesture animation speeds (including 0.65x / 0.75x / 0.85x), or restart ColorOS Launcher after DPI/Font changes."
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnApplyAnimScale"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1"
-                                android:text="Apply Speed" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnResetAnimScale"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Reset (1.00x)" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnRestartLauncher"
-                                style="@style/Widget.Material3.Button.TonalButton"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
-                                android:layout_weight="1"
-                                android:text="Restart Launcher" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnInspectLauncherKeys"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Inspect Keys" />
+                            <TextView
+                                android:id="@+id/tvDockOverlayState"
+                                style="@style/Flat.Caption"
+                                android:text="Dock: Off" />
                         </LinearLayout>
                     </LinearLayout>
 
-                    <!-- Force Network Mode (3G / 4G / 5G via Shizuku) -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="14dp"
-                        android:background="@drawable/bg_glass_card"
-                        android:orientation="vertical"
-                        android:padding="18dp">
+                    <LinearLayout style="@style/Flat.SectionHeader">
 
                         <TextView
+                            style="@style/Flat.SectionTitle"
+                            android:text="Mode" />
+                    </LinearLayout>
+
+                    <LinearLayout style="@style/Flat.Group">
+
+                        <LinearLayout style="@style/Flat.Block">
+
+                            <HorizontalScrollView
+                                style="@style/Flat.ChipScroll"
+                                android:layout_marginTop="0dp">
+
+                                <com.google.android.material.chip.ChipGroup
+                                    android:id="@+id/chipsDockRenderMode"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    app:selectionRequired="true"
+                                    app:singleLine="true"
+                                    app:singleSelection="true" />
+                            </HorizontalScrollView>
+
+                            <TextView
+                                android:id="@+id/tvDockWallpaperStatus"
+                                style="@style/Flat.Caption"
+                                android:layout_marginTop="8dp"
+                                android:text="Photo: default" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnPickDockWallpaper"
+                                    style="@style/Flat.Button.Small"
+                                    android:text="Pick photo" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnApplyLiveWallpaper"
+                                    style="@style/Flat.Button.Small"
+                                    android:layout_marginStart="6dp"
+                                    android:layout_marginEnd="6dp"
+                                    android:text="Set wallpaper" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnClearDockWallpaper"
+                                    style="@style/Flat.Button.Small"
+                                    android:text="Clear" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout style="@style/Flat.SectionHeader">
+
+                        <TextView
+                            style="@style/Flat.SectionTitle"
+                            android:text="Style" />
+                    </LinearLayout>
+
+                    <HorizontalScrollView
+                        style="@style/Flat.ChipScroll"
+                        android:layout_marginTop="0dp"
+                        android:clipToPadding="false"
+                        android:paddingStart="20dp"
+                        android:paddingEnd="20dp">
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipsDockStyle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Force Network Mode (3G / 4G / 5G)"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textStyle="bold" />
+                            app:selectionRequired="true"
+                            app:singleLine="true"
+                            app:singleSelection="true" />
+                    </HorizontalScrollView>
+
+                    <LinearLayout style="@style/Flat.SectionHeader">
+
+                        <TextView
+                            style="@style/Flat.SectionTitle"
+                            android:text="Shape" />
+                    </LinearLayout>
+
+                    <LinearLayout style="@style/Flat.Group">
+
+                        <LinearLayout style="@style/Flat.Block">
+
+                            <LinearLayout style="@style/Flat.LabelRow">
+
+                                <TextView
+                                    style="@style/Flat.Label"
+                                    android:text="Opacity" />
+
+                                <TextView
+                                    android:id="@+id/tvDockOpacity"
+                                    style="@style/Flat.Value" />
+                            </LinearLayout>
+
+                            <com.google.android.material.slider.Slider
+                                android:id="@+id/sliderDockOpacity"
+                                style="@style/Flat.Slider"
+                                android:stepSize="2"
+                                android:value="26"
+                                android:valueFrom="0"
+                                android:valueTo="90" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/Flat.Block">
+
+                            <LinearLayout style="@style/Flat.LabelRow">
+
+                                <TextView
+                                    style="@style/Flat.Label"
+                                    android:text="Blur strength" />
+
+                                <TextView
+                                    android:id="@+id/tvDockBlur"
+                                    style="@style/Flat.Value" />
+                            </LinearLayout>
+
+                            <com.google.android.material.slider.Slider
+                                android:id="@+id/sliderDockBlur"
+                                style="@style/Flat.Slider"
+                                android:stepSize="2"
+                                android:value="72"
+                                android:valueFrom="0"
+                                android:valueTo="150" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/Flat.Block">
+
+                            <LinearLayout style="@style/Flat.LabelRow">
+
+                                <TextView
+                                    style="@style/Flat.Label"
+                                    android:text="Height" />
+
+                                <TextView
+                                    android:id="@+id/tvDockHeight"
+                                    style="@style/Flat.Value" />
+                            </LinearLayout>
+
+                            <com.google.android.material.slider.Slider
+                                android:id="@+id/sliderDockHeight"
+                                style="@style/Flat.Slider"
+                                android:stepSize="2"
+                                android:value="84"
+                                android:valueFrom="20"
+                                android:valueTo="250" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/Flat.Block">
+
+                            <LinearLayout style="@style/Flat.LabelRow">
+
+                                <TextView
+                                    style="@style/Flat.Label"
+                                    android:text="Bottom offset" />
+
+                                <TextView
+                                    android:id="@+id/tvDockBottomOffset"
+                                    style="@style/Flat.Value" />
+                            </LinearLayout>
+
+                            <com.google.android.material.slider.Slider
+                                android:id="@+id/sliderDockBottomOffset"
+                                style="@style/Flat.Slider"
+                                android:stepSize="2"
+                                android:value="18"
+                                android:valueFrom="-250"
+                                android:valueTo="250" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/Flat.Block">
+
+                            <LinearLayout style="@style/Flat.LabelRow">
+
+                                <TextView
+                                    style="@style/Flat.Label"
+                                    android:text="Side margin" />
+
+                                <TextView
+                                    android:id="@+id/tvDockMargin"
+                                    style="@style/Flat.Value" />
+                            </LinearLayout>
+
+                            <com.google.android.material.slider.Slider
+                                android:id="@+id/sliderDockMargin"
+                                style="@style/Flat.Slider"
+                                android:stepSize="2"
+                                android:value="14"
+                                android:valueFrom="-40"
+                                android:valueTo="250" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/Flat.Block">
+
+                            <LinearLayout style="@style/Flat.LabelRow">
+
+                                <TextView
+                                    style="@style/Flat.Label"
+                                    android:text="Corner radius" />
+
+                                <TextView
+                                    android:id="@+id/tvDockCornerRadius"
+                                    style="@style/Flat.Value" />
+                            </LinearLayout>
+
+                            <com.google.android.material.slider.Slider
+                                android:id="@+id/sliderDockCornerRadius"
+                                style="@style/Flat.Slider"
+                                android:stepSize="2"
+                                android:value="28"
+                                android:valueFrom="0"
+                                android:valueTo="100" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout style="@style/Flat.SectionHeader">
+
+                        <TextView
+                            style="@style/Flat.SectionTitle"
+                            android:text="Visibility" />
+                    </LinearLayout>
+
+                    <LinearLayout style="@style/Flat.Group">
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchDockBorder"
+                            style="@style/Flat.SwitchRow"
+                            android:text="Border rim" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchDockHomeOnly"
+                            style="@style/Flat.SwitchRow"
+                            android:text="Home screen only" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchDockHideInAppDrawer"
+                            style="@style/Flat.SwitchRow"
+                            android:text="Hide in app drawer" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchDockAutoHideLandscape"
+                            style="@style/Flat.SwitchRow"
+                            android:text="Hide in landscape, keyboard &amp; shade" />
+                    </LinearLayout>
+
+                    <LinearLayout style="@style/Flat.SectionHeader">
+
+                        <TextView
+                            style="@style/Flat.SectionTitle"
+                            android:text="Launcher" />
+                    </LinearLayout>
+
+                    <LinearLayout style="@style/Flat.Group">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPreviewDock"
+                            style="@style/Flat.RowButton"
+                            android:text="Preview overlay here (6 s)" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnDockAccessibility"
+                            style="@style/Flat.RowButton"
+                            android:text="Accessibility settings" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnOpenLauncherPrefs"
+                            style="@style/Flat.RowButton"
+                            android:text="Home screen settings" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnOpenDefaultHome"
+                            style="@style/Flat.RowButton"
+                            android:text="Default home app" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnResetDock"
+                        style="@style/Flat.Button.Danger"
+                        android:layout_marginStart="20dp"
+                        android:layout_marginTop="20dp"
+                        android:layout_marginEnd="20dp"
+                        android:text="Reset dock" />
+                </LinearLayout>
+
+                <!-- Status bar -->
+                <LinearLayout
+                    android:id="@+id/groupStatusBar"
+                    style="@style/Flat.Pane"
+                    android:visibility="gone">
+
+                    <LinearLayout style="@style/Flat.SectionHeader">
+
+                        <TextView
+                            style="@style/Flat.SectionTitle"
+                            android:text="Status" />
+                    </LinearLayout>
+
+                    <LinearLayout style="@style/Flat.Group">
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchStatusBarEnabled"
+                            style="@style/Flat.SwitchRow"
+                            android:text="Show status bar background" />
+
+                        <LinearLayout style="@style/Flat.Block">
+
+                            <TextView
+                                android:id="@+id/tvStatusBarOverlayState"
+                                style="@style/Flat.Caption"
+                                android:text="Accessibility service: not enabled" />
+                        </LinearLayout>
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnEnableAccessibility"
+                            style="@style/Flat.RowButton"
+                            android:text="Accessibility settings" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnOpenAppInfoRestricted"
+                            style="@style/Flat.RowButton"
+                            android:text="Allow restricted settings" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnBankingAccessibilityGuide"
+                            style="@style/Flat.RowButton"
+                            android:text="Banking &amp; UPI help" />
+                    </LinearLayout>
+
+                    <LinearLayout style="@style/Flat.SectionHeader">
+
+                        <TextView
+                            style="@style/Flat.SectionTitle"
+                            android:text="Tint" />
+                    </LinearLayout>
+
+                    <HorizontalScrollView
+                        style="@style/Flat.ChipScroll"
+                        android:layout_marginTop="0dp"
+                        android:clipToPadding="false"
+                        android:paddingStart="20dp"
+                        android:paddingEnd="20dp">
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipsStatusBarStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:selectionRequired="true"
+                            app:singleLine="true"
+                            app:singleSelection="true" />
+                    </HorizontalScrollView>
+
+                    <LinearLayout style="@style/Flat.SectionHeader">
+
+                        <TextView
+                            style="@style/Flat.SectionTitle"
+                            android:text="Appearance" />
+                    </LinearLayout>
+
+                    <LinearLayout style="@style/Flat.Group">
+
+                        <LinearLayout style="@style/Flat.Block">
+
+                            <LinearLayout style="@style/Flat.LabelRow">
+
+                                <TextView
+                                    style="@style/Flat.Label"
+                                    android:text="Opacity" />
+
+                                <TextView
+                                    android:id="@+id/tvStatusBarOpacity"
+                                    style="@style/Flat.Value" />
+                            </LinearLayout>
+
+                            <com.google.android.material.slider.Slider
+                                android:id="@+id/sliderStatusBarOpacity"
+                                style="@style/Flat.Slider"
+                                android:stepSize="2"
+                                android:value="32"
+                                android:valueFrom="0"
+                                android:valueTo="90" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/Flat.Block">
+
+                            <LinearLayout style="@style/Flat.LabelRow">
+
+                                <TextView
+                                    style="@style/Flat.Label"
+                                    android:text="Blur behind" />
+
+                                <TextView
+                                    android:id="@+id/tvStatusBarBlur"
+                                    style="@style/Flat.Value" />
+                            </LinearLayout>
+
+                            <com.google.android.material.slider.Slider
+                                android:id="@+id/sliderStatusBarBlur"
+                                style="@style/Flat.Slider"
+                                android:stepSize="2"
+                                android:value="48"
+                                android:valueFrom="0"
+                                android:valueTo="150" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/Flat.Block">
+
+                            <LinearLayout style="@style/Flat.LabelRow">
+
+                                <TextView
+                                    style="@style/Flat.Label"
+                                    android:text="Height offset" />
+
+                                <TextView
+                                    android:id="@+id/tvStatusBarHeightOffset"
+                                    style="@style/Flat.Value" />
+                            </LinearLayout>
+
+                            <com.google.android.material.slider.Slider
+                                android:id="@+id/sliderStatusBarHeightOffset"
+                                style="@style/Flat.Slider"
+                                android:stepSize="2"
+                                android:value="0"
+                                android:valueFrom="-24"
+                                android:valueTo="250" />
+                        </LinearLayout>
+
+                        <LinearLayout style="@style/Flat.Block">
+
+                            <LinearLayout style="@style/Flat.LabelRow">
+
+                                <TextView
+                                    style="@style/Flat.Label"
+                                    android:text="Bottom corner radius" />
+
+                                <TextView
+                                    android:id="@+id/tvStatusBarCornerRadius"
+                                    style="@style/Flat.Value" />
+                            </LinearLayout>
+
+                            <com.google.android.material.slider.Slider
+                                android:id="@+id/sliderStatusBarCornerRadius"
+                                style="@style/Flat.Slider"
+                                android:stepSize="2"
+                                android:value="0"
+                                android:valueFrom="0"
+                                android:valueTo="48" />
+                        </LinearLayout>
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchStatusBarDivider"
+                            style="@style/Flat.SwitchRow"
+                            android:text="Bottom edge line" />
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchStatusBarAutoHide"
+                            style="@style/Flat.SwitchRow"
+                            android:text="Hide in fullscreen &amp; landscape" />
+                    </LinearLayout>
+
+                    <TextView
+                        style="@style/Flat.Caption"
+                        android:paddingStart="20dp"
+                        android:paddingTop="10dp"
+                        android:paddingEnd="20dp"
+                        android:text="Touches pass through, so pulling down notifications still works. 20–35% opacity keeps icons readable." />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnResetStatusBar"
+                        style="@style/Flat.Button.Danger"
+                        android:layout_marginStart="20dp"
+                        android:layout_marginTop="20dp"
+                        android:layout_marginEnd="20dp"
+                        android:text="Reset status bar" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- =====================================================
+                 TAB 3 — TOOLS
+                 ===================================================== -->
+            <LinearLayout
+                android:id="@+id/tabTools"
+                style="@style/Flat.Pane"
+                android:visibility="gone">
+
+                <!-- Network mode -->
+                <LinearLayout
+                    style="@style/Flat.SectionHeader"
+                    android:paddingTop="12dp">
+
+                    <TextView
+                        style="@style/Flat.SectionTitle"
+                        android:text="Network mode" />
+
+                    <TextView style="@style/Flat.Badge" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Flat.Group">
+
+                    <LinearLayout style="@style/Flat.Block">
 
                         <TextView
                             android:id="@+id/tvNetworkStatus"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:background="@drawable/bg_glass_inner"
-                            android:fontFamily="monospace"
-                            android:padding="10dp"
-                            android:text="Connect Shizuku to read SIM network mode."
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="Target SIM Slot"
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
+                            style="@style/Flat.Caption"
+                            android:text="Connect Shizuku to read SIM network mode." />
 
                         <com.google.android.material.chip.ChipGroup
                             android:id="@+id/chipsSimSlot"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:layout_marginTop="8dp"
                             app:selectionRequired="true"
                             app:singleLine="true"
                             app:singleSelection="true">
@@ -1385,18 +1097,7 @@
                                 android:text="SIM 2" />
                         </com.google.android.material.chip.ChipGroup>
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="Preferred Radio Mode"
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <HorizontalScrollView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:scrollbars="none">
+                        <HorizontalScrollView style="@style/Flat.ChipScroll">
 
                             <com.google.android.material.chip.ChipGroup
                                 android:id="@+id/chipsNetworkMode"
@@ -1408,254 +1109,350 @@
                         </HorizontalScrollView>
 
                         <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:alpha="0.82"
-                            android:text="Jio Tip: Jio uses 4G LTE + 5G NR only (no 3G towers — '3G Only' will show No Service on Jio; use '4G Only', '5G + 4G', or '5G Only', with VoLTE/VoNR enabled for calls)."
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
+                            style="@style/Flat.Caption"
+                            android:layout_marginTop="8dp"
+                            android:text="Jio has no 3G — “3G only” gives No Service on Jio. Use 4G or 5G modes." />
 
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
                             android:orientation="horizontal">
 
                             <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnApplyNetworkMode"
+                                android:id="@+id/btnResetNetworkMode"
+                                style="@style/Flat.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginEnd="6dp"
+                                android:layout_marginEnd="8dp"
                                 android:layout_weight="1"
-                                android:text="Apply Mode" />
+                                android:text="Auto" />
 
                             <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnResetNetworkMode"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Reset Auto" />
+                                android:id="@+id/btnApplyNetworkMode"
+                                style="@style/Flat.Button"
+                                android:layout_width="0dp"
+                                android:layout_weight="2"
+                                android:text="Apply" />
                         </LinearLayout>
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnOpenRadioInfoShizuku"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="Open Hidden RadioInfo (4636) via Shizuku" />
                     </LinearLayout>
 
-                    <!-- ColorOS 17 Diagnostics Card -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="14dp"
-                        android:background="@drawable/bg_glass_card"
-                        android:orientation="vertical"
-                        android:padding="18dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="ColorOS 17 Settings Diagnostics"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:alpha="0.8"
-                            android:text="Inspect active font, density, and Oplus keys on your ColorOS 17 build."
-                            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnInspectColorOsKeys"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:text="Inspect ColorOS Font &amp; DPI Keys" />
-                    </LinearLayout>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnOpenRadioInfoShizuku"
+                        style="@style/Flat.RowButton"
+                        android:text="Open hidden RadioInfo" />
                 </LinearLayout>
 
-                <!-- Shared Saved Profiles Card -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="14dp"
-                    android:background="@drawable/bg_glass_card"
-                    android:orientation="vertical"
-                    android:padding="18dp">
+                <!-- Launcher animation -->
+                <LinearLayout style="@style/Flat.SectionHeader">
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                    <TextView
+                        style="@style/Flat.SectionTitle"
+                        android:text="Animation speed" />
+
+                    <TextView style="@style/Flat.Badge" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Flat.Group">
+
+                    <LinearLayout style="@style/Flat.Block">
 
                         <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Saved Profiles"
-                            android:textAppearance="?attr/textAppearanceTitleMedium"
-                            android:textStyle="bold" />
+                            android:id="@+id/tvAnimScaleStatus"
+                            style="@style/Flat.Caption"
+                            android:text="1.00×" />
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnSaveProfile"
-                            style="@style/Widget.Material3.Button.TonalButton"
-                            android:layout_width="wrap_content"
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderAnimScale"
+                            style="@style/Flat.Slider"
+                            android:stepSize="5"
+                            android:value="100"
+                            android:valueFrom="0"
+                            android:valueTo="150" />
+
+                        <HorizontalScrollView style="@style/Flat.ChipScroll">
+
+                            <com.google.android.material.chip.ChipGroup
+                                android:id="@+id/chipsAnimScale"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                app:singleLine="true" />
+                        </HorizontalScrollView>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Save Current" />
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnResetAnimScale"
+                                style="@style/Flat.Button.Outlined"
+                                android:layout_width="0dp"
+                                android:layout_marginEnd="8dp"
+                                android:layout_weight="1"
+                                android:text="1×" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnApplyAnimScale"
+                                style="@style/Flat.Button"
+                                android:layout_width="0dp"
+                                android:layout_weight="2"
+                                android:text="Apply" />
+                        </LinearLayout>
                     </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnRestartLauncher"
+                        style="@style/Flat.RowButton"
+                        android:text="Restart launcher" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnInspectLauncherKeys"
+                        style="@style/Flat.RowButton"
+                        android:text="Inspect launcher keys" />
+                </LinearLayout>
+
+                <!-- Shortcuts -->
+                <LinearLayout style="@style/Flat.SectionHeader">
+
+                    <TextView
+                        style="@style/Flat.SectionTitle"
+                        android:text="Shortcuts" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Flat.Group">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnOpenRadioInfoNoShizuku"
+                        style="@style/Flat.RowButton"
+                        android:text="Phone info (*#*#4636#*#*)" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnOpenMobileNetSettings"
+                        style="@style/Flat.RowButton"
+                        android:text="SIM &amp; mobile network" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnOpenColorOsDisplay"
+                        style="@style/Flat.RowButton"
+                        android:text="ColorOS display &amp; font settings" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnInspectColorOsKeys"
+                        style="@style/Flat.RowButton"
+                        android:text="Inspect font &amp; DPI keys (Shizuku)" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- =====================================================
+                 TAB 4 — MORE
+                 ===================================================== -->
+            <LinearLayout
+                android:id="@+id/tabMore"
+                style="@style/Flat.Pane"
+                android:visibility="gone">
+
+                <!-- Shizuku -->
+                <LinearLayout
+                    style="@style/Flat.SectionHeader"
+                    android:paddingTop="12dp">
+
+                    <TextView
+                        style="@style/Flat.SectionTitle"
+                        android:text="Shizuku" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Flat.Group">
+
+                    <LinearLayout style="@style/Flat.Block">
+
+                        <TextView
+                            android:id="@+id/tvPermShizuku"
+                            style="@style/Flat.Caption"
+                            android:text="Shizuku: not running" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnConnectShizuku"
+                        style="@style/Flat.RowButton"
+                        android:text="Connect Shizuku" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGrantSecureViaShizuku"
+                        style="@style/Flat.RowButton"
+                        android:text="Grant secure settings" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnCopyAdb"
+                        style="@style/Flat.RowButton"
+                        android:text="Copy ADB grant command" />
+                </LinearLayout>
+
+                <!-- Profiles -->
+                <LinearLayout style="@style/Flat.SectionHeader">
+
+                    <TextView
+                        style="@style/Flat.SectionTitle"
+                        android:text="Profiles" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSaveProfile"
+                        style="@style/Flat.Link"
+                        android:text="+ Save current" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Flat.Group">
 
                     <TextView
                         android:id="@+id/tvNoProfiles"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:alpha="0.8"
-                        android:text="No saved profiles yet. Tune settings in either tab, then tap Save Current."
-                        android:textAppearance="?attr/textAppearanceBodySmall" />
+                        style="@style/Flat.Caption"
+                        android:paddingStart="20dp"
+                        android:paddingTop="16dp"
+                        android:paddingEnd="20dp"
+                        android:paddingBottom="16dp"
+                        android:text="No profiles yet. Tune your display, then tap Save current." />
 
                     <LinearLayout
                         android:id="@+id/layoutProfiles"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:orientation="vertical" />
+                        android:divider="@drawable/divider_inset"
+                        android:orientation="vertical"
+                        android:showDividers="middle" />
                 </LinearLayout>
 
-                <!-- App Logs & Diagnostics Saver Card -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="14dp"
-                    android:background="@drawable/bg_glass_card"
-                    android:orientation="vertical"
-                    android:padding="18dp">
+                <!-- Appearance -->
+                <LinearLayout style="@style/Flat.SectionHeader">
 
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="App Logs &amp; Troubleshooting"
-                        android:textAppearance="?attr/textAppearanceTitleMedium"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:alpha="0.82"
-                        android:text="Captures Accessibility overlay events, Home Launcher package/window states, blur support, and error details so you can save or share logs anytime."
-                        android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnViewAppLogs"
-                            style="@style/Widget.Material3.Button.TonalButton"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginEnd="6dp"
-                            android:layout_weight="1"
-                            android:text="View Logs" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnSaveAppLogs"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Save .txt" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnShareAppLogs"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginEnd="6dp"
-                            android:layout_weight="1"
-                            android:text="Share Logs" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnCopyAppLogs"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginEnd="6dp"
-                            android:layout_weight="1"
-                            android:text="Copy" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnClearAppLogs"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Clear" />
-                    </LinearLayout>
+                        style="@style/Flat.SectionTitle"
+                        android:text="Appearance" />
                 </LinearLayout>
 
-                <!-- OTA Updates & Changelog Card -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="18dp"
-                    android:background="@drawable/bg_glass_card"
-                    android:orientation="vertical"
-                    android:padding="18dp">
+                <LinearLayout style="@style/Flat.Group">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="OTA Updates &amp; Changelogs"
-                        android:textAppearance="?attr/textAppearanceTitleMedium"
-                        android:textStyle="bold" />
+                    <LinearLayout style="@style/Flat.Block">
 
-                    <TextView
-                        android:id="@+id/tvOtaStatus"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Installed: v1.1.0"
-                        android:textAppearance="?attr/textAppearanceBodySmall" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnCheckOtaCard"
-                            android:layout_width="0dp"
+                        <com.google.android.material.button.MaterialButtonToggleGroup
+                            android:id="@+id/toggleAppearance"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="6dp"
-                            android:layout_weight="1"
-                            android:text="Check for OTA Update" />
+                            app:selectionRequired="true"
+                            app:singleSelection="true">
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnViewChangelog"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Changelog" />
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnAppearanceSystem"
+                                style="@style/Flat.Segment"
+                                android:text="Auto" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnAppearanceLight"
+                                style="@style/Flat.Segment"
+                                android:text="Light" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnAppearanceDark"
+                                style="@style/Flat.Segment"
+                                android:text="Dark" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnAppearanceBlack"
+                                style="@style/Flat.Segment"
+                                android:text="Black" />
+                        </com.google.android.material.button.MaterialButtonToggleGroup>
                     </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnThemePalette"
+                        style="@style/Flat.RowButton"
+                        android:text="Accent colour" />
                 </LinearLayout>
+
+                <!-- Updates -->
+                <LinearLayout style="@style/Flat.SectionHeader">
+
+                    <TextView
+                        style="@style/Flat.SectionTitle"
+                        android:text="Updates" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Flat.Group">
+
+                    <LinearLayout style="@style/Flat.Block">
+
+                        <TextView
+                            android:id="@+id/tvOtaStatus"
+                            style="@style/Flat.Caption"
+                            android:text="Installed" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnCheckOtaCard"
+                        style="@style/Flat.RowButton"
+                        android:text="Check for updates" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnViewChangelog"
+                        style="@style/Flat.RowButton"
+                        android:text="Changelog" />
+                </LinearLayout>
+
+                <!-- Logs -->
+                <LinearLayout style="@style/Flat.SectionHeader">
+
+                    <TextView
+                        style="@style/Flat.SectionTitle"
+                        android:text="Logs" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Flat.Group">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnViewAppLogs"
+                        style="@style/Flat.RowButton"
+                        android:text="View logs" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnShareAppLogs"
+                        style="@style/Flat.RowButton"
+                        android:text="Share logs" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSaveAppLogs"
+                        style="@style/Flat.RowButton"
+                        android:text="Save as .txt" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnCopyAppLogs"
+                        style="@style/Flat.RowButton"
+                        android:text="Copy to clipboard" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnClearAppLogs"
+                        style="@style/Flat.RowButton"
+                        android:text="Clear logs" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnMasterReset"
+                    style="@style/Flat.Button.Danger"
+                    android:layout_marginStart="20dp"
+                    android:layout_marginTop="24dp"
+                    android:layout_marginEnd="20dp"
+                    android:text="Reset all changes" />
             </LinearLayout>
-        </androidx.core.widget.NestedScrollView>
-    </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
 
-</FrameLayout>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/colorOutlineVariant" />
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottomNav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?android:attr/colorBackground"
+        app:elevation="0dp"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/bottom_nav" />
+</LinearLayout>
