@@ -14,6 +14,7 @@ object PlumpIcons {
     fun forTitle(title: String): Int {
         val t = title.lowercase()
         return when {
+            "master control" in t -> R.drawable.ic_nav_display
             "status" in t -> R.drawable.ic_nav_status
             "spatial" in t || "wallpaper" in t -> R.drawable.ic_pl_wallpaper
             "launcher extras" in t -> R.drawable.ic_pl_grid
@@ -25,9 +26,11 @@ object PlumpIcons {
             "upi" in t || "whitelist" in t || "permission" in t -> R.drawable.ic_pl_shield
             "gesture" in t || "swipe" in t || "kill" in t -> R.drawable.ic_nav_gestures
             "theme" in t || "appearance" in t || "colour" in t || "color" in t -> R.drawable.ic_pl_palette
+            "ota" in t || "update" in t -> R.drawable.ic_pl_update
             "profile" in t -> R.drawable.ic_pl_profiles
             "log" in t -> R.drawable.ic_pl_logs
-            "ota" in t || "update" in t -> R.drawable.ic_pl_update
+            "quick" in t -> R.drawable.ic_pl_bolt
+            "without shizuku" in t -> R.drawable.ic_pl_shield
             "shizuku" in t || "adb" in t -> R.drawable.ic_pl_bolt
             "setting" in t || "animation" in t -> R.drawable.ic_pl_settings
             "reset" in t || "master" in t -> R.drawable.ic_pl_reset

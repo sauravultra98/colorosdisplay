@@ -1672,7 +1672,8 @@ class MainActivity : AppCompatActivity() {
         var remaining = bodyViews
         val first = bodyViews.firstOrNull()
         if (first is TextView && first !is android.widget.Button && first !is android.widget.EditText &&
-            first !is android.widget.CompoundButton && (first.text?.length ?: 0) in 1..140
+            first !is android.widget.CompoundButton && (first.text?.length ?: 0) in 1..140 &&
+            first.id != R.id.tvSnapshot && first.text?.contains('\n') != true
         ) {
             remaining = bodyViews.drop(1)
             first.tag = "keep_text_color"
@@ -2485,7 +2486,8 @@ class MainActivity : AppCompatActivity() {
         (dockPreviewStage?.getTag(R.id.tvDockOverlayState) as? (Float) -> Unit)?.invoke(cornerPx)
         dockPreviewBlurClip?.invalidateOutline()
         val statePrefix = if (cfg.enabled) "ON" else "OFF (Preview)"
-        dockPreviewStatus?.text = "$statePrefix  •  ${cfg.style.label}  •  ${cfg.blurRadius}px  •  ${cfg.opacityPercent}%"
+        val modeLabel = if (iconsAbove) "Behind icons" else "Overlay (tints icons)"
+        dockPreviewStatus?.text = "$statePrefix  •  $modeLabel  •  ${cfg.blurRadius}px  •  ${cfg.opacityPercent}%"
     }
 
     private fun syncDisplayPreview() {

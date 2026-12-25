@@ -454,6 +454,13 @@ object ThemeEngine {
         }
     }
 
+    /** Material 1.12 draws a dot at the track end; hide it where the API exists. */
+    private fun hideTrackStopIndicator(slider: View) {
+        runCatching {
+            slider.javaClass.getMethod("setTrackStopIndicatorSize", Int::class.javaPrimitiveType).invoke(slider, 0)
+        }
+    }
+
     fun applyPillSurface(
         view: View,
         fillColor: Int,
@@ -658,6 +665,7 @@ object ThemeEngine {
                     ColorUtils.setAlphaComponent(palette.primary, 68)
                 )
                 root.isTickVisible = false
+                hideTrackStopIndicator(root)
                 if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
                     root.trackHeight = (6 * d).toInt()
                     root.thumbRadius = (10 * d).toInt()
@@ -687,6 +695,7 @@ object ThemeEngine {
                     ColorUtils.setAlphaComponent(palette.primary, 68)
                 )
                 root.isTickVisible = false
+                hideTrackStopIndicator(root)
                 if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
                     root.trackHeight = (6 * d).toInt()
                     root.thumbRadius = (10 * d).toInt()
