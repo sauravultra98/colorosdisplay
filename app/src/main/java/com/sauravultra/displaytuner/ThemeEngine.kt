@@ -127,8 +127,8 @@ object ThemeEngine {
 
         val bg = when {
             isAmoled -> Color.BLACK
-            isFlat && isDark -> Color.parseColor("#121212")
-            isFlat -> Color.WHITE
+            isFlat && isDark -> Color.parseColor("#09090B")
+            isFlat -> Color.parseColor("#EEEEF2")
             isMono && isDark -> Color.parseColor("#0B0B0E")
             isMono -> Color.parseColor("#F5F5F7")
             isDark && style == AppPalette.FLUID_GLASS -> Color.parseColor("#080D16")
@@ -147,7 +147,7 @@ object ThemeEngine {
 
         val surface = when {
             isFlat && isAmoled -> Color.BLACK
-            isFlat && isDark -> Color.parseColor("#121212")
+            isFlat && isDark -> Color.parseColor("#121216")
             isFlat -> Color.WHITE
             isAmoled -> Color.parseColor("#0D1017")
             isMono && isDark -> Color.parseColor("#141418")
@@ -159,9 +159,9 @@ object ThemeEngine {
         }
 
         val surfaceElevated = when {
-            isFlat && isAmoled -> Color.parseColor("#111113")
-            isFlat && isDark -> Color.parseColor("#1C1C1F")
-            isFlat -> Color.parseColor("#F4F4F6")
+            isFlat && isAmoled -> Color.parseColor("#141417")
+            isFlat && isDark -> Color.parseColor("#1A1A1F")
+            isFlat -> Color.parseColor("#F4F4F7")
             isAmoled -> Color.parseColor("#151A24")
             isMono && isDark -> Color.parseColor("#1D1D23")
             isMono -> Color.parseColor("#EAEAEF")
@@ -183,9 +183,8 @@ object ThemeEngine {
         }
 
         val strokeColor = when {
-            isFlat && isAmoled -> Color.parseColor("#1F1F22")
-            isFlat && isDark -> Color.parseColor("#2A2A2E")
-            isFlat -> Color.parseColor("#E6E6EA")
+            isFlat && isDark -> Color.parseColor("#26FFFFFF")
+            isFlat -> Color.parseColor("#E4E4EA")
             style == AppPalette.FLUID_GLASS || style == AppPalette.COLORFUL -> {
                 if (isDark) Color.parseColor("#38FFFFFF") else Color.parseColor("#B8FFFFFF")
             }
@@ -194,14 +193,14 @@ object ThemeEngine {
         }
 
         val textPrimary = when {
-            isFlat && isDark -> Color.parseColor("#EDEDEF")
-            isFlat -> Color.parseColor("#121212")
+            isFlat && isDark -> Color.WHITE
+            isFlat -> Color.parseColor("#09090B")
             isDark -> Color.parseColor("#F8FAFC")
             else -> Color.parseColor("#0F172A")
         }
         val textSecondary = when {
-            isFlat && isDark -> Color.parseColor("#9A9AA2")
-            isFlat -> Color.parseColor("#6B6B72")
+            isFlat && isDark -> Color.parseColor("#A1A1AA")
+            isFlat -> Color.parseColor("#52525B")
             isDark -> Color.parseColor("#94A3B8")
             else -> Color.parseColor("#475569")
         }
@@ -342,6 +341,27 @@ object ThemeEngine {
         customTint: Int? = null
     ) {
         val density = view.resources.displayMetrics.density
+        if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
+            // ULTRA Player card: soft frosted vertical gradient, 24dp corners, 1px light rim, no shadow.
+            val r = 24f * density
+            val top = if (palette.isDark) ColorUtils.setAlphaComponent(Color.parseColor("#18181C"), if (elevated) 190 else 155)
+                else ColorUtils.setAlphaComponent(Color.WHITE, if (elevated) 216 else 192)
+            val bottom = if (palette.isDark) ColorUtils.setAlphaComponent(Color.parseColor("#101014"), if (elevated) 165 else 132)
+                else ColorUtils.setAlphaComponent(Color.parseColor("#EEF2F8"), if (elevated) 194 else 170)
+            val bg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)).apply {
+                cornerRadius = r
+                if (showBorder) setStroke(1, ColorUtils.setAlphaComponent(Color.WHITE, if (palette.isDark) 46 else 185))
+            }
+            view.background = if (clickableRipple) {
+                RippleDrawable(
+                    ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.primary, 40)),
+                    bg,
+                    GradientDrawable().apply { cornerRadius = r; setColor(Color.WHITE) }
+                )
+            } else bg
+            view.elevation = 0f
+            return
+        }
         val radiusPx = cornerDp * density
         val surfaceMode = palette.cardSurfaceStyle
 
@@ -499,8 +519,11 @@ object ThemeEngine {
         val d = bar.resources.displayMetrics.density
         val lp = bar.layoutParams as? ViewGroup.MarginLayoutParams
         val liq = liquidIntensity.coerceIn(0, 100) / 100f
-        // v1.9.2: the bar is always opaque (no translucent/blurred look).
-        val alpha = 255
+        val alpha = if (blurEnabled) {
+            (212 - (blurIntensity.coerceIn(0, 100) * 0.85f)).toInt().coerceIn(128, 212)
+        } else {
+            255
+        }
         val radiusPx = if (style == BottomBarStyle.FLOATING_PILL) 34f * d else 0f
 
         if (style == BottomBarStyle.FLOATING_PILL) {
@@ -522,7 +545,17 @@ object ThemeEngine {
         bar.itemPaddingTop = (8 * d).toInt()
         bar.itemPaddingBottom = (8 * d).toInt()
 
-        bar.background = when (surfaceStyle) {
+        bar.background = if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
+            GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                if (palette.isDark) intArrayOf(Color.parseColor("#1C1C21"), Color.parseColor("#121216"))
+                else intArrayOf(Color.parseColor("#FDFDFE"), Color.parseColor("#F1F1F5"))
+            ).apply {
+                cornerRadius = radiusPx
+                setStroke((1f * d).toInt().coerceAtLeast(1),
+                    if (palette.isDark) ColorUtils.setAlphaComponent(Color.WHITE, 40) else Color.parseColor("#E4E4EA"))
+            }
+        } else when (surfaceStyle) {
             CardSurfaceStyle.SOLID -> GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = radiusPx
@@ -570,9 +603,25 @@ object ThemeEngine {
         )
         bar.itemIconTintList = itemTint
         bar.itemTextColor = itemTint
-        bar.itemActiveIndicatorColor = ColorStateList.valueOf(
-            ColorUtils.setAlphaComponent(palette.primary, if (palette.isDark) 58 else 42)
-        )
+        if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
+            // ULTRA Player: neutral raised capsule behind the selected tab, accent icon + label.
+            bar.itemActiveIndicatorColor = ColorStateList.valueOf(
+                if (palette.isDark) ColorUtils.setAlphaComponent(Color.WHITE, 30)
+                else ColorUtils.setAlphaComponent(Color.WHITE, 235)
+            )
+            bar.itemActiveIndicatorWidth = (76 * d).toInt()
+            bar.itemActiveIndicatorHeight = (40 * d).toInt()
+            val ultraTint = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(palette.primary, if (palette.isDark) Color.parseColor("#CBD5E1") else Color.parseColor("#334155"))
+            )
+            bar.itemIconTintList = ultraTint
+            bar.itemTextColor = ultraTint
+        } else {
+            bar.itemActiveIndicatorColor = ColorStateList.valueOf(
+                ColorUtils.setAlphaComponent(palette.primary, if (palette.isDark) 58 else 42)
+            )
+        }
         bar.elevation = when (surfaceStyle) {
             CardSurfaceStyle.NEUMORPH -> 12f * d
             CardSurfaceStyle.GLASS -> 10f * d

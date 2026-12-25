@@ -11,8 +11,8 @@ android {
         applicationId = "com.sauravultra.displaytuner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 193
-        versionName = "1.9.3"
+        versionCode = 194
+        versionName = "1.9.4"
     }
 
     signingConfigs {

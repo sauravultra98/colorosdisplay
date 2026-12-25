@@ -1,3 +1,8 @@
+## v1.9.4 (2026-12-25)
+- **ULTRA Player look:** The app now matches the ULTRA Player design: an accent title capsule and round frosted buttons in the header, frosted 24dp cards with 56dp glowing medallion icons, a grey live-status subtitle, tinted capsule badges and circular accent chevrons, plus a floating pill tab bar with a raised capsule behind the selected tab.
+- Default accent is now **Crimson Rose** to match ULTRA Player (change it any time in Theme Studio). Your Light / Dark / Pitch Black choice is kept.
+- The "Flat" style from v1.9.2 is replaced by **ULTRA** in Theme Studio.
+
 ## v1.9.3 (2026-12-25)
 - **Flat cards, for real this time:** In the Flat style, feature rows no longer use the colourful frosted icon circles, coloured status pills or round chevron bubbles. Rows now have a neutral rounded icon tile in your accent colour, a bigger title, plain grey status text and a simple chevron that rotates when the row opens.
 

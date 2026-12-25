@@ -1160,6 +1160,10 @@ class MainActivity : AppCompatActivity() {
         )
         val headerSub = findViewById<TextView>(R.id.tvHeaderVersion)
         headerSub?.setTextColor(palette.textSecondary)
+        if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
+            applyUltraHeader(palette)
+            return
+        }
         val btnFill = if (palette.isDark) {
             androidx.core.graphics.ColorUtils.setAlphaComponent(palette.primaryContainer, 225)
         } else {
@@ -1224,6 +1228,10 @@ class MainActivity : AppCompatActivity() {
 
         styleBottomNavigation(palette)
         ThemeEngine.applyFontRecursively(root, ThemePaletteManager.getAppFontStyle(this))
+        if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
+            // Re-apply after the recursive control pass, which repaints buttons and text.
+            applyUltraHeader(palette)
+        }
         if (::gestureTabController.isInitialized) {
             gestureTabController.refreshThemeChrome()
         }
@@ -1573,6 +1581,212 @@ class MainActivity : AppCompatActivity() {
         pageDock.addView(card)
     }
 
+    /** ULTRA Player style header: accent title capsule + frosted round/pill action buttons. */
+    private fun applyUltraHeader(palette: ResolvedThemePalette) {
+        val d = resources.displayMetrics.density
+        findViewById<TextView>(R.id.tvHeaderVersion)?.visibility = View.GONE
+        findViewById<TextView>(R.id.tvAppTitle)?.let { title ->
+            title.tag = "keep_text_color"
+            title.text = "ColorOS Tuner"
+            title.textSize = 18f
+            title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+            title.setTextColor(Color.WHITE)
+            title.setPadding((20 * d).toInt(), (11 * d).toInt(), (22 * d).toInt(), (11 * d).toInt())
+            val accentTop = androidx.core.graphics.ColorUtils.blendARGB(palette.primary, Color.WHITE, 0.10f)
+            val accentBottom = androidx.core.graphics.ColorUtils.blendARGB(palette.primary, Color.BLACK, 0.18f)
+            val halo = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 999f * d
+                setColor(if (palette.isDark) androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 22) else Color.WHITE)
+                setStroke(1, if (palette.isDark) androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 40)
+                    else Color.parseColor("#E4E4EA"))
+            }
+            val core = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(accentTop, accentBottom)
+            ).apply {
+                cornerRadius = 999f * d
+                setStroke(1, androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 60))
+            }
+            title.background = android.graphics.drawable.LayerDrawable(arrayOf(halo, core)).apply {
+                val inset = (4 * d).toInt()
+                setLayerInset(1, inset, inset, inset, inset)
+            }
+            title.elevation = 0f
+        }
+        val btnFill = if (palette.isDark) Color.parseColor("#E61A1D24") else Color.parseColor("#E6FFFFFF")
+        val btnStroke = if (palette.isDark) androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 36)
+            else Color.parseColor("#E4E4EA")
+        val btnText = if (palette.isDark) Color.parseColor("#E4E4E7") else Color.parseColor("#18181B")
+        if (btnMoreTools.text?.toString() == "More") btnMoreTools.text = "⋮"
+        listOf(btnThemePalette, btnMoreTools, btnCheckUpdate).forEach { btn ->
+            btn.backgroundTintList = android.content.res.ColorStateList.valueOf(btnFill)
+            btn.setTextColor(btnText)
+            btn.strokeWidth = 1
+            btn.strokeColor = android.content.res.ColorStateList.valueOf(btnStroke)
+            btn.cornerRadius = (999 * d).toInt()
+            btn.minHeight = (48 * d).toInt()
+            btn.minimumHeight = (48 * d).toInt()
+            btn.insetTop = 0
+            btn.insetBottom = 0
+        }
+        btnMoreTools.minWidth = (48 * d).toInt()
+        btnMoreTools.minimumWidth = (48 * d).toInt()
+        btnMoreTools.textSize = 20f
+    }
+
+    /**
+     * ULTRA Player style collapsible card header: 56dp layered medallion, bold title with
+     * a grey live-status subtitle, a tinted capsule badge and a circular accent chevron.
+     */
+    private fun buildUltraCardRow(
+        card: LinearLayout,
+        title: TextView,
+        bodyViews: List<View>,
+        cardIndex: Int,
+        statusLabel: String,
+        iconRes: Int,
+        palette: ResolvedThemePalette
+    ) {
+        val d = resources.displayMetrics.density
+        val medallionPairs = listOf(
+            Color.parseColor("#F43F5E") to Color.parseColor("#E11D48"),
+            Color.parseColor("#3B82F6") to Color.parseColor("#2563EB"),
+            Color.parseColor("#A855F7") to Color.parseColor("#7C3AED"),
+            Color.parseColor("#EC4899") to Color.parseColor("#DB2777"),
+            Color.parseColor("#F59E0B") to Color.parseColor("#D97706")
+        )
+        val (medTop, medBottom) = medallionPairs[cardIndex % medallionPairs.size]
+
+        card.setPadding((14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt())
+
+        val glow = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT
+            gradientRadius = 30f * d
+            colors = intArrayOf(
+                androidx.core.graphics.ColorUtils.setAlphaComponent(medTop, if (palette.isDark) 96 else 56),
+                Color.TRANSPARENT
+            )
+        }
+        val halo = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            if (palette.isDark) intArrayOf(
+                androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 46),
+                androidx.core.graphics.ColorUtils.setAlphaComponent(Color.BLACK, 64)
+            ) else intArrayOf(
+                androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 230),
+                androidx.core.graphics.ColorUtils.setAlphaComponent(Color.parseColor("#CBD5E1"), 165)
+            )
+        ).apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setStroke(1, if (palette.isDark) androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 72)
+                else androidx.core.graphics.ColorUtils.setAlphaComponent(medTop, 55))
+        }
+        val core = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(androidx.core.graphics.ColorUtils.blendARGB(medTop, Color.WHITE, 0.16f), medTop, medBottom)
+        ).apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setStroke(1, androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 95))
+        }
+        val medallion = FrameLayout(this).apply {
+            background = android.graphics.drawable.LayerDrawable(arrayOf(glow, halo, core)).apply {
+                setLayerInset(1, (2 * d).toInt(), (2 * d).toInt(), (2 * d).toInt(), (2 * d).toInt())
+                setLayerInset(2, (7 * d).toInt(), (7 * d).toInt(), (7 * d).toInt(), (7 * d).toInt())
+            }
+            addView(android.widget.ImageView(this@MainActivity).apply {
+                setImageResource(iconRes)
+                setColorFilter(Color.WHITE)
+            }, FrameLayout.LayoutParams((21 * d).toInt(), (21 * d).toInt(), android.view.Gravity.CENTER))
+        }
+
+        val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        title.setPadding(0, 0, 0, 0)
+        title.textSize = 15f
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+        title.setTextColor(if (palette.isDark) Color.WHITE else Color.parseColor("#09090B"))
+        textCol.addView(title)
+
+        // Use the card's first short status line (e.g. "Accessibility Service: ENABLED") as the subtitle.
+        var remaining = bodyViews
+        val first = bodyViews.firstOrNull()
+        if (first is TextView && first !is android.widget.Button && first !is android.widget.EditText &&
+            first !is android.widget.CompoundButton && (first.text?.length ?: 0) in 1..140
+        ) {
+            remaining = bodyViews.drop(1)
+            first.textSize = 11.5f
+            first.setTextColor(if (palette.isDark) Color.parseColor("#A1A1AA") else Color.parseColor("#52525B"))
+            first.tag = "keep_text_color"
+            first.maxLines = 2
+            first.ellipsize = android.text.TextUtils.TruncateAt.END
+            first.background = null
+            first.setPadding(0, (2 * d).toInt(), 0, 0)
+            first.typeface = Typeface.DEFAULT
+            (first.layoutParams as? ViewGroup.MarginLayoutParams)?.setMargins(0, 0, 0, 0)
+            textCol.addView(first)
+        }
+
+        val badge = TextView(this).apply {
+            tag = "keep_text_color"
+            text = statusLabel
+            textSize = 10f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(medTop)
+            setPadding((9 * d).toInt(), (4 * d).toInt(), (9 * d).toInt(), (4 * d).toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 999f * d
+                setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(medTop, if (palette.isDark) 36 else 22))
+                setStroke(1, androidx.core.graphics.ColorUtils.setAlphaComponent(medTop, 85))
+            }
+        }
+        val accent = palette.primary
+        val chevron = TextView(this).apply {
+            tag = "keep_text_color"
+            text = "›"
+            textSize = 17f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(accent)
+            gravity = android.view.Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, if (palette.isDark) 32 else 18))
+                setStroke(1, androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 68))
+            }
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(medallion, LinearLayout.LayoutParams((56 * d).toInt(), (56 * d).toInt()).apply {
+                marginEnd = (12 * d).toInt()
+            })
+            addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = (8 * d).toInt()
+            })
+            addView(badge, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = (8 * d).toInt()
+            })
+            addView(chevron, LinearLayout.LayoutParams((34 * d).toInt(), (34 * d).toInt()))
+        }
+        card.addView(header)
+
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, (12 * d).toInt(), 0, 0)
+            visibility = View.GONE
+        }
+        remaining.forEach { body.addView(it) }
+        card.addView(body)
+
+        header.setOnClickListener {
+            (card.parent as? ViewGroup)?.let { android.transition.TransitionManager.beginDelayedTransition(it) }
+            val expanded = body.visibility == View.VISIBLE
+            body.visibility = if (expanded) View.GONE else View.VISIBLE
+            chevron.text = if (expanded) "›" else "⌄"
+        }
+        ThemeEngine.attachSpringTouch(header, true)
+    }
+
     private fun applyIconifyLayoutPolish() {
         val sections = listOf(
             pageStatusBar to "STATUS BAR",
@@ -1633,6 +1847,11 @@ class MainActivity : AppCompatActivity() {
                 val bodyViews = (1 until card.childCount).map { card.getChildAt(it) }
                 card.removeViews(1, card.childCount - 1)
                 card.removeViewAt(0)
+
+                if (flat) {
+                    buildUltraCardRow(card as LinearLayout, firstChild, bodyViews, cardIndex, statusLabel, iconRes, palette)
+                    return@forEachIndexed
+                }
 
                 val rowHeader = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL

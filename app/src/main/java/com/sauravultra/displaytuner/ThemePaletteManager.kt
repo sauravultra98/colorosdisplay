@@ -30,8 +30,8 @@ enum class AppPalette(
     ),
     MATERIAL_BLACK(
         "material_black",
-        "Flat",
-        "Minimal solid surfaces, hairline borders, no blur",
+        "ULTRA",
+        "ULTRA Player look: medallion icons, frosted cards & floating pill bar",
         R.style.Theme_ColorOSDisplayTuner_MaterialBlack,
         R.style.Theme_ColorOSDisplayTuner_MaterialBlack_Dark
     ),
@@ -393,8 +393,27 @@ object ThemePaletteManager {
             .apply()
     }
 
+    /** v1.9.4: move everyone to the ULTRA Player look once (keeps Light/Dark/Pitch Black choice). */
+    private fun migrateToUltraOnce(context: Context) {
+        val p = prefs(context)
+        if (p.getBoolean("ultra_v194_applied", false)) return
+        p.edit()
+            .putString("selected_palette", AppPalette.MATERIAL_BLACK.id)
+            .putString("selected_accent", AccentColor.CRIMSON_ROSE.id)
+            .putInt("custom_accent_hex", 0)
+            .putString("card_shape", CardShape.SQUIRCLE.id)
+            .putBoolean("card_border", true)
+            .putString("bottom_bar_style", BottomBarStyle.FLOATING_PILL.id)
+            .putString("bottom_bar_surface", CardSurfaceStyle.GLASS.id)
+            .putBoolean("bottom_bar_blur", false)
+            .putBoolean("dual_tone_header", true)
+            .putBoolean("ultra_v194_applied", true)
+            .apply()
+    }
+
     fun applyThemeBeforeSuper(activity: Activity) {
         migrateToFlatOnce(activity)
+        migrateToUltraOnce(activity)
         val mode = getThemeMode(activity)
         AppCompatDelegate.setDefaultNightMode(
             when (mode) {
