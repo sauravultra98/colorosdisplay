@@ -329,8 +329,8 @@ class StatusBarOverlayService : AccessibilityService() {
 
         val effectiveOpacity = if (blurActive) (cfg.opacityPercent * 0.55f).roundToInt() else cfg.opacityPercent
         val gradientColors = LauncherDockPrefs.resolveGradientColors(this, cfg.style, effectiveOpacity)
-        val strokeWidthPx = if (cfg.glassBorder) dpToPx(1).coerceAtLeast(1) else 0
-        val strokeColor = if (cfg.glassBorder) LauncherDockPrefs.resolveBorderColor(cfg.style) else Color.TRANSPARENT
+        val strokeWidthPx = LauncherDockPrefs.borderWidthPx(cfg, resources.displayMetrics.density)
+        val strokeColor = if (cfg.glassBorder) LauncherDockPrefs.resolveBorderColor(cfg) else Color.TRANSPARENT
 
         glassBg.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,

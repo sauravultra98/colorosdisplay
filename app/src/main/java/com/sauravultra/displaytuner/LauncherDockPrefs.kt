@@ -46,6 +46,8 @@ data class LauncherDockConfig(
     val horizontalMarginDp: Int = 14,
     val cornerRadiusDp: Int = 28,
     val glassBorder: Boolean = true,
+    val borderOpacityPercent: Int = 55,
+    val borderWidthDp: Float = 1f,
     val homeScreenOnly: Boolean = true,
     val iconsForeground: Boolean = false,
     val hideInAppDrawer: Boolean = true,
@@ -64,6 +66,8 @@ object LauncherDockPrefs {
     private const val KEY_HORIZONTAL_MARGIN = "dock_horizontal_margin_dp"
     private const val KEY_CORNER_RADIUS = "dock_corner_radius_dp"
     private const val KEY_GLASS_BORDER = "dock_glass_border"
+    private const val KEY_BORDER_OPACITY = "dock_border_opacity"
+    private const val KEY_BORDER_WIDTH = "dock_border_width_dp"
     private const val KEY_HOME_ONLY = "dock_home_only"
     private const val KEY_ICONS_FOREGROUND = "dock_icons_foreground"
     private const val KEY_HIDE_APP_DRAWER = "dock_hide_app_drawer"
@@ -102,6 +106,8 @@ object LauncherDockPrefs {
             horizontalMarginDp = sp.getInt(KEY_HORIZONTAL_MARGIN, 14).coerceIn(-40, 250),
             cornerRadiusDp = sp.getInt(KEY_CORNER_RADIUS, 28).coerceIn(0, 100),
             glassBorder = sp.getBoolean(KEY_GLASS_BORDER, true),
+            borderOpacityPercent = sp.getInt(KEY_BORDER_OPACITY, 55).coerceIn(0, 100),
+            borderWidthDp = sp.getFloat(KEY_BORDER_WIDTH, 1f).coerceIn(0.5f, 6f),
             homeScreenOnly = homeScreenOnly,
             iconsForeground = iconsForeground,
             hideInAppDrawer = sp.getBoolean(KEY_HIDE_APP_DRAWER, true),
@@ -127,6 +133,8 @@ object LauncherDockPrefs {
             .putInt(KEY_HORIZONTAL_MARGIN, config.horizontalMarginDp.coerceIn(-40, 250))
             .putInt(KEY_CORNER_RADIUS, config.cornerRadiusDp.coerceIn(0, 100))
             .putBoolean(KEY_GLASS_BORDER, config.glassBorder)
+            .putInt(KEY_BORDER_OPACITY, config.borderOpacityPercent.coerceIn(0, 100))
+            .putFloat(KEY_BORDER_WIDTH, config.borderWidthDp.coerceIn(0.5f, 6f))
             .putBoolean(KEY_HOME_ONLY, config.homeScreenOnly)
             .putBoolean(KEY_ICONS_FOREGROUND, config.iconsForeground)
             .putBoolean(KEY_HIDE_APP_DRAWER, config.hideInAppDrawer)
@@ -216,6 +224,17 @@ object LauncherDockPrefs {
         val tint = resolveGradientColors(context, style, opacityPercent).first()
         return Color.argb(alpha, Color.red(tint), Color.green(tint), Color.blue(tint))
     }
+
+    /** Rim colour for [cfg]: style hue with the user's rim opacity. */
+    fun resolveBorderColor(cfg: LauncherDockConfig): Int {
+        val base = resolveBorderColor(cfg.style)
+        val alpha = (cfg.borderOpacityPercent.coerceIn(0, 100) * 255 / 100)
+        return Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base))
+    }
+
+    /** Rim stroke width in px for [cfg] (0 when the rim is off). */
+    fun borderWidthPx(cfg: LauncherDockConfig, density: Float): Int =
+        if (!cfg.glassBorder) 0 else (cfg.borderWidthDp.coerceIn(0.5f, 6f) * density).toInt().coerceAtLeast(1)
 
     fun resolveBorderColor(style: DockGlassStyle): Int {
         return when (style) {

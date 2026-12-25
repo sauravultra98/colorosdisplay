@@ -175,6 +175,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvDockCornerRadius: TextView
     private lateinit var sliderDockCornerRadius: Slider
     private lateinit var switchDockBorder: MaterialSwitch
+    private lateinit var tvDockBorderOpacity: TextView
+    private lateinit var sliderDockBorderOpacity: Slider
+    private lateinit var tvDockBorderWidth: TextView
+    private lateinit var sliderDockBorderWidth: Slider
     private lateinit var switchDockHomeOnly: MaterialSwitch
     private lateinit var switchDockIconsForeground: MaterialSwitch
     private lateinit var switchDockHideInAppDrawer: MaterialSwitch
@@ -387,11 +391,13 @@ class MainActivity : AppCompatActivity() {
             applyHeaderTheme(ThemeEngine.resolvePalette(this))
             contentContainer.updatePadding(bottom = bars.bottom + dpToPx(98))
             val nav = findViewById<BottomNavigationView>(R.id.bottomNavigation)
+            val docked = ThemePaletteManager.getBottomBarStyle(this) == BottomBarStyle.DOCKED_EDGE
             (nav.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-                lp.bottomMargin = bars.bottom + dpToPx(8)
+                // Docked bar sits on the screen edge and pads itself above the gesture bar.
+                lp.bottomMargin = if (docked) 0 else bars.bottom + dpToPx(8)
                 nav.layoutParams = lp
             }
-            nav.updatePadding(top = dpToPx(4), bottom = dpToPx(4))
+            nav.updatePadding(top = dpToPx(4), bottom = if (docked) bars.bottom + dpToPx(4) else dpToPx(4))
             insets
         }
     }
@@ -448,6 +454,10 @@ class MainActivity : AppCompatActivity() {
         tvDockCornerRadius = findViewById(R.id.tvDockCornerRadius)
         sliderDockCornerRadius = findViewById(R.id.sliderDockCornerRadius)
         switchDockBorder = findViewById(R.id.switchDockBorder)
+        tvDockBorderOpacity = findViewById(R.id.tvDockBorderOpacity)
+        sliderDockBorderOpacity = findViewById(R.id.sliderDockBorderOpacity)
+        tvDockBorderWidth = findViewById(R.id.tvDockBorderWidth)
+        sliderDockBorderWidth = findViewById(R.id.sliderDockBorderWidth)
         switchDockHomeOnly = findViewById(R.id.switchDockHomeOnly)
         switchDockIconsForeground = findViewById(R.id.switchDockIconsForeground)
         switchDockHideInAppDrawer = findViewById(R.id.switchDockHideInAppDrawer)
@@ -995,6 +1005,17 @@ class MainActivity : AppCompatActivity() {
         }
         switchDockBorder.setOnCheckedChangeListener { _, isChecked ->
             if (!suppressDockEvents) updateDockConfig { it.copy(glassBorder = isChecked) }
+            sliderDockBorderOpacity.isEnabled = isChecked
+            sliderDockBorderWidth.isEnabled = isChecked
+        }
+        sliderDockBorderOpacity.addOnChangeListener { _, value, fromUser ->
+            val pct = value.roundToInt()
+            tvDockBorderOpacity.text = "Rim Opacity: $pct%"
+            if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(borderOpacityPercent = pct) }
+        }
+        sliderDockBorderWidth.addOnChangeListener { _, value, fromUser ->
+            tvDockBorderWidth.text = "Rim Width: ${"%.1f".format(value)} dp"
+            if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(borderWidthDp = value) }
         }
         switchDockHomeOnly.setOnCheckedChangeListener { _, isChecked ->
             if (!suppressDockEvents) updateDockConfig { it.copy(homeScreenOnly = isChecked) }
@@ -1009,7 +1030,7 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
                 if (isChecked) {
-                    toast("Original launcher icons will render above the dock. Tap Apply Live Wallpaper to activate this mode.")
+                    toast("Dock is drawn behind your icons, so they are not tinted. Tap Apply Live Wallpaper to switch it on.")
                 }
                 syncDockOverlayUi()
             }
@@ -1153,7 +1174,7 @@ class MainActivity : AppCompatActivity() {
         ThemeEngine.applyDualToneGlassHeader(
             view = headerBar,
             palette = palette,
-            enabled = ThemePaletteManager.isDualToneHeaderEnabled(this),
+            enabled = palette.designStyle != AppPalette.MATERIAL_BLACK && ThemePaletteManager.isDualToneHeaderEnabled(this),
             window = window,
             blurIntensity = ThemePaletteManager.getDualToneBlurIntensity(this),
             liquidIntensity = ThemePaletteManager.getDualToneLiquidIntensity(this)
@@ -1581,142 +1602,78 @@ class MainActivity : AppCompatActivity() {
         pageDock.addView(card)
     }
 
-    /** ULTRA Player style header: accent title capsule + frosted round/pill action buttons. */
+    /** Iconify-style header: large plain title on the page background, round tonal action buttons. */
     private fun applyUltraHeader(palette: ResolvedThemePalette) {
         val d = resources.displayMetrics.density
         findViewById<TextView>(R.id.tvHeaderVersion)?.visibility = View.GONE
         findViewById<TextView>(R.id.tvAppTitle)?.let { title ->
             title.tag = "keep_text_color"
             title.text = "ColorOS Tuner"
-            title.textSize = 18f
-            title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
-            title.setTextColor(Color.WHITE)
-            title.setPadding((20 * d).toInt(), (11 * d).toInt(), (22 * d).toInt(), (11 * d).toInt())
-            val accentTop = androidx.core.graphics.ColorUtils.blendARGB(palette.primary, Color.WHITE, 0.10f)
-            val accentBottom = androidx.core.graphics.ColorUtils.blendARGB(palette.primary, Color.BLACK, 0.18f)
-            val halo = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = 999f * d
-                setColor(if (palette.isDark) androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 22) else Color.WHITE)
-                setStroke(1, if (palette.isDark) androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 40)
-                    else Color.parseColor("#E4E4EA"))
-            }
-            val core = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(accentTop, accentBottom)
-            ).apply {
-                cornerRadius = 999f * d
-                setStroke(1, androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 60))
-            }
-            title.background = android.graphics.drawable.LayerDrawable(arrayOf(halo, core)).apply {
-                val inset = (4 * d).toInt()
-                setLayerInset(1, inset, inset, inset, inset)
-            }
+            title.textSize = 26f
+            title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+            title.setTextColor(palette.textPrimary)
+            title.setPadding((4 * d).toInt(), 0, 0, 0)
+            title.background = null
             title.elevation = 0f
         }
-        val btnFill = if (palette.isDark) Color.parseColor("#E61A1D24") else Color.parseColor("#E6FFFFFF")
-        val btnStroke = if (palette.isDark) androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 36)
-            else Color.parseColor("#E4E4EA")
-        val btnText = if (palette.isDark) Color.parseColor("#E4E4E7") else Color.parseColor("#18181B")
         if (btnMoreTools.text?.toString() == "More") btnMoreTools.text = "⋮"
         listOf(btnThemePalette, btnMoreTools, btnCheckUpdate).forEach { btn ->
-            btn.backgroundTintList = android.content.res.ColorStateList.valueOf(btnFill)
-            btn.setTextColor(btnText)
-            btn.strokeWidth = 1
-            btn.strokeColor = android.content.res.ColorStateList.valueOf(btnStroke)
+            btn.backgroundTintList = android.content.res.ColorStateList.valueOf(palette.surfaceElevated)
+            btn.setTextColor(palette.textPrimary)
+            btn.strokeWidth = 0
             btn.cornerRadius = (999 * d).toInt()
-            btn.minHeight = (48 * d).toInt()
-            btn.minimumHeight = (48 * d).toInt()
+            btn.minHeight = (44 * d).toInt()
+            btn.minimumHeight = (44 * d).toInt()
             btn.insetTop = 0
             btn.insetBottom = 0
+            btn.isAllCaps = false
         }
-        btnMoreTools.minWidth = (48 * d).toInt()
-        btnMoreTools.minimumWidth = (48 * d).toInt()
+        btnMoreTools.minWidth = (44 * d).toInt()
+        btnMoreTools.minimumWidth = (44 * d).toInt()
         btnMoreTools.textSize = 20f
     }
 
     /**
-     * ULTRA Player style collapsible card header: 56dp layered medallion, bold title with
-     * a grey live-status subtitle, a tinted capsule badge and a circular accent chevron.
+     * Iconify-style collapsible card header: accent icon, title with a grey live-status
+     * summary, and a plain chevron that rotates when the card opens.
      */
     private fun buildUltraCardRow(
         card: LinearLayout,
         title: TextView,
         bodyViews: List<View>,
-        cardIndex: Int,
-        statusLabel: String,
+        @Suppress("UNUSED_PARAMETER") cardIndex: Int,
+        @Suppress("UNUSED_PARAMETER") statusLabel: String,
         iconRes: Int,
         palette: ResolvedThemePalette
     ) {
         val d = resources.displayMetrics.density
-        val medallionPairs = listOf(
-            Color.parseColor("#F43F5E") to Color.parseColor("#E11D48"),
-            Color.parseColor("#3B82F6") to Color.parseColor("#2563EB"),
-            Color.parseColor("#A855F7") to Color.parseColor("#7C3AED"),
-            Color.parseColor("#EC4899") to Color.parseColor("#DB2777"),
-            Color.parseColor("#F59E0B") to Color.parseColor("#D97706")
-        )
-        val (medTop, medBottom) = medallionPairs[cardIndex % medallionPairs.size]
+        card.setPadding((20 * d).toInt(), (16 * d).toInt(), (16 * d).toInt(), (16 * d).toInt())
 
-        card.setPadding((14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt())
-
-        val glow = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
-            gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT
-            gradientRadius = 30f * d
-            colors = intArrayOf(
-                androidx.core.graphics.ColorUtils.setAlphaComponent(medTop, if (palette.isDark) 96 else 56),
-                Color.TRANSPARENT
-            )
-        }
-        val halo = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-            if (palette.isDark) intArrayOf(
-                androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 46),
-                androidx.core.graphics.ColorUtils.setAlphaComponent(Color.BLACK, 64)
-            ) else intArrayOf(
-                androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 230),
-                androidx.core.graphics.ColorUtils.setAlphaComponent(Color.parseColor("#CBD5E1"), 165)
-            )
-        ).apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
-            setStroke(1, if (palette.isDark) androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 72)
-                else androidx.core.graphics.ColorUtils.setAlphaComponent(medTop, 55))
-        }
-        val core = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(androidx.core.graphics.ColorUtils.blendARGB(medTop, Color.WHITE, 0.16f), medTop, medBottom)
-        ).apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
-            setStroke(1, androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 95))
-        }
-        val medallion = FrameLayout(this).apply {
-            background = android.graphics.drawable.LayerDrawable(arrayOf(glow, halo, core)).apply {
-                setLayerInset(1, (2 * d).toInt(), (2 * d).toInt(), (2 * d).toInt(), (2 * d).toInt())
-                setLayerInset(2, (7 * d).toInt(), (7 * d).toInt(), (7 * d).toInt(), (7 * d).toInt())
-            }
-            addView(android.widget.ImageView(this@MainActivity).apply {
-                setImageResource(iconRes)
-                setColorFilter(Color.WHITE)
-            }, FrameLayout.LayoutParams((21 * d).toInt(), (21 * d).toInt(), android.view.Gravity.CENTER))
+        val icon = android.widget.ImageView(this).apply {
+            setImageResource(iconRes)
+            setColorFilter(palette.accentText)
         }
 
         val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         title.setPadding(0, 0, 0, 0)
-        title.textSize = 15f
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
-        title.setTextColor(if (palette.isDark) Color.WHITE else Color.parseColor("#09090B"))
+        title.alpha = 1f
+        title.textSize = 16f
+        title.tag = "keep_text_color"
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+        title.setTextColor(palette.textPrimary)
         textCol.addView(title)
 
-        // Use the card's first short status line (e.g. "Accessibility Service: ENABLED") as the subtitle.
+        // The card's first short status line (e.g. "Accessibility Service: ENABLED") becomes the summary.
         var remaining = bodyViews
         val first = bodyViews.firstOrNull()
         if (first is TextView && first !is android.widget.Button && first !is android.widget.EditText &&
             first !is android.widget.CompoundButton && (first.text?.length ?: 0) in 1..140
         ) {
             remaining = bodyViews.drop(1)
-            first.textSize = 11.5f
-            first.setTextColor(if (palette.isDark) Color.parseColor("#A1A1AA") else Color.parseColor("#52525B"))
             first.tag = "keep_text_color"
+            first.alpha = 1f
+            first.textSize = 13.5f
+            first.setTextColor(palette.textSecondary)
             first.maxLines = 2
             first.ellipsize = android.text.TextUtils.TruncateAt.END
             first.background = null
@@ -1726,53 +1683,28 @@ class MainActivity : AppCompatActivity() {
             textCol.addView(first)
         }
 
-        val badge = TextView(this).apply {
-            tag = "keep_text_color"
-            text = statusLabel
-            textSize = 10f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(medTop)
-            setPadding((9 * d).toInt(), (4 * d).toInt(), (9 * d).toInt(), (4 * d).toInt())
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = 999f * d
-                setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(medTop, if (palette.isDark) 36 else 22))
-                setStroke(1, androidx.core.graphics.ColorUtils.setAlphaComponent(medTop, 85))
-            }
-        }
-        val accent = palette.primary
-        val chevron = TextView(this).apply {
-            tag = "keep_text_color"
-            text = "›"
-            textSize = 17f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(accent)
-            gravity = android.view.Gravity.CENTER
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, if (palette.isDark) 32 else 18))
-                setStroke(1, androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 68))
-            }
+        val chevron = android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.ic_chevron_right_m3)
+            setColorFilter(palette.textSecondary)
         }
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
-            addView(medallion, LinearLayout.LayoutParams((56 * d).toInt(), (56 * d).toInt()).apply {
-                marginEnd = (12 * d).toInt()
+            minimumHeight = (48 * d).toInt()
+            addView(icon, LinearLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt()).apply {
+                marginEnd = (18 * d).toInt()
             })
             addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = (8 * d).toInt()
             })
-            addView(badge, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                marginEnd = (8 * d).toInt()
-            })
-            addView(chevron, LinearLayout.LayoutParams((34 * d).toInt(), (34 * d).toInt()))
+            addView(chevron, LinearLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt()))
         }
         card.addView(header)
 
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, (12 * d).toInt(), 0, 0)
+            setPadding((4 * d).toInt(), (14 * d).toInt(), (4 * d).toInt(), 0)
             visibility = View.GONE
         }
         remaining.forEach { body.addView(it) }
@@ -1782,9 +1714,8 @@ class MainActivity : AppCompatActivity() {
             (card.parent as? ViewGroup)?.let { android.transition.TransitionManager.beginDelayedTransition(it) }
             val expanded = body.visibility == View.VISIBLE
             body.visibility = if (expanded) View.GONE else View.VISIBLE
-            chevron.text = if (expanded) "›" else "⌄"
+            chevron.animate().rotation(if (expanded) 0f else 90f).setDuration(180).start()
         }
-        ThemeEngine.attachSpringTouch(header, true)
     }
 
     private fun applyIconifyLayoutPolish() {
@@ -1795,14 +1726,25 @@ class MainActivity : AppCompatActivity() {
             pageGestures to "GESTURES",
             pageAbout to "SYSTEM & ABOUT"
         )
+        val cleanStyle = ThemeEngine.resolvePalette(this).designStyle == AppPalette.MATERIAL_BLACK
         sections.forEach { (page, title) ->
             val header = TextView(this).apply {
-                text = title
-                textSize = 11.5f
-                letterSpacing = 0.08f
-                alpha = 0.65f
-                setTypeface(typeface, Typeface.BOLD)
-                setPadding(dpToPx(6), dpToPx(2), dpToPx(6), dpToPx(8))
+                if (cleanStyle) {
+                    text = title.lowercase().replaceFirstChar { it.uppercase() }
+                        .replace("& font", "& Font").replace("& about", "& About")
+                    textSize = 14f
+                    tag = "keep_text_color"
+                    setTextColor(ThemeEngine.resolvePalette(this@MainActivity).accentText)
+                    setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+                    setPadding(dpToPx(8), dpToPx(8), dpToPx(8), dpToPx(10))
+                } else {
+                    text = title
+                    textSize = 11.5f
+                    letterSpacing = 0.08f
+                    alpha = 0.65f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setPadding(dpToPx(6), dpToPx(2), dpToPx(6), dpToPx(8))
+                }
             }
             page.addView(header, 0)
         }
@@ -2038,7 +1980,7 @@ class MainActivity : AppCompatActivity() {
     ): View {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpToPx(14), dpToPx(12), dpToPx(14), dpToPx(12))
+            setPadding(dpToPx(18), dpToPx(14), dpToPx(18), dpToPx(16))
             layoutParams = FrameLayout.LayoutParams(-1, -2)
         }
         themedCards += card
@@ -2095,12 +2037,14 @@ class MainActivity : AppCompatActivity() {
             btnToggle.text = if (livePreviewExpanded) "Hide" else "Show"
             descTv.visibility = if (livePreviewExpanded) View.VISIBLE else View.GONE
             bodyHolder.visibility = if (livePreviewExpanded) View.VISIBLE else View.GONE
+            val clean = palette.designStyle == AppPalette.MATERIAL_BLACK
             listOf(btnToggle, btnExpand).forEach { pill ->
-                pill.setTextColor(palette.accentText)
+                pill.setTextColor(if (clean) palette.textPrimary else palette.accentText)
+                if (clean) pill.setPadding(dpToPx(14), dpToPx(6), dpToPx(14), dpToPx(6))
                 ThemeEngine.applyPillSurface(
                     pill,
-                    palette.primaryContainer,
-                    androidx.core.graphics.ColorUtils.setAlphaComponent(palette.accentText, 75),
+                    if (clean) palette.surfaceElevated else palette.primaryContainer,
+                    if (clean) palette.surfaceElevated else androidx.core.graphics.ColorUtils.setAlphaComponent(palette.accentText, 75),
                     999f,
                     palette.primary
                 )
@@ -2495,7 +2439,7 @@ class MainActivity : AppCompatActivity() {
         val cornerPx = dpToPx((cfg.cornerRadiusDp * 0.65f).roundToInt().coerceIn(0, 44)).toFloat()
         pill.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors).apply {
             cornerRadius = cornerPx
-            if (cfg.glassBorder) setStroke(dpToPx(1), LauncherDockPrefs.resolveBorderColor(cfg.style))
+            if (cfg.glassBorder) setStroke(LauncherDockPrefs.borderWidthPx(cfg, resources.displayMetrics.density), LauncherDockPrefs.resolveBorderColor(cfg))
         }
         val margin = dpToPx((cfg.horizontalMarginDp * 0.40f).roundToInt().coerceIn(0, 72))
         val height = dpToPx((cfg.heightDp * 0.48f).roundToInt().coerceIn(22, 92))
@@ -2912,7 +2856,7 @@ class MainActivity : AppCompatActivity() {
                 LauncherDockPrefs.resolveGradientColors(this@MainActivity, dock.style, dock.opacityPercent)
             ).apply {
                 cornerRadius = dockCorner
-                if (dock.glassBorder) setStroke(dpToPx(1), LauncherDockPrefs.resolveBorderColor(dock.style))
+                if (dock.glassBorder) setStroke(LauncherDockPrefs.borderWidthPx(dock, resources.displayMetrics.density), LauncherDockPrefs.resolveBorderColor(dock))
             }
         }
         val dockBlurClip = FrameLayout(this).apply {
@@ -3291,6 +3235,14 @@ class MainActivity : AppCompatActivity() {
             tvDockCornerRadius.text = "Corner Radius: $snappedCorner dp"
 
             switchDockBorder.isChecked = cfg.glassBorder
+            val snappedRimOpacity = ((cfg.borderOpacityPercent / 5f).roundToInt() * 5).coerceIn(0, 100)
+            sliderDockBorderOpacity.value = snappedRimOpacity.toFloat()
+            tvDockBorderOpacity.text = "Rim Opacity: $snappedRimOpacity%"
+            val snappedRimWidth = ((cfg.borderWidthDp * 2f).roundToInt() / 2f).coerceIn(0.5f, 6f)
+            sliderDockBorderWidth.value = snappedRimWidth
+            tvDockBorderWidth.text = "Rim Width: ${"%.1f".format(snappedRimWidth)} dp"
+            sliderDockBorderOpacity.isEnabled = cfg.glassBorder
+            sliderDockBorderWidth.isEnabled = cfg.glassBorder
             switchDockHomeOnly.isChecked = cfg.homeScreenOnly
             switchDockIconsForeground.isChecked = cfg.iconsForeground
             switchDockHideInAppDrawer.isChecked = cfg.hideInAppDrawer

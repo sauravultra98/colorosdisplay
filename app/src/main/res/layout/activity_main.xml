@@ -577,11 +577,43 @@
                             android:layout_height="wrap_content"
                             android:text="Luminous Glass Border Rim" />
 
+                        <TextView
+                            android:id="@+id/tvDockBorderOpacity"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Rim Opacity: 55%"
+                            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderDockBorderOpacity"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:stepSize="5"
+                            android:value="55"
+                            android:valueFrom="0"
+                            android:valueTo="100" />
+
+                        <TextView
+                            android:id="@+id/tvDockBorderWidth"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Rim Width: 1.0 dp"
+                            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+                        <com.google.android.material.slider.Slider
+                            android:id="@+id/sliderDockBorderWidth"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:stepSize="0.5"
+                            android:value="1"
+                            android:valueFrom="0.5"
+                            android:valueTo="6" />
+
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchDockIconsForeground"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Keep Original Launcher Icons in Foreground" />
+                            android:text="Dock behind icons (icons keep their colours)" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchDockHomeOnly"

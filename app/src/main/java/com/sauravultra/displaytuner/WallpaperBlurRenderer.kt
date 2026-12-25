@@ -269,8 +269,8 @@ object WallpaperBlurRenderer {
         if (cfg.glassBorder) {
             val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = max(1f, density * 1.0f)
-                color = LauncherDockPrefs.resolveBorderColor(cfg.style)
+                strokeWidth = max(1f, density * cfg.borderWidthDp)
+                color = LauncherDockPrefs.resolveBorderColor(cfg)
             }
             canvas.drawRoundRect(dockRect, cornerPx, cornerPx, borderPaint)
         }

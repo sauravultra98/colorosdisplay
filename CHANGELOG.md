@@ -1,3 +1,13 @@
+## v1.9.5 (2026-12-25)
+- **Clean, Iconify-style redesign:** Removed the two-tone header box. The header is now a plain title with simple round buttons. Cards are solid rounded containers with even padding. Each row has a small accent icon, a clear title, a one-line grey summary and a chevron.
+- **New dropdowns:** Plain rounded fields with a proper chevron and no coloured badges. The menu shows a tick on the selected item and opens upwards when there is no room below, so it no longer covers the tab bar.
+- **New sliders:** Thicker Material track and a solid round thumb, with no dotted tick marks.
+- **Calmer buttons:** Neutral tonal buttons; only destructive actions are red.
+- **Cleaner settings & themes:** Section headers in sentence case. The style is named "Clean" in Theme Studio. Light, Dark and Pitch Black are kept.
+- **Dock rim controls:** New *Rim Opacity* (0-100%) and *Rim Width* (0.5-6 dp) sliders for the dock's glass border.
+- **Untinted dock icons:** The switch is renamed to *Dock behind icons (icons keep their colours)*. With it on, the dock is drawn by the live wallpaper behind your launcher icons, so the icons are never tinted. The overlay mode always sits on top of the icons.
+- Live status bar and dock previews are kept.
+
 ## v1.9.4 (2026-12-25)
 - **ULTRA Player look:** The app now matches the ULTRA Player design: an accent title capsule and round frosted buttons in the header, frosted 24dp cards with 56dp glowing medallion icons, a grey live-status subtitle, tinted capsule badges and circular accent chevrons, plus a floating pill tab bar with a raised capsule behind the selected tab.
 - Default accent is now **Crimson Rose** to match ULTRA Player (change it any time in Theme Studio). Your Light / Dark / Pitch Black choice is kept.

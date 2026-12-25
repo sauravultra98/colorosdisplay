@@ -70,7 +70,7 @@ class DockWallpaperService : WallpaperService() {
             val wallpaperTime = WallpaperBlurRenderer.getWallpaperFile(this@DockWallpaperService).lastModified()
             val sig = "${cfg.enabled}|${homeVisible}|${cfg.style.id}|${cfg.opacityPercent}|${cfg.blurRadius}|" +
                 "${cfg.heightDp}|${cfg.bottomOffsetDp}|${cfg.horizontalMarginDp}|${cfg.cornerRadiusDp}|" +
-                "${cfg.glassBorder}|$wallpaperTime|${surfaceW}x$surfaceH"
+                "${cfg.glassBorder}|${cfg.borderOpacityPercent}|${cfg.borderWidthDp}|$wallpaperTime|${surfaceW}x$surfaceH"
             if (sig == lastConfigSig && !forceReloadBitmap) return
             lastConfigSig = sig
 

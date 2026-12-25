@@ -127,8 +127,8 @@ object ThemeEngine {
 
         val bg = when {
             isAmoled -> Color.BLACK
-            isFlat && isDark -> Color.parseColor("#09090B")
-            isFlat -> Color.parseColor("#EEEEF2")
+            isFlat && isDark -> Color.parseColor("#111113")
+            isFlat -> Color.parseColor("#F4F4F6")
             isMono && isDark -> Color.parseColor("#0B0B0E")
             isMono -> Color.parseColor("#F5F5F7")
             isDark && style == AppPalette.FLUID_GLASS -> Color.parseColor("#080D16")
@@ -146,8 +146,8 @@ object ThemeEngine {
         }
 
         val surface = when {
-            isFlat && isAmoled -> Color.BLACK
-            isFlat && isDark -> Color.parseColor("#121216")
+            isFlat && isAmoled -> Color.parseColor("#121214")
+            isFlat && isDark -> Color.parseColor("#1C1C1F")
             isFlat -> Color.WHITE
             isAmoled -> Color.parseColor("#0D1017")
             isMono && isDark -> Color.parseColor("#141418")
@@ -159,9 +159,9 @@ object ThemeEngine {
         }
 
         val surfaceElevated = when {
-            isFlat && isAmoled -> Color.parseColor("#141417")
-            isFlat && isDark -> Color.parseColor("#1A1A1F")
-            isFlat -> Color.parseColor("#F4F4F7")
+            isFlat && isAmoled -> Color.parseColor("#1C1C1F")
+            isFlat && isDark -> Color.parseColor("#26262A")
+            isFlat -> Color.parseColor("#EDEDF0")
             isAmoled -> Color.parseColor("#151A24")
             isMono && isDark -> Color.parseColor("#1D1D23")
             isMono -> Color.parseColor("#EAEAEF")
@@ -183,8 +183,8 @@ object ThemeEngine {
         }
 
         val strokeColor = when {
-            isFlat && isDark -> Color.parseColor("#26FFFFFF")
-            isFlat -> Color.parseColor("#E4E4EA")
+            isFlat && isDark -> Color.parseColor("#1FFFFFFF")
+            isFlat -> Color.parseColor("#E2E2E7")
             style == AppPalette.FLUID_GLASS || style == AppPalette.COLORFUL -> {
                 if (isDark) Color.parseColor("#38FFFFFF") else Color.parseColor("#B8FFFFFF")
             }
@@ -193,14 +193,14 @@ object ThemeEngine {
         }
 
         val textPrimary = when {
-            isFlat && isDark -> Color.WHITE
-            isFlat -> Color.parseColor("#09090B")
+            isFlat && isDark -> Color.parseColor("#E6E6EA")
+            isFlat -> Color.parseColor("#1B1B1F")
             isDark -> Color.parseColor("#F8FAFC")
             else -> Color.parseColor("#0F172A")
         }
         val textSecondary = when {
-            isFlat && isDark -> Color.parseColor("#A1A1AA")
-            isFlat -> Color.parseColor("#52525B")
+            isFlat && isDark -> Color.parseColor("#A0A0A8")
+            isFlat -> Color.parseColor("#5F5F66")
             isDark -> Color.parseColor("#94A3B8")
             else -> Color.parseColor("#475569")
         }
@@ -342,19 +342,15 @@ object ThemeEngine {
     ) {
         val density = view.resources.displayMetrics.density
         if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
-            // ULTRA Player card: soft frosted vertical gradient, 24dp corners, 1px light rim, no shadow.
+            // Iconify-style container: solid surface, 24dp corners, no gradient, border or shadow.
             val r = 24f * density
-            val top = if (palette.isDark) ColorUtils.setAlphaComponent(Color.parseColor("#18181C"), if (elevated) 190 else 155)
-                else ColorUtils.setAlphaComponent(Color.WHITE, if (elevated) 216 else 192)
-            val bottom = if (palette.isDark) ColorUtils.setAlphaComponent(Color.parseColor("#101014"), if (elevated) 165 else 132)
-                else ColorUtils.setAlphaComponent(Color.parseColor("#EEF2F8"), if (elevated) 194 else 170)
-            val bg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)).apply {
+            val bg = GradientDrawable().apply {
                 cornerRadius = r
-                if (showBorder) setStroke(1, ColorUtils.setAlphaComponent(Color.WHITE, if (palette.isDark) 46 else 185))
+                setColor(if (elevated) palette.surfaceElevated else palette.surface)
             }
             view.background = if (clickableRipple) {
                 RippleDrawable(
-                    ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.primary, 40)),
+                    ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.textPrimary, 28)),
                     bg,
                     GradientDrawable().apply { cornerRadius = r; setColor(Color.WHITE) }
                 )
@@ -541,19 +537,16 @@ object ThemeEngine {
             lp?.topMargin = (4 * d).toInt()
             bar.layoutParams = lp
         }
-        bar.setPadding((6 * d).toInt(), (4 * d).toInt(), (6 * d).toInt(), (4 * d).toInt())
+        // Docked bars keep the gesture-bar inset padding applied by the activity.
+        val keepBottom = if (style == BottomBarStyle.DOCKED_EDGE) bar.paddingBottom.coerceAtLeast((4 * d).toInt()) else (4 * d).toInt()
+        bar.setPadding((6 * d).toInt(), (4 * d).toInt(), (6 * d).toInt(), keepBottom)
         bar.itemPaddingTop = (8 * d).toInt()
         bar.itemPaddingBottom = (8 * d).toInt()
 
         bar.background = if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
-            GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                if (palette.isDark) intArrayOf(Color.parseColor("#1C1C21"), Color.parseColor("#121216"))
-                else intArrayOf(Color.parseColor("#FDFDFE"), Color.parseColor("#F1F1F5"))
-            ).apply {
+            GradientDrawable().apply {
                 cornerRadius = radiusPx
-                setStroke((1f * d).toInt().coerceAtLeast(1),
-                    if (palette.isDark) ColorUtils.setAlphaComponent(Color.WHITE, 40) else Color.parseColor("#E4E4EA"))
+                setColor(palette.surface)
             }
         } else when (surfaceStyle) {
             CardSurfaceStyle.SOLID -> GradientDrawable().apply {
@@ -606,14 +599,13 @@ object ThemeEngine {
         if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
             // ULTRA Player: neutral raised capsule behind the selected tab, accent icon + label.
             bar.itemActiveIndicatorColor = ColorStateList.valueOf(
-                if (palette.isDark) ColorUtils.setAlphaComponent(Color.WHITE, 30)
-                else ColorUtils.setAlphaComponent(Color.WHITE, 235)
+                ColorUtils.setAlphaComponent(palette.primary, if (palette.isDark) 56 else 36)
             )
-            bar.itemActiveIndicatorWidth = (76 * d).toInt()
-            bar.itemActiveIndicatorHeight = (40 * d).toInt()
+            bar.itemActiveIndicatorWidth = (64 * d).toInt()
+            bar.itemActiveIndicatorHeight = (32 * d).toInt()
             val ultraTint = ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(palette.primary, if (palette.isDark) Color.parseColor("#CBD5E1") else Color.parseColor("#334155"))
+                intArrayOf(palette.accentText, palette.textSecondary)
             )
             bar.itemIconTintList = ultraTint
             bar.itemTextColor = ultraTint
@@ -622,7 +614,7 @@ object ThemeEngine {
                 ColorUtils.setAlphaComponent(palette.primary, if (palette.isDark) 58 else 42)
             )
         }
-        bar.elevation = when (surfaceStyle) {
+        bar.elevation = if (palette.designStyle == AppPalette.MATERIAL_BLACK) 0f else when (surfaceStyle) {
             CardSurfaceStyle.NEUMORPH -> 12f * d
             CardSurfaceStyle.GLASS -> 10f * d
             CardSurfaceStyle.SOLID -> 0f
@@ -665,6 +657,16 @@ object ThemeEngine {
                 root.haloTintList = ColorStateList.valueOf(
                     ColorUtils.setAlphaComponent(palette.primary, 68)
                 )
+                root.isTickVisible = false
+                if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
+                    root.trackHeight = (6 * d).toInt()
+                    root.thumbRadius = (10 * d).toInt()
+                    root.thumbStrokeWidth = 0f
+                    root.thumbTintList = ColorStateList.valueOf(palette.primary)
+                    root.trackInactiveTintList = ColorStateList.valueOf(palette.surfaceElevated)
+                    root.haloRadius = (18 * d).toInt()
+                    root.haloTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.primary, 40))
+                }
             }
             is RangeSlider -> {
                 val (trackH, thumbR) = when (sliderStyle) {
@@ -684,6 +686,16 @@ object ThemeEngine {
                 root.haloTintList = ColorStateList.valueOf(
                     ColorUtils.setAlphaComponent(palette.primary, 68)
                 )
+                root.isTickVisible = false
+                if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
+                    root.trackHeight = (6 * d).toInt()
+                    root.thumbRadius = (10 * d).toInt()
+                    root.thumbStrokeWidth = 0f
+                    root.thumbTintList = ColorStateList.valueOf(palette.primary)
+                    root.trackInactiveTintList = ColorStateList.valueOf(palette.surfaceElevated)
+                    root.haloRadius = (18 * d).toInt()
+                    root.haloTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.primary, 40))
+                }
             }
             is ProgressBar -> {
                 root.progressTintList = ColorStateList.valueOf(palette.primary)
@@ -737,7 +749,31 @@ object ThemeEngine {
                 root.setTypeface(baseTypeface, root.typeface?.style ?: Typeface.BOLD)
                 val isDanger = root.id in dangerViewIds
                 val isOutlined = root.strokeWidth > 0 && root.tag != "dropdown_pill"
+                val clean = palette.designStyle == AppPalette.MATERIAL_BLACK
+                if (clean && root.tag != "dropdown_pill") {
+                    root.cornerRadius = (20 * d).toInt()
+                    root.insetTop = 0
+                    root.insetBottom = 0
+                    root.minHeight = (48 * d).toInt()
+                    root.minimumHeight = (48 * d).toInt()
+                    root.isAllCaps = false
+                }
                 when {
+                    clean && isDanger -> {
+                        root.backgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(Color.parseColor("#EF4444"), if (palette.isDark) 46 else 30))
+                        root.strokeWidth = 0
+                        root.setTextColor(if (palette.isDark) Color.parseColor("#FCA5A5") else Color.parseColor("#B91C1C"))
+                    }
+                    clean && (root.tag == "tonal_btn" || root.id == R.id.btnThemePalette || root.id == R.id.btnCheckUpdate) -> {
+                        root.backgroundTintList = ColorStateList.valueOf(palette.surfaceElevated)
+                        root.strokeWidth = 0
+                        root.setTextColor(palette.textPrimary)
+                    }
+                    clean && isOutlined -> {
+                        root.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+                        root.strokeColor = ColorStateList.valueOf(palette.strokeColor)
+                        root.setTextColor(palette.textPrimary)
+                    }
                     isDanger -> {
                         val dangerFill = Color.parseColor("#DC2626")
                         root.backgroundTintList = ColorStateList.valueOf(dangerFill)
@@ -895,6 +931,22 @@ object ThemeEngine {
                 CardSurfaceStyle.NEUMORPH -> ColorUtils.blendARGB(palette.surfaceElevated, palette.primaryContainer, 0.14f)
             }
             val stroke = ColorUtils.setAlphaComponent(palette.accentText, if (palette.isDark) 96 else 72)
+            if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
+                // Clean Material field: neutral fill, thin outline, label + chevron, no badge.
+                applyPillSurface(root, palette.surfaceElevated, palette.strokeColor, cornerDp = 14f, rippleTint = palette.textPrimary)
+                attachSpringTouch(root, false)
+                labelView.setTextColor(palette.textPrimary)
+                labelView.textSize = 15f
+                labelView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+                badgeView.visibility = View.GONE
+                chevronView.setImageResource(R.drawable.ic_chevron_down)
+                chevronView.clearColorFilter()
+                chevronView.setColorFilter(palette.textSecondary)
+                root.setPadding((16 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt())
+                setSelectedIndex(selectedIndex)
+                root.minimumHeight = (50 * d).toInt()
+                return
+            }
             applyPillSurface(root, fill, stroke, cornerDp = (palette.cornerRadiusDp * 0.72f).coerceIn(10f, 22f), rippleTint = palette.primary)
             attachSpringTouch(root, palette.isFluid)
             labelView.setTextColor(palette.textPrimary)
@@ -931,7 +983,13 @@ object ThemeEngine {
                     palette.surface,
                     255
                 )
-                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(topBg, bottomBg)).apply {
+                background = if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
+                    GradientDrawable().apply {
+                        cornerRadius = 20f * d
+                        setColor(palette.surfaceElevated)
+                        setStroke((1f * d).toInt().coerceAtLeast(1), palette.strokeColor)
+                    }
+                } else GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(topBg, bottomBg)).apply {
                     cornerRadius = 24f * d
                     setStroke(
                         (1.25f * d).toInt().coerceAtLeast(1),
@@ -962,7 +1020,12 @@ object ThemeEngine {
                     layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
                         if (position < items.lastIndex) bottomMargin = (4 * d).toInt()
                     }
-                    background = if (isSel) {
+                    background = if (isSel && palette.designStyle == AppPalette.MATERIAL_BLACK) {
+                        GradientDrawable().apply {
+                            cornerRadius = 12f * d
+                            setColor(ColorUtils.setAlphaComponent(palette.primary, if (palette.isDark) 40 else 26))
+                        }
+                    } else if (isSel) {
                         GradientDrawable().apply {
                             cornerRadius = 16f * d
                             setColor(ColorUtils.setAlphaComponent(palette.primary, if (palette.isDark) 62 else 34))
@@ -986,11 +1049,18 @@ object ThemeEngine {
                 }
                 row.addView(TextView(ctx).apply {
                     text = label
-                    textSize = 14f
+                    textSize = if (palette.designStyle == AppPalette.MATERIAL_BLACK) 15f else 14f
                     setTypeface(null, if (isSel) Typeface.BOLD else Typeface.NORMAL)
                     setTextColor(if (isSel) palette.accentText else palette.textPrimary)
                 }, LinearLayout.LayoutParams(0, -2, 1f))
-                if (isSel) {
+                if (isSel && palette.designStyle == AppPalette.MATERIAL_BLACK) {
+                    row.addView(TextView(ctx).apply {
+                        text = "✓"
+                        textSize = 16f
+                        setTypeface(null, Typeface.BOLD)
+                        setTextColor(palette.accentText)
+                    })
+                } else if (isSel) {
                     val checkBadge = TextView(ctx).apply {
                         text = "✓"
                         textSize = 12f
@@ -1019,7 +1089,7 @@ object ThemeEngine {
             dialog.setContentView(card)
             dialog.window?.let { win ->
                 win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-                win.setDimAmount(if (palette.isDark) 0.28f else 0.16f)
+                win.setDimAmount(if (palette.designStyle == AppPalette.MATERIAL_BLACK) 0.32f else if (palette.isDark) 0.28f else 0.16f)
                 val loc = IntArray(2)
                 root.getLocationOnScreen(loc)
                 val targetWidth = root.width.coerceAtLeast((256 * d).toInt())
@@ -1029,7 +1099,19 @@ object ThemeEngine {
                 lp.width = targetWidth.coerceAtMost(screenW - (28 * d).toInt())
                 lp.height = WindowManager.LayoutParams.WRAP_CONTENT
                 lp.x = loc[0].coerceIn((14 * d).toInt(), (screenW - lp.width - (14 * d).toInt()).coerceAtLeast((14 * d).toInt()))
-                lp.y = (loc[1] + root.height + (6 * d).toInt()).coerceAtLeast((48 * d).toInt())
+                val screenH = ctx.resources.displayMetrics.heightPixels
+                card.measure(
+                    View.MeasureSpec.makeMeasureSpec(lp.width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                )
+                val popupH = card.measuredHeight
+                val below = loc[1] + root.height + (6 * d).toInt()
+                val bottomLimit = screenH - (96 * d).toInt() // keep clear of the bottom tab bar
+                lp.y = if (below + popupH > bottomLimit) {
+                    (loc[1] - popupH - (6 * d).toInt()).coerceAtLeast((48 * d).toInt())
+                } else {
+                    below.coerceAtLeast((48 * d).toInt())
+                }
                 win.attributes = lp
             }
             dialog.setCanceledOnTouchOutside(true)

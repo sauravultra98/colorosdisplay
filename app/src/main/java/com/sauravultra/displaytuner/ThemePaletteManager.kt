@@ -30,8 +30,8 @@ enum class AppPalette(
     ),
     MATERIAL_BLACK(
         "material_black",
-        "ULTRA",
-        "ULTRA Player look: medallion icons, frosted cards & floating pill bar",
+        "Clean",
+        "Iconify-style Material You: solid rounded containers, no blur",
         R.style.Theme_ColorOSDisplayTuner_MaterialBlack,
         R.style.Theme_ColorOSDisplayTuner_MaterialBlack_Dark
     ),
@@ -411,9 +411,25 @@ object ThemePaletteManager {
             .apply()
     }
 
+    /** v1.9.5: Iconify-style clean look; removes the dual-tone header box, docks the tab bar. */
+    private fun migrateToCleanOnce(context: Context) {
+        val p = prefs(context)
+        if (p.getBoolean("clean_v195_applied", false)) return
+        p.edit()
+            .putString("selected_palette", AppPalette.MATERIAL_BLACK.id)
+            .putBoolean("dual_tone_header", false)
+            .putString("bottom_bar_style", BottomBarStyle.DOCKED_EDGE.id)
+            .putString("bottom_bar_surface", CardSurfaceStyle.SOLID.id)
+            .putBoolean("bottom_bar_blur", false)
+            .putString("slider_style", SliderStyle.MATERIAL.id)
+            .putBoolean("clean_v195_applied", true)
+            .apply()
+    }
+
     fun applyThemeBeforeSuper(activity: Activity) {
         migrateToFlatOnce(activity)
         migrateToUltraOnce(activity)
+        migrateToCleanOnce(activity)
         val mode = getThemeMode(activity)
         AppCompatDelegate.setDefaultNightMode(
             when (mode) {
