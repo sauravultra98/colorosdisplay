@@ -59,14 +59,10 @@ run_pass() {
     tap_text "$tab"; sleep 2
     shot "${mode}_${tab}_0"
   done
-  expand_and_scroll Status "Status Bar Background (All Apps & Launcher)" 5
-  expand_and_scroll Dock "ColorOS 17 Launcher • Blur Dock Background" 8
-  expand_and_scroll Display "Multilevel Font Size (font_scale)" 2
+  expand_and_scroll Status "Status bar background" 5
+  expand_and_scroll Dock "Home screen dock" 8
+  expand_and_scroll Display "Font size" 2
   expand_and_scroll About "Theme & Appearance" 4
-  tap_text "Status"; sleep 2
-  tap_text "Quick Actions"; sleep 1.5
-  shot "${mode}_dropdown_open"
-  adb shell input keyevent 4; sleep 1
   tap_text "Dock"; sleep 2
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb shell cat /sdcard/ui.xml > "$OUT/${mode}_dock_hierarchy.xml"

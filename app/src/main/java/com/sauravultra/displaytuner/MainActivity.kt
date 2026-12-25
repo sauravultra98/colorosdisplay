@@ -399,22 +399,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupInsets() {
         val headerBar = findViewById<LinearLayout>(R.id.headerBar)
-        val contentContainer = findViewById<LinearLayout>(R.id.contentContainer)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootContainer)) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             headerBar.updatePadding(top = bars.top + dpToPx(10))
             applyHeaderTheme(ThemeEngine.resolvePalette(this))
-            contentContainer.updatePadding(bottom = bars.bottom + dpToPx(98))
-            val nav = findViewById<BottomNavigationView>(R.id.bottomNavigation)
-            val docked = ThemePaletteManager.getBottomBarStyle(this) == BottomBarStyle.DOCKED_EDGE
-            (nav.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-                // Docked bar sits on the screen edge and pads itself above the gesture bar.
-                lp.bottomMargin = if (docked) 0 else bars.bottom + dpToPx(8)
-                nav.layoutParams = lp
-            }
-            nav.updatePadding(top = dpToPx(4), bottom = if (docked) bars.bottom + dpToPx(4) else dpToPx(4))
+            navBarInsetPx = bars.bottom
+            layoutBottomBar()
             insets
         }
+        // Stop BottomNavigationView from adding its own inset padding on top of ours.
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById<BottomNavigationView>(R.id.bottomNavigation)) { _, insets -> insets }
     }
 
     private fun bindViews() {
@@ -852,7 +846,7 @@ class MainActivity : AppCompatActivity() {
         }
         sliderStatusBarOpacity.addOnChangeListener { _, value, fromUser ->
             val pct = value.roundToInt()
-            tvStatusBarOpacity.text = "Scrim Opacity: $pct%"
+            tvStatusBarOpacity.text = "Opacity · $pct%"
             if (fromUser && !suppressStatusBarEvents) {
                 val cur = StatusBarOverlayPrefs.load(this)
                 StatusBarOverlayPrefs.save(this, cur.copy(opacityPercent = pct))
@@ -861,7 +855,7 @@ class MainActivity : AppCompatActivity() {
         }
         sliderStatusBarBlur.addOnChangeListener { _, value, fromUser ->
             val blur = value.roundToInt()
-            tvStatusBarBlur.text = "Glass Blur Behind: $blur px (Android 12+)"
+            tvStatusBarBlur.text = "Blur · $blur px"
             if (fromUser && !suppressStatusBarEvents) {
                 val cur = StatusBarOverlayPrefs.load(this)
                 StatusBarOverlayPrefs.save(this, cur.copy(blurRadius = blur))
@@ -871,7 +865,7 @@ class MainActivity : AppCompatActivity() {
         sliderStatusBarHeightOffset.addOnChangeListener { _, value, fromUser ->
             val offset = value.roundToInt()
             val sign = if (offset > 0) "+" else ""
-            tvStatusBarHeightOffset.text = "Height Offset: ${sign}${offset} dp"
+            tvStatusBarHeightOffset.text = "Height offset · ${sign}${offset} dp"
             if (fromUser && !suppressStatusBarEvents) {
                 val cur = StatusBarOverlayPrefs.load(this)
                 StatusBarOverlayPrefs.save(this, cur.copy(heightOffsetDp = offset))
@@ -880,7 +874,7 @@ class MainActivity : AppCompatActivity() {
         }
         sliderStatusBarCornerRadius.addOnChangeListener { _, value, fromUser ->
             val radius = value.roundToInt()
-            tvStatusBarCornerRadius.text = "Bottom Corner Radius: $radius dp"
+            tvStatusBarCornerRadius.text = "Bottom corners · $radius dp"
             if (fromUser && !suppressStatusBarEvents) {
                 val cur = StatusBarOverlayPrefs.load(this)
                 StatusBarOverlayPrefs.save(this, cur.copy(bottomCornerRadiusDp = radius))
@@ -989,33 +983,33 @@ class MainActivity : AppCompatActivity() {
         }
         sliderDockOpacity.addOnChangeListener { _, value, fromUser ->
             val pct = value.roundToInt()
-            tvDockOpacity.text = "Dock Tint Opacity: $pct%"
+            tvDockOpacity.text = "Tint opacity · $pct%"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(opacityPercent = pct) }
         }
         sliderDockBlur.addOnChangeListener { _, value, fromUser ->
             val blur = value.roundToInt()
-            tvDockBlur.text = "Liquid Glass Blur Strength: $blur px (Android 12+)"
+            tvDockBlur.text = "Blur · $blur px"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(blurRadius = blur) }
         }
         sliderDockHeight.addOnChangeListener { _, value, fromUser ->
             val h = value.roundToInt()
-            tvDockHeight.text = "Dock Pill Height: $h dp"
+            tvDockHeight.text = "Height · $h dp"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(heightDp = h) }
         }
         sliderDockBottomOffset.addOnChangeListener { _, value, fromUser ->
             val off = value.roundToInt()
             val sign = if (off > 0) "+" else ""
-            tvDockBottomOffset.text = "Bottom Offset (-250 to +250 dp): ${sign}${off} dp"
+            tvDockBottomOffset.text = "Bottom offset · ${sign}${off} dp"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(bottomOffsetDp = off) }
         }
         sliderDockMargin.addOnChangeListener { _, value, fromUser ->
             val margin = value.roundToInt()
-            tvDockMargin.text = "Side Margin (-40 to +250 dp): $margin dp"
+            tvDockMargin.text = "Side margin · $margin dp"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(horizontalMarginDp = margin) }
         }
         sliderDockCornerRadius.addOnChangeListener { _, value, fromUser ->
             val radius = value.roundToInt()
-            tvDockCornerRadius.text = "Corner Radius: $radius dp"
+            tvDockCornerRadius.text = "Corner radius · $radius dp"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(cornerRadiusDp = radius) }
         }
         switchDockBorder.setOnCheckedChangeListener { _, isChecked ->
@@ -1025,11 +1019,11 @@ class MainActivity : AppCompatActivity() {
         }
         sliderDockBorderOpacity.addOnChangeListener { _, value, fromUser ->
             val pct = value.roundToInt()
-            tvDockBorderOpacity.text = "Rim Opacity: $pct%"
+            tvDockBorderOpacity.text = "Rim opacity · $pct%"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(borderOpacityPercent = pct) }
         }
         sliderDockBorderWidth.addOnChangeListener { _, value, fromUser ->
-            tvDockBorderWidth.text = "Rim Width: ${"%.1f".format(value)} dp"
+            tvDockBorderWidth.text = "Rim width · ${"%.1f".format(value)} dp"
             if (fromUser && !suppressDockEvents) updateDockConfig { it.copy(borderWidthDp = value) }
         }
         switchDockHomeOnly.setOnCheckedChangeListener { _, isChecked ->
@@ -1259,8 +1253,8 @@ class MainActivity : AppCompatActivity() {
         bottomNavigation.labelVisibilityMode =
             com.google.android.material.bottomnavigation.LabelVisibilityMode.LABEL_VISIBILITY_LABELED
         bottomNavigation.itemIconSize = dpToPx(23)
-        bottomNavigation.itemPaddingTop = dpToPx(8)
-        bottomNavigation.itemPaddingBottom = dpToPx(8)
+        bottomNavigation.itemPaddingTop = dpToPx(6)
+        bottomNavigation.itemPaddingBottom = dpToPx(6)
         ThemeEngine.applyBottomNavigationStyle(
             bar = bottomNavigation,
             palette = palette,
@@ -1269,6 +1263,39 @@ class MainActivity : AppCompatActivity() {
             blurEnabled = ThemePaletteManager.isBottomBarBlurEnabled(this),
             blurIntensity = ThemePaletteManager.getBottomBarBlurIntensity(this),
             liquidIntensity = ThemePaletteManager.getBottomBarLiquidIntensity(this)
+        )
+        layoutBottomBar()
+    }
+
+    /** System gesture/nav-bar height, captured from window insets. */
+    private var navBarInsetPx = 0
+
+    /**
+     * Single source of truth for the tab bar's spacing (Material's own inset padding is
+     * disabled so it can't stack on top of ours):
+     * - Docked: flush to the screen edge, equal space above the icons and below the labels,
+     *   plus the system gesture bar height.
+     * - Floating pill: lifted above the gesture bar with even inner padding.
+     */
+    private fun layoutBottomBar() {
+        if (!::bottomNavigation.isInitialized) return
+        val nav = bottomNavigation
+        val docked = ThemePaletteManager.getBottomBarStyle(this) == BottomBarStyle.DOCKED_EDGE
+        (nav.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+            if (docked) {
+                lp.leftMargin = 0; lp.rightMargin = 0; lp.bottomMargin = 0
+            } else {
+                lp.leftMargin = dpToPx(14); lp.rightMargin = dpToPx(14)
+                lp.bottomMargin = navBarInsetPx + dpToPx(10)
+            }
+            lp.topMargin = 0
+            nav.layoutParams = lp
+        }
+        nav.minimumHeight = dpToPx(64)
+        val vPad = dpToPx(6)
+        nav.setPadding(dpToPx(6), vPad, dpToPx(6), if (docked) navBarInsetPx + vPad else vPad)
+        findViewById<LinearLayout>(R.id.contentContainer)?.updatePadding(
+            bottom = navBarInsetPx + dpToPx(if (docked) 96 else 104)
         )
     }
 
@@ -1554,9 +1581,6 @@ class MainActivity : AppCompatActivity() {
         dockPreviewCard = addDockPreviewCard(livePreviewHost)
         displayPreviewCard = addDisplayPreviewCard(livePreviewHost)
         gestureTabController.build()
-        listOf(pageStatusBar, pageDock, pageDisplay, pageGestures, pageAbout).forEach {
-            addCommonQuickActionsDropdown(it)
-        }
 
         btnThemePalette.visibility = View.GONE
         btnMoreTools.visibility = View.VISIBLE
@@ -2045,7 +2069,7 @@ class MainActivity : AppCompatActivity() {
         fun syncToggleChrome() {
             val palette = ThemeEngine.resolvePalette(this)
             btnToggle.text = if (livePreviewExpanded) "Hide" else "Show"
-            descTv.visibility = if (livePreviewExpanded) View.VISIBLE else View.GONE
+            descTv.visibility = View.GONE
             bodyHolder.visibility = if (livePreviewExpanded) View.VISIBLE else View.GONE
             val clean = palette.designStyle == AppPalette.MATERIAL_BLACK
             listOf(btnToggle, btnExpand).forEach { pill ->
@@ -2522,7 +2546,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupFeatureOptionSelectors() {
         optionSelectors.clear()
         val groups = listOf(
-            chipsDockRenderMode, chipsDockStyle, chipsStatusBarStyle,
+            chipsDockStyle, chipsStatusBarStyle,
             chipsDpi, chipsFontScale, chipsFontWeight, chipsAnimScale,
             chipsSimSlot, chipsNetworkMode
         )
@@ -3227,36 +3251,36 @@ class MainActivity : AppCompatActivity() {
 
             val snappedOpacity = ((cfg.opacityPercent / 2f).roundToInt() * 2).coerceIn(0, 90)
             sliderDockOpacity.value = snappedOpacity.toFloat()
-            tvDockOpacity.text = "Dock Tint Opacity: $snappedOpacity%"
+            tvDockOpacity.text = "Tint opacity · $snappedOpacity%"
 
             val snappedBlur = ((cfg.blurRadius / 2f).roundToInt() * 2).coerceIn(0, 150)
             sliderDockBlur.value = snappedBlur.toFloat()
-            tvDockBlur.text = "Liquid Glass Blur Strength: $snappedBlur px (Android 12+)"
+            tvDockBlur.text = "Blur · $snappedBlur px"
 
             val snappedHeight = ((cfg.heightDp / 2f).roundToInt() * 2).coerceIn(20, 250)
             sliderDockHeight.value = snappedHeight.toFloat()
-            tvDockHeight.text = "Dock Pill Height: $snappedHeight dp"
+            tvDockHeight.text = "Height · $snappedHeight dp"
 
             val snappedOffset = ((cfg.bottomOffsetDp / 2f).roundToInt() * 2).coerceIn(-250, 250)
             sliderDockBottomOffset.value = snappedOffset.toFloat()
             val sign = if (snappedOffset > 0) "+" else ""
-            tvDockBottomOffset.text = "Bottom Offset (-250 to +250 dp): ${sign}${snappedOffset} dp"
+            tvDockBottomOffset.text = "Bottom offset · ${sign}${snappedOffset} dp"
 
             val snappedMargin = ((cfg.horizontalMarginDp / 2f).roundToInt() * 2).coerceIn(-40, 250)
             sliderDockMargin.value = snappedMargin.toFloat()
-            tvDockMargin.text = "Side Margin (-40 to +250 dp): $snappedMargin dp"
+            tvDockMargin.text = "Side margin · $snappedMargin dp"
 
             val snappedCorner = ((cfg.cornerRadiusDp / 2f).roundToInt() * 2).coerceIn(0, 100)
             sliderDockCornerRadius.value = snappedCorner.toFloat()
-            tvDockCornerRadius.text = "Corner Radius: $snappedCorner dp"
+            tvDockCornerRadius.text = "Corner radius · $snappedCorner dp"
 
             switchDockBorder.isChecked = cfg.glassBorder
             val snappedRimOpacity = ((cfg.borderOpacityPercent / 5f).roundToInt() * 5).coerceIn(0, 100)
             sliderDockBorderOpacity.value = snappedRimOpacity.toFloat()
-            tvDockBorderOpacity.text = "Rim Opacity: $snappedRimOpacity%"
+            tvDockBorderOpacity.text = "Rim opacity · $snappedRimOpacity%"
             val snappedRimWidth = ((cfg.borderWidthDp * 2f).roundToInt() / 2f).coerceIn(0.5f, 6f)
             sliderDockBorderWidth.value = snappedRimWidth
-            tvDockBorderWidth.text = "Rim Width: ${"%.1f".format(snappedRimWidth)} dp"
+            tvDockBorderWidth.text = "Rim width · ${"%.1f".format(snappedRimWidth)} dp"
             sliderDockBorderOpacity.isEnabled = cfg.glassBorder
             sliderDockBorderWidth.isEnabled = cfg.glassBorder
             switchDockHomeOnly.isChecked = cfg.homeScreenOnly
@@ -3308,20 +3332,20 @@ class MainActivity : AppCompatActivity() {
             switchStatusBarEnabled.isChecked = cfg.enabled
             val snappedOpacity = ((cfg.opacityPercent / 2f).roundToInt() * 2).coerceIn(0, 90)
             sliderStatusBarOpacity.value = snappedOpacity.toFloat()
-            tvStatusBarOpacity.text = "Scrim Opacity: $snappedOpacity%"
+            tvStatusBarOpacity.text = "Opacity · $snappedOpacity%"
 
             val snappedBlur = ((cfg.blurRadius / 2f).roundToInt() * 2).coerceIn(0, 150)
             sliderStatusBarBlur.value = snappedBlur.toFloat()
-            tvStatusBarBlur.text = "Glass Blur Behind: $snappedBlur px (Android 12+)"
+            tvStatusBarBlur.text = "Blur · $snappedBlur px"
 
             val offset = ((cfg.heightOffsetDp / 2f).roundToInt() * 2).coerceIn(-24, 250)
             sliderStatusBarHeightOffset.value = offset.toFloat()
             val sign = if (offset > 0) "+" else ""
-            tvStatusBarHeightOffset.text = "Height Offset: ${sign}${offset} dp"
+            tvStatusBarHeightOffset.text = "Height offset · ${sign}${offset} dp"
 
             val snappedCorner = ((cfg.bottomCornerRadiusDp / 2f).roundToInt() * 2).coerceIn(0, 48)
             sliderStatusBarCornerRadius.value = snappedCorner.toFloat()
-            tvStatusBarCornerRadius.text = "Bottom Corner Radius: $snappedCorner dp"
+            tvStatusBarCornerRadius.text = "Bottom corners · $snappedCorner dp"
 
             switchStatusBarDivider.isChecked = cfg.bottomDivider
             switchStatusBarAutoHide.isChecked = cfg.autoHideFullscreen || cfg.autoHideLandscape
@@ -3367,48 +3391,31 @@ class MainActivity : AppCompatActivity() {
         val dockCfg = LauncherDockPrefs.load(this)
         val dockEnabled = dockCfg.enabled
         val hasCustomWp = WallpaperBlurRenderer.hasCustomWallpaper(this)
-        val wpActive = DockWallpaperService.isActive()
-        val launcherSummary = LauncherExtrasHelper.getLauncherDisplaySummary(this)
 
-        tvDockOverlayState.text = buildString {
-            append("• Dock (")
-            append(if (dockCfg.renderMode == DockRenderMode.WALLPAPER) "Live Wallpaper" else "Overlay")
-            append("): ")
-            append(
-                when {
-                    !dockEnabled -> "OFF"
-                    dockCfg.renderMode == DockRenderMode.WALLPAPER && wpActive -> "ACTIVE (Behind Real Icons)"
-                    dockCfg.renderMode == DockRenderMode.WALLPAPER -> "ENABLED (tap Set Wallpaper)"
-                    !accEnabled -> "WAITING FOR ACCESSIBILITY"
-                    StatusBarOverlayService.isRunning() -> "ACTIVE (Home Screen)"
-                    else -> "ENABLED (connecting...)"
-                }
-            )
-            append("\n• Home: $launcherSummary")
+        val behindIcons = dockCfg.renderMode == DockRenderMode.WALLPAPER
+        tvDockOverlayState.text = when {
+            !dockEnabled -> "Off"
+            behindIcons && isDockLiveWallpaperActive() -> "On · behind icons"
+            behindIcons -> "Needs the live wallpaper (tap Set Wallpaper)"
+            !accEnabled -> "Turn on the accessibility service to show it"
+            StatusBarOverlayService.isRunning() -> "On · home screen"
+            else -> "Starting…"
         }
 
         tvDockWallpaperStatus.text = buildString {
-            append("Photo: ")
-            append(if (hasCustomWp) "Custom saved" else "Ambient fallback (tap Pick Photo)")
-            append(" | Live Wallpaper: ")
-            append(if (wpActive) "ACTIVE (Behind Icons)" else "Not active (tap Set Wallpaper)")
+            append(if (hasCustomWp) "Photo saved" else "No photo yet (tap Pick Photo)")
+            append(" · Live wallpaper ")
+            append(if (isDockLiveWallpaperActive()) "on" else "off")
         }
 
-        tvStatusBarOverlayState.text = buildString {
-            append("• Accessibility Service: ")
-            append(if (accEnabled) "ENABLED" else "NOT ENABLED")
-            append(" | Overlay: ")
-            append(
-                when {
-                    !accEnabled -> "WAITING FOR ACCESSIBILITY"
-                    sbEnabled && StatusBarOverlayService.isRunning() -> "ACTIVE"
-                    sbEnabled -> "ENABLED (connecting...)"
-                    else -> "OFF"
-                }
-            )
+        tvStatusBarOverlayState.text = when {
+            !accEnabled -> "Turn on the accessibility service to show it"
+            sbEnabled && StatusBarOverlayService.isRunning() -> "On"
+            sbEnabled -> "Starting…"
+            else -> "Off"
         }
 
-        val shizukuRunning = Shizuku.pingBinder()
+        val shizukuRunning = isShizukuModeOn() && Shizuku.pingBinder()
         val shizukuGranted = shizukuRunning && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         tvPermShizuku.text = buildString {
             append("• Shizuku: ")

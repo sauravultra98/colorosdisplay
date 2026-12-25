@@ -1,3 +1,10 @@
+## v1.9.8 (2026-12-25)
+- **Removed "Quick actions"** from every tab. Accessibility, home settings and OTA are already in their own cards and in the header.
+- **Cleaner, simpler wording:** Short card titles (Home screen dock, Status bar background, Font size, Network mode, Display info & reset, App logs, Updates). Plain slider labels like "Blur · 72 px" and "Bottom offset · +18 dp". Short switch names and short tips instead of long paragraphs.
+- **Plain status lines:** e.g. "On · behind icons", "Off" or "Turn on the accessibility service to show it", instead of technical text.
+- Removed the duplicate "Dock Layer Mode" picker. Use the *Dock behind icons* switch. Removed the extra description under the live preview titles.
+- **Bottom bar spacing fixed:** The tab bar now sets its own spacing, so the space above the icons matches the space below the labels, plus room for the gesture bar. Material's automatic inset padding no longer stacks on top. The floating pill sits evenly above the gesture bar.
+
 ## v1.9.7 (2026-12-25)
 - **Dock blur stays in the dock:** The overlay used Android's "blur behind" window mode as a fallback, which blurs the *entire* screen behind it, so the whole home screen looked blurred. It's gone. The dock (and status bar) now blur only their own shape, using Android's per-window background blur. That blur is now unlocked on newer Android versions too. If a phone doesn't support it, the dock shows its tint only and never blurs the whole screen.
 - The dock still shows only on the home screen (*Show Only on Home Screen Launcher*).

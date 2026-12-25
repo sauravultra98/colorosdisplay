@@ -128,7 +128,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Current Display &amp; Master Control"
+                        android:text="Display info &amp; reset"
                         android:textAppearance="?attr/textAppearanceTitleMedium"
                         android:textStyle="bold" />
 
@@ -205,7 +205,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Multilevel Font Size (font_scale)"
+                            android:text="Font size"
                             android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textStyle="bold" />
 
@@ -297,7 +297,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="ColorOS 17 Launcher • Blur Dock Background"
+                            android:text="Home screen dock"
                             android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textStyle="bold" />
 
@@ -346,16 +346,18 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="Show Blur Dock on Home Screen" />
+                            android:text="Show dock" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
+                            android:visibility="gone"
                             android:text="Dock Layer Mode"
                             android:textAppearance="?attr/textAppearanceBodySmall" />
 
                         <HorizontalScrollView
+                            android:visibility="gone"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
@@ -577,7 +579,7 @@
                             android:id="@+id/switchDockBorder"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Luminous Glass Border Rim" />
+                            android:text="Border rim" />
 
                         <TextView
                             android:id="@+id/tvDockBorderOpacity"
@@ -621,26 +623,26 @@
                             android:id="@+id/switchDockHomeOnly"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Show Only on Home Screen Launcher" />
+                            android:text="Only on home screen" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchDockHideInAppDrawer"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Hide in App Drawer / All Apps" />
+                            android:text="Hide in app drawer" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchDockAutoHideLandscape"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Auto-Hide in Landscape / Keyboard / Shade" />
+                            android:text="Hide in landscape, keyboard &amp; shade" />
 
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:alpha="0.82"
-                            android:text="For a dock that appears ONLY on the home screen, keep 'Show Only on Home Screen Launcher' enabled and use Accessibility Overlay (enable the Accessibility Service below). Live Wallpaper is available only when home-screen-only is OFF; Android wallpapers can remain visible behind other apps."
+                            android:text="Tip: keep “Only on home screen” on so the dock never shows over apps."
                             android:textAppearance="?attr/textAppearanceBodySmall" />
 
                         <LinearLayout
@@ -679,7 +681,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Status Bar Background (All Apps &amp; Launcher)"
+                            android:text="Status bar background"
                             android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textStyle="bold" />
 
@@ -719,7 +721,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="Show Status Bar Background Layer" />
+                            android:text="Show status bar background" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -812,20 +814,20 @@
                             android:id="@+id/switchStatusBarDivider"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Subtle Bottom Edge Line" />
+                            android:text="Bottom edge line" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switchStatusBarAutoHide"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Auto-Hide in Fullscreen / Landscape" />
+                            android:text="Hide in fullscreen &amp; landscape" />
 
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:alpha="0.8"
-                            android:text="Note: Non-root Accessibility overlay sits above status bar icons with pass-through touches (so notification pull-down still works). Keep opacity ~20–35% for crisp icon readability. Sideloaded APKs require App Info → ⋮ → Allow restricted settings once."
+                            android:text="Touches pass through, so pulling down notifications still works. 20–35% opacity keeps icons readable."
                             android:textAppearance="?attr/textAppearanceBodySmall" />
 
                         <com.google.android.material.button.MaterialButton
@@ -849,7 +851,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Custom Font Preview (.ttf / .otf)"
+                            android:text="Custom font preview"
                             android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textStyle="bold" />
 
@@ -876,7 +878,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:alpha="0.8"
-                            android:text="Android/ColorOS 17 blocks non-root apps from replacing system-wide .ttf fonts. Preview .ttf/.otf fonts at your exact size/weight here, or open ColorOS Display Settings."
+                            android:text="Preview any .ttf / .otf font at your size and weight. ColorOS doesn't let apps replace the system font."
                             android:textAppearance="?attr/textAppearanceBodySmall" />
 
                         <LinearLayout
@@ -923,7 +925,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Force Network 3G / 4G / 5G (Shortcut)"
+                            android:text="Network mode"
                             android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textStyle="bold" />
 
@@ -980,7 +982,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Works With Shizuku (or ADB Secure)"
+                            android:text="Shizuku"
                             android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textStyle="bold" />
 
@@ -1037,7 +1039,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Specific DPI (Display Density)"
+                            android:text="Display density (DPI)"
                             android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textStyle="bold" />
 
@@ -1168,7 +1170,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Multilevel Font Weight / Thickness"
+                            android:text="Font weight"
                             android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textStyle="bold" />
 
@@ -1245,7 +1247,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="ColorOS 17 Launcher Extras (Shizuku)"
+                            android:text="Launcher extras"
                             android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textStyle="bold" />
 
@@ -1287,7 +1289,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
                             android:alpha="0.82"
-                            android:text="Fine-tune folder open/close, app launch, and home gesture animation speeds (including 0.65x / 0.75x / 0.85x), or restart ColorOS Launcher after DPI/Font changes."
+                            android:text="Speed up folder, app-launch and home animations, or restart the launcher after DPI / font changes."
                             android:textAppearance="?attr/textAppearanceBodySmall" />
 
                         <LinearLayout
@@ -1348,7 +1350,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Force Network Mode (3G / 4G / 5G)"
+                            android:text="Network mode (Shizuku)"
                             android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textStyle="bold" />
 
@@ -1468,7 +1470,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="ColorOS 17 Settings Diagnostics"
+                            android:text="Diagnostics"
                             android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textStyle="bold" />
 
@@ -1562,7 +1564,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="App Logs &amp; Troubleshooting"
+                        android:text="App logs"
                         android:textAppearance="?attr/textAppearanceTitleMedium"
                         android:textStyle="bold" />
 
@@ -1571,7 +1573,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:alpha="0.82"
-                        android:text="Captures Accessibility overlay events, Home Launcher package/window states, blur support, and error details so you can save or share logs anytime."
+                        android:text="Saves overlay, launcher and blur events so you can share them if something goes wrong."
                         android:textAppearance="?attr/textAppearanceBodySmall" />
 
                     <LinearLayout
@@ -1642,7 +1644,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="OTA Updates &amp; Changelogs"
+                        android:text="Updates"
                         android:textAppearance="?attr/textAppearanceTitleMedium"
                         android:textStyle="bold" />
 
