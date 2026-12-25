@@ -1,3 +1,6 @@
+## v1.9.3 (2026-12-25)
+- **Flat cards, for real this time:** In the Flat style, feature rows no longer use the colourful frosted icon circles, coloured status pills or round chevron bubbles. Rows now have a neutral rounded icon tile in your accent colour, a bigger title, plain grey status text and a simple chevron that rotates when the row opens.
+
 ## v1.9.2 (2026-12-25)
 - **New Flat design (default):** Removed all blur and glass effects from the app's own screens: no blurred backdrop or glow orbs, no blurred dropdowns or dialogs, no translucent nav bar. Plain white / dark surfaces with thin borders and no shadows.
 - **Bottom-edge tab bar:** The navigation bar is now docked to the bottom edge and fully opaque.

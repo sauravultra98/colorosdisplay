@@ -1594,6 +1594,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val palette = ThemeEngine.resolvePalette(this)
+        val flat = palette.designStyle == AppPalette.MATERIAL_BLACK
         val badgeColors = listOf(
             Color.parseColor("#F43F5E"), // Ruby Red
             Color.parseColor("#3B82F6"), // Cobalt Blue
@@ -1647,7 +1648,16 @@ class MainActivity : AppCompatActivity() {
                     badgeColor,
                     if (palette.isDark) 120 else 165
                 )
-                val iconBadge = android.widget.ImageView(this).apply {
+                val iconBadge = if (flat) android.widget.ImageView(this).apply {
+                    // Flat: neutral rounded tile, accent-coloured icon, no gradient/glass.
+                    setImageResource(iconRes)
+                    setColorFilter(palette.accentText)
+                    setPadding(dpToPx(10), dpToPx(10), dpToPx(10), dpToPx(10))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dpToPx(12).toFloat()
+                        setColor(palette.surfaceElevated)
+                    }
+                } else android.widget.ImageView(this).apply {
                     setImageResource(iconRes)
                     setColorFilter(Color.WHITE)
                     setPadding(dpToPx(10), dpToPx(10), dpToPx(10), dpToPx(10))
@@ -1662,14 +1672,24 @@ class MainActivity : AppCompatActivity() {
                         )
                     }
                 }
-                rowHeader.addView(iconBadge, LinearLayout.LayoutParams(dpToPx(44), dpToPx(44)).apply {
-                    marginEnd = dpToPx(12)
+                val badgeSize = if (flat) dpToPx(40) else dpToPx(44)
+                rowHeader.addView(iconBadge, LinearLayout.LayoutParams(badgeSize, badgeSize).apply {
+                    marginEnd = dpToPx(if (flat) 14 else 12)
                 })
                 firstChild.setPadding(0, 0, 0, 0)
                 firstChild.setTextColor(palette.textPrimary)
+                if (flat) {
+                    firstChild.textSize = 16f
+                    firstChild.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+                }
                 rowHeader.addView(firstChild, LinearLayout.LayoutParams(0, -2, 1f))
 
-                val statusPill = TextView(this).apply {
+                val statusPill = if (flat) TextView(this).apply {
+                    // Flat: plain secondary text instead of a coloured pill.
+                    text = statusLabel
+                    textSize = 13f
+                    setTextColor(palette.textSecondary)
+                } else TextView(this).apply {
                     text = statusLabel
                     textSize = 11f
                     setTypeface(typeface, Typeface.BOLD)
@@ -1685,7 +1705,12 @@ class MainActivity : AppCompatActivity() {
                     marginEnd = dpToPx(8)
                 })
 
-                val chevron = TextView(this).apply {
+                val chevron = if (flat) TextView(this).apply {
+                    text = "›"
+                    textSize = 22f
+                    gravity = android.view.Gravity.CENTER
+                    setTextColor(palette.textSecondary)
+                } else TextView(this).apply {
                     text = "›"
                     textSize = 15f
                     gravity = android.view.Gravity.CENTER
@@ -1713,7 +1738,11 @@ class MainActivity : AppCompatActivity() {
                     }
                     val expanded = bodyContainer.visibility == View.VISIBLE
                     bodyContainer.visibility = if (expanded) View.GONE else View.VISIBLE
-                    chevron.text = if (expanded) "›" else "▾"
+                    if (flat) {
+                        chevron.animate().rotation(if (expanded) 0f else 90f).setDuration(160).start()
+                    } else {
+                        chevron.text = if (expanded) "›" else "▾"
+                    }
                 }
             }
         }
