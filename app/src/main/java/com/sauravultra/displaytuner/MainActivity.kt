@@ -306,21 +306,35 @@ class MainActivity : AppCompatActivity() {
                         syncDockPreview()
                         syncStatusBarPreview()
                         refreshStatusUi()
-                        val msg = if (DockWallpaperService.isActive()) {
-                            "Wallpaper updated behind your blurred dock!"
+                        if (applyLiveWallpaperAfterPick) {
+                            applyLiveWallpaperAfterPick = false
+                            launchDockLiveWallpaperPicker()
                         } else {
-                            "Photo saved! Now tap 'Set Wallpaper' to place blur behind your real icons."
+                            val msg = if (isDockLiveWallpaperActive()) {
+                                "Wallpaper updated behind your dock."
+                            } else {
+                                "Photo saved. Turn on 'Dock behind icons' to draw the dock behind your real icons."
+                            }
+                            toast(msg)
                         }
-                        toast(msg)
                     }
                     .onFailure { err ->
+                        applyLiveWallpaperAfterPick = false
                         toast("Failed to load wallpaper photo: ${err.message}")
                     }
+            } else {
+                applyLiveWallpaperAfterPick = false
             }
         }
 
+    private var applyLiveWallpaperAfterPick = false
+
     private val liveWallpaperLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            syncDockOverlayUi()
+            if (isDockLiveWallpaperActive()) {
+                toast("Dock is now drawn behind your icons.")
+            }
             invalidatePreviewBitmaps()
             refreshDockPreviewWallpaperAndIcons()
             syncDockPreview()
@@ -365,6 +379,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         bindShizukuServiceIfReady()
+        if (::switchDockIconsForeground.isInitialized) syncDockOverlayUi()
         refreshDockPreviewWallpaperAndIcons()
         syncDockPreview()
         syncStatusBarPreview()
@@ -1029,10 +1044,8 @@ class MainActivity : AppCompatActivity() {
                         homeScreenOnly = if (isChecked) true else it.homeScreenOnly
                     )
                 }
-                if (isChecked) {
-                    toast("Dock is drawn behind your icons, so they are not tinted. Tap Apply Live Wallpaper to switch it on.")
-                }
                 syncDockOverlayUi()
+                if (isChecked && !isDockLiveWallpaperActive()) startDockBehindIconsFlow()
             }
         }
         switchDockHideInAppDrawer.setOnCheckedChangeListener { _, isChecked ->
@@ -1045,28 +1058,7 @@ class MainActivity : AppCompatActivity() {
             wallpaperPickerLauncher.launch(arrayOf("image/*"))
         }
         findViewById<MaterialButton>(R.id.btnApplyLiveWallpaper).setOnClickListener {
-            val cur = LauncherDockPrefs.load(this)
-            if (!cur.enabled || !cur.iconsForeground || cur.renderMode != DockRenderMode.WALLPAPER) {
-                LauncherDockPrefs.save(
-                    this,
-                    cur.copy(enabled = true, iconsForeground = true, renderMode = DockRenderMode.WALLPAPER)
-                )
-                syncDockOverlayUi()
-            }
-            val directIntent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
-                putExtra(
-                    WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                    ComponentName(this@MainActivity, DockWallpaperService::class.java)
-                )
-            }
-            runCatching { liveWallpaperLauncher.launch(directIntent) }
-                .onFailure {
-                    runCatching {
-                        liveWallpaperLauncher.launch(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
-                    }.onFailure { err ->
-                        toast("Could not open Live Wallpaper picker: ${err.message}")
-                    }
-                }
+            startDockBehindIconsFlow()
         }
         findViewById<MaterialButton>(R.id.btnClearDockWallpaper).setOnClickListener {
             WallpaperBlurRenderer.clearCustomWallpaper(this)
@@ -1078,7 +1070,8 @@ class MainActivity : AppCompatActivity() {
             toast("Cleared custom wallpaper photo (using ambient gradient fallback).")
         }
         findViewById<MaterialButton>(R.id.btnPreviewDock).setOnClickListener {
-            if (StatusBarOverlayPrefs.isAccessibilityEnabled(this) &&
+            val behindIcons = LauncherDockPrefs.load(this).renderMode == DockRenderMode.WALLPAPER
+            if (!behindIcons && StatusBarOverlayPrefs.isAccessibilityEnabled(this) &&
                 StatusBarOverlayService.previewDockTemporarily(6000L)
             ) {
                 toast("Showing live Dock overlay on screen for 6 seconds...")
@@ -1253,6 +1246,7 @@ class MainActivity : AppCompatActivity() {
             // Re-apply after the recursive control pass, which repaints buttons and text.
             applyUltraHeader(palette)
         }
+        PlumpIcons.decorateButtons(root, skip = setOf(btnMoreTools, btnCheckUpdate, btnThemePalette))
         if (::gestureTabController.isInitialized) {
             gestureTabController.refreshThemeChrome()
         }
@@ -1616,7 +1610,6 @@ class MainActivity : AppCompatActivity() {
             title.background = null
             title.elevation = 0f
         }
-        if (btnMoreTools.text?.toString() == "More") btnMoreTools.text = "⋮"
         listOf(btnThemePalette, btnMoreTools, btnCheckUpdate).forEach { btn ->
             btn.backgroundTintList = android.content.res.ColorStateList.valueOf(palette.surfaceElevated)
             btn.setTextColor(palette.textPrimary)
@@ -1630,7 +1623,19 @@ class MainActivity : AppCompatActivity() {
         }
         btnMoreTools.minWidth = (44 * d).toInt()
         btnMoreTools.minimumWidth = (44 * d).toInt()
-        btnMoreTools.textSize = 20f
+        btnMoreTools.text = ""
+        btnMoreTools.contentDescription = "More tools"
+        btnMoreTools.setIconResource(R.drawable.ic_pl_more)
+        btnMoreTools.iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+        btnMoreTools.iconPadding = 0
+        btnMoreTools.iconSize = (22 * d).toInt()
+        btnMoreTools.setPadding((11 * d).toInt(), 0, (11 * d).toInt(), 0)
+        btnMoreTools.iconTint = android.content.res.ColorStateList.valueOf(palette.textPrimary)
+        btnCheckUpdate.setIconResource(R.drawable.ic_pl_update)
+        btnCheckUpdate.iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+        btnCheckUpdate.iconSize = (20 * d).toInt()
+        btnCheckUpdate.iconPadding = (6 * d).toInt()
+        btnCheckUpdate.iconTint = android.content.res.ColorStateList.valueOf(palette.textPrimary)
     }
 
     /**
@@ -1768,13 +1773,7 @@ class MainActivity : AppCompatActivity() {
             val firstChild = card.getChildAt(0)
             if (firstChild is TextView && firstChild.textSize >= 15f) {
                 val titleText = firstChild.text?.toString().orEmpty()
-                val iconRes = when {
-                    titleText.contains("Status", true) -> R.drawable.ic_nav_status
-                    titleText.contains("Dock", true) || titleText.contains("Spatial", true) -> R.drawable.ic_nav_dock
-                    titleText.contains("Display", true) || titleText.contains("Font", true) || titleText.contains("DPI", true) -> R.drawable.ic_nav_display
-                    titleText.contains("Gesture", true) || titleText.contains("Swipe", true) || titleText.contains("UPI", true) || titleText.contains("Whitelist", true) -> R.drawable.ic_nav_gestures
-                    else -> R.drawable.ic_nav_about
-                }
+                val iconRes = PlumpIcons.forTitle(titleText)
                 val badgeColor = badgeColors[cardIndex % badgeColors.size]
                 val statusLabel = when {
                     titleText.contains("Theme", true) -> if (ThemePaletteManager.getThemeMode(this) == AppThemeMode.LIGHT) "Light" else "Dark"
@@ -3245,6 +3244,7 @@ class MainActivity : AppCompatActivity() {
             sliderDockBorderWidth.isEnabled = cfg.glassBorder
             switchDockHomeOnly.isChecked = cfg.homeScreenOnly
             switchDockIconsForeground.isChecked = cfg.iconsForeground
+            updateDockModeStatus(cfg)
             switchDockHideInAppDrawer.isChecked = cfg.hideInAppDrawer
             switchDockAutoHideLandscape.isChecked = cfg.autoHideLandscape
             syncDockPreview()
@@ -3690,6 +3690,88 @@ class MainActivity : AppCompatActivity() {
         previewFontFile = null
         tvFontPreviewName.text = "Preview font: System Default"
         tvFontPreviewSample.typeface = Typeface.DEFAULT
+    }
+
+    private fun isDockLiveWallpaperActive(): Boolean = runCatching {
+        WallpaperManager.getInstance(this).wallpaperInfo?.serviceName == DockWallpaperService::class.java.name
+    }.getOrDefault(false)
+
+    /**
+     * Behind-icons dock: the dock is painted by our live wallpaper, underneath the launcher's
+     * icons, so the icons are never tinted. The live wallpaper needs the home photo to draw on,
+     * so capture the current wallpaper (or ask for it) before opening the system picker.
+     */
+    private fun startDockBehindIconsFlow() {
+        val cur = LauncherDockPrefs.load(this)
+        if (!cur.enabled || !cur.iconsForeground || cur.renderMode != DockRenderMode.WALLPAPER) {
+            LauncherDockPrefs.save(
+                this,
+                cur.copy(enabled = true, iconsForeground = true, renderMode = DockRenderMode.WALLPAPER)
+            )
+            syncDockOverlayUi()
+        }
+        if (!WallpaperBlurRenderer.hasCustomWallpaper(this) && !isDockLiveWallpaperActive()) {
+            WallpaperBlurRenderer.captureSystemWallpaper(this)
+        }
+        if (!WallpaperBlurRenderer.hasCustomWallpaper(this)) {
+            toast("Pick your home-screen wallpaper photo. The dock is drawn on top of it, behind your icons.")
+            applyLiveWallpaperAfterPick = true
+            runCatching { wallpaperPickerLauncher.launch(arrayOf("image/*")) }
+                .onFailure { applyLiveWallpaperAfterPick = false; launchDockLiveWallpaperPicker() }
+            return
+        }
+        launchDockLiveWallpaperPicker()
+    }
+
+    private fun launchDockLiveWallpaperPicker() {
+        if (isDockLiveWallpaperActive()) {
+            DockWallpaperService.refreshIfRunning()
+            syncDockOverlayUi()
+            toast("Dock is drawn behind your icons.")
+            return
+        }
+        val directIntent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+            putExtra(
+                WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                ComponentName(this@MainActivity, DockWallpaperService::class.java)
+            )
+        }
+        toast("Tap 'Set wallpaper' (Home screen, or Home and lock screen).")
+        runCatching { liveWallpaperLauncher.launch(directIntent) }
+            .onFailure {
+                runCatching {
+                    liveWallpaperLauncher.launch(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
+                }.onFailure { err ->
+                    toast("Could not open Live Wallpaper picker: ${err.message}")
+                }
+            }
+    }
+
+    private var dockModeStatusView: TextView? = null
+
+    private fun updateDockModeStatus(cfg: LauncherDockConfig) {
+        val anchor = switchDockIconsForeground
+        val tv = dockModeStatusView ?: TextView(this).apply {
+            textSize = 13f
+            tag = "keep_text_color"
+            setPadding(dpToPx(4), dpToPx(2), dpToPx(4), dpToPx(10))
+            val parent = anchor.parent as? ViewGroup ?: return
+            parent.addView(this, parent.indexOfChild(anchor) + 1)
+            dockModeStatusView = this
+        }
+        val palette = ThemeEngine.resolvePalette(this)
+        val (msg, ok) = when {
+            !cfg.enabled -> "Dock is off." to true
+            cfg.renderMode != DockRenderMode.WALLPAPER ->
+                "Overlay mode: the dock sits on top of the launcher, so your icons get tinted. Turn on 'Dock behind icons' to keep them clean." to false
+            !isDockLiveWallpaperActive() ->
+                "Not active yet: tap Apply Live Wallpaper and choose 'Set wallpaper'. Until then no dock is drawn." to false
+            !WallpaperBlurRenderer.hasCustomWallpaper(this) ->
+                "Active, but no wallpaper photo: tap Pick Photo and choose your home-screen wallpaper." to false
+            else -> "✓ Active: the dock is drawn behind your icons, so they keep their colours." to true
+        }
+        tv.text = msg
+        tv.setTextColor(if (ok) palette.textSecondary else palette.accentText)
     }
 
     private inline fun updateDockConfig(transform: (LauncherDockConfig) -> LauncherDockConfig) {

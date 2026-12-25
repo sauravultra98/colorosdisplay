@@ -70,6 +70,27 @@ object WallpaperBlurRenderer {
         dest
     }
 
+    /**
+     * Copies the current system (static) wallpaper into the dock's source photo so the live
+     * wallpaper looks identical to the user's home screen. Returns false when Android does not
+     * let us read it (newer versions need extra storage permission); the caller then asks the
+     * user to pick the photo instead.
+     */
+    fun captureSystemWallpaper(context: Context): Boolean = runCatching {
+        val wm = WallpaperManager.getInstance(context)
+        if (wm.wallpaperInfo != null) return false // a live wallpaper is active, nothing static to copy
+        @Suppress("MissingPermission")
+        val drawable = wm.drawable ?: return false
+        val (screenW, screenH) = readScreenSizePx(context)
+        val bmp = drawableToScaledBitmap(drawable, screenW, screenH) ?: return false
+        getWallpaperFile(context).outputStream().use { out ->
+            bmp.compress(Bitmap.CompressFormat.JPEG, 94, out)
+        }
+        bmp.recycle()
+        DockWallpaperService.refreshIfRunning()
+        true
+    }.getOrDefault(false)
+
     fun clearCustomWallpaper(context: Context) {
         runCatching { getWallpaperFile(context).delete() }
         DockWallpaperService.refreshIfRunning()
@@ -102,6 +123,35 @@ object WallpaperBlurRenderer {
         }.getOrNull()
         if (sysDrawable != null) {
             drawableToScaledBitmap(sysDrawable, targetW, targetH)?.let { return it }
+        }
+
+        // No permission to read the image: paint a soft gradient from the real wallpaper's colours.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            val wc = runCatching {
+                WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+            }.getOrNull()
+            if (wc != null && WallpaperManager.getInstance(context).wallpaperInfo?.packageName != context.packageName) {
+                val p = wc.primaryColor.toArgb()
+                val s = wc.secondaryColor?.toArgb() ?: p
+                val t = wc.tertiaryColor?.toArgb() ?: s
+                val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                val c = Canvas(out)
+                c.drawRect(0f, 0f, targetW.toFloat(), targetH.toFloat(), Paint().apply {
+                    shader = LinearGradient(
+                        0f, 0f, targetW.toFloat(), targetH.toFloat(),
+                        intArrayOf(p, s, t), null, Shader.TileMode.CLAMP
+                    )
+                })
+                val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(
+                        targetW * 0.7f, targetH * 0.3f, targetW * 0.45f,
+                        intArrayOf(Color.argb(110, Color.red(t), Color.green(t), Color.blue(t)), Color.TRANSPARENT),
+                        floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+                    )
+                }
+                c.drawCircle(targetW * 0.7f, targetH * 0.3f, targetW * 0.45f, glow)
+                return out
+            }
         }
 
         val bmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)

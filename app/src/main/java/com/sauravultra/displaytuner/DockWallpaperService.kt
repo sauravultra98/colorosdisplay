@@ -63,10 +63,12 @@ class DockWallpaperService : WallpaperService() {
             }
 
             val storedCfg = LauncherDockPrefs.load(this@DockWallpaperService)
-            // Wallpaper sits beneath launcher icons, so this renderer preserves their original foreground.
-            // Draw only while the launcher home surface is active, including home-only mode.
-            val homeVisible = LauncherDockPrefs.isHomeVisible(this@DockWallpaperService)
-            val cfg = if (homeVisible) storedCfg else storedCfg.copy(enabled = false)
+            // The wallpaper sits beneath launcher icons, so the dock never tints them. A wallpaper
+            // is only seen on the home screen anyway, so draw whenever behind-icons mode is on
+            // (no dependency on the accessibility home detector, which can lag or be off).
+            val homeVisible = true
+            val drawDock = storedCfg.enabled && storedCfg.renderMode == DockRenderMode.WALLPAPER
+            val cfg = if (drawDock) storedCfg else storedCfg.copy(enabled = false)
             val wallpaperTime = WallpaperBlurRenderer.getWallpaperFile(this@DockWallpaperService).lastModified()
             val sig = "${cfg.enabled}|${homeVisible}|${cfg.style.id}|${cfg.opacityPercent}|${cfg.blurRadius}|" +
                 "${cfg.heightDp}|${cfg.bottomOffsetDp}|${cfg.horizontalMarginDp}|${cfg.cornerRadiusDp}|" +
