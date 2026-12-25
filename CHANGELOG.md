@@ -1,3 +1,11 @@
+## v1.9.6 (2026-12-25)
+- **New plump icon set:** Chunky two-tone icons (rounded outline + soft fill) across the whole app: tab bar, every settings row, the header (⋮ and OTA) and the action buttons (Apply, Reset, Preview, Pick, Open, Logs and more).
+- **Dock behind icons now works end to end:** Turning on *Dock behind icons* now walks you through it. It grabs your wallpaper photo (or asks you to pick it), then opens *Set wallpaper*. The dock is drawn by the live wallpaper *underneath* your launcher icons, so the icons are never tinted. The dock card shows whether it is really active.
+- The behind-icons dock no longer depends on home-screen detection, which could leave the background blank. *Preview Here* no longer flashes the tinting overlay while you're in behind-icons mode.
+- **Live previews:** The status bar and dock previews stay pinned at the top of their tabs. The dock preview label shows whether it is *Behind icons* or *Overlay (tints icons)*. If Android won't share your wallpaper image, the preview uses your wallpaper's real colours. Removed the old empty grey "Live Dock Preview" box inside the dock card.
+- **Theme:** Separate **Light**, **Dark** and **Pitch Black** buttons (plus System).
+- Sliders no longer show a dot at the end of the track. Long status tables are no longer squeezed into row summaries.
+
 ## v1.9.5 (2026-12-25)
 - **Clean, Iconify-style redesign:** Removed the two-tone header box. The header is now a plain title with simple round buttons. Cards are solid rounded containers with even padding. Each row has a small accent icon, a clear title, a one-line grey summary and a chevron.
 - **New dropdowns:** Plain rounded fields with a proper chevron and no coloured badges. The menu shows a tick on the selected item and opens upwards when there is no room below, so it no longer covers the tab bar.

@@ -1286,7 +1286,7 @@ class MainActivity : AppCompatActivity() {
             setTypeface(typeface, Typeface.BOLD)
         })
         card.addView(TextView(this).apply {
-            text = "Choose Material or Glass with Light or Pitch Black Dark."
+            text = "Pick a style, then System, Light, Dark or Pitch Black."
             textSize = 12f
             alpha = 0.8f
             setPadding(0, dpToPx(4), 0, dpToPx(10))
@@ -1323,24 +1323,32 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(10) }
         }
-        val curMode = ThemePaletteManager.getThemeMode(this)
+        val storedMode = ThemePaletteManager.getThemeMode(this)
+        val pitch = ThemePaletteManager.isPitchBlackEnabled(this)
+        // Effective selection: Dark + pitch flag (or AMOLED) shows as Pitch Black.
+        val curMode = when {
+            storedMode == AppThemeMode.AMOLED -> AppThemeMode.AMOLED
+            storedMode == AppThemeMode.DARK && pitch -> AppThemeMode.AMOLED
+            else -> storedMode
+        }
         listOf(
             "System" to AppThemeMode.SYSTEM,
             "Light" to AppThemeMode.LIGHT,
-            "Pitch Black" to AppThemeMode.DARK
+            "Dark" to AppThemeMode.DARK,
+            "Black" to AppThemeMode.AMOLED
         ).forEachIndexed { idx, (label, mode) ->
             val btn = MaterialButton(this).apply {
                 text = label
                 textSize = 12f
                 if (curMode != mode) tag = "tonal_btn"
                 setOnClickListener {
-                    ThemePaletteManager.setPitchBlackEnabled(this@MainActivity, true)
+                    ThemePaletteManager.setPitchBlackEnabled(this@MainActivity, mode == AppThemeMode.AMOLED)
                     ThemePaletteManager.setThemeMode(this@MainActivity, mode)
                     recreate()
                 }
             }
             modeRow.addView(btn, LinearLayout.LayoutParams(0, dpToPx(38), 1f).apply {
-                if (idx < 2) marginEnd = dpToPx(6)
+                if (idx < 3) marginEnd = dpToPx(6)
             })
         }
         card.addView(modeRow)

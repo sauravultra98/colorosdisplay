@@ -62,7 +62,10 @@ object PlumpIcons {
         if (root in skip) return
         if (root is MaterialButton) {
             val label = root.text?.toString().orEmpty()
-            val icon = forButton(label)
+            val parentRow = root.parent as? android.widget.LinearLayout
+            val crowded = parentRow != null && parentRow.orientation == android.widget.LinearLayout.HORIZONTAL &&
+                parentRow.childCount >= 3
+            val icon = if (crowded) null else forButton(label)
             if (icon != null && (root.icon == null || root.getTag(R.id.plump_icon_tag) == "plump")) {
                 val d = root.resources.displayMetrics.density
                 root.setIconResource(icon)
