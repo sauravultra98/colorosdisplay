@@ -1,3 +1,9 @@
+## v1.9.7 (2026-12-25)
+- **Dock blur stays in the dock:** The overlay used Android's "blur behind" window mode as a fallback, which blurs the *entire* screen behind it, so the whole home screen looked blurred. It's gone. The dock (and status bar) now blur only their own shape, using Android's per-window background blur. That blur is now unlocked on newer Android versions too. If a phone doesn't support it, the dock shows its tint only and never blurs the whole screen.
+- The dock still shows only on the home screen (*Show Only on Home Screen Launcher*).
+- **Shizuku is fully opt-in:** With *Show Shizuku features* off (the default), every Shizuku tool, status line, button, install option and message is hidden, and the app never connects to Shizuku. Turn it on in About › Theme & Appearance › Advanced controls to bring back DPI, font weight, launcher extras, network mode and Shizuku install.
+- The "Works Without Shizuku" card is renamed **Permissions**.
+
 ## v1.9.6 (2026-12-25)
 - **New plump icon set:** Chunky two-tone icons (rounded outline + soft fill) across the whole app: tab bar, every settings row, the header (⋮ and OTA) and the action buttons (Apply, Reset, Preview, Pick, Open, Logs and more).
 - **Dock behind icons now works end to end:** Turning on *Dock behind icons* now walks you through it. It grabs your wallpaper photo (or asks you to pick it), then opens *Set wallpaper*. The dock is drawn by the live wallpaper *underneath* your launcher icons, so the icons are never tinted. The dock card shows whether it is really active.

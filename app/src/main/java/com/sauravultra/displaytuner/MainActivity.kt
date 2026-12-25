@@ -912,9 +912,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnOpenRadioInfoNoShizuku).setOnClickListener {
             if (!NetworkModeHelper.openRadioInfoWithoutShizuku(this)) {
                 if (NetworkModeHelper.openDialer4636(this)) {
-                    toast("ColorOS blocks direct RadioInfo; press call or use With Shizuku tab.")
+                    toast("ColorOS blocks direct RadioInfo; press call to open it.")
                 } else {
-                    toast("Use the 'With Shizuku' tab for 1-tap 3G/4G/5G switching.")
+                    toast("Could not open the network info screen.")
                 }
             }
         }
@@ -1376,7 +1376,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dpToPx(4), 0, dpToPx(2))
         })
         card.addView(TextView(this).apply {
-            text = "Show Shizuku-only controls in the Display tab. Keep this off to show only features that work without Shizuku."
+            text = "Off: every Shizuku tool, button and message is hidden and Shizuku is never contacted. On: shows DPI, font weight, launcher extras, network mode and Shizuku status."
             textSize = 12f
             alpha = 0.8f
             setPadding(0, 0, 0, dpToPx(4))
@@ -1389,6 +1389,8 @@ class MainActivity : AppCompatActivity() {
                 getSharedPreferences("ui_preferences", MODE_PRIVATE)
                     .edit().putBoolean("show_shizuku_features", checked).apply()
                 applyShizukuTabVisibility()
+                if (checked) bindShizukuServiceIfReady()
+                syncUiFromSystem()
             }
         }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(10) })
         val densityLabel = TextView(this).apply { textSize = 13f }
@@ -2985,7 +2987,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 0, 0, dpToPx(14))
         })
         addAboutCard("About", "Tune display density (DPI), font scale, font weight, animation speed, launcher dock glass and status-bar appearance from one place.")
-        addAboutCard("What's included", "DPI checker and editor • Live dock preview • ColorOS / Liquid Glass themes • Optional Shizuku tools • Safe DPI reset.")
+        addAboutCard("What's included", "DPI checker and editor • Live dock preview • ColorOS / Liquid Glass themes • Safe DPI reset.")
         addAboutCard("Credits", "Created by Saurav Sonkar. Inspired by the visual design and theme presentation in UltraMx Player.")
         addAboutCard("Build information", "Application ID: ${BuildConfig.APPLICATION_ID}\nVersion code: ${BuildConfig.VERSION_CODE}\nAndroid API: ${Build.VERSION.SDK_INT}")
         val dialog = MaterialAlertDialogBuilder(this)
@@ -3135,7 +3137,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun promptInstallDownloadedApk(apkFile: File, versionName: String) {
         val service = shellService
-        if (service != null) {
+        if (service != null && isShizukuModeOn()) {
             val dialog = MaterialAlertDialogBuilder(this)
                 .setTitle("Ready to Install v$versionName")
                 .setMessage("Choose how to install the downloaded OTA update:")
@@ -3181,7 +3183,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Shizuku tools, wording and connections only exist when the user turns this on. */
+    private fun isShizukuModeOn(): Boolean =
+        getSharedPreferences("ui_preferences", MODE_PRIVATE).getBoolean("show_shizuku_features", false)
+
     private fun bindShizukuServiceIfReady() {
+        if (!isShizukuModeOn()) return
         if (shizukuBound) return
         if (!Shizuku.pingBinder()) return
         if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return
@@ -3431,7 +3438,8 @@ class MainActivity : AppCompatActivity() {
         chipSim2.text = "SIM 2 (${carriers[1]})"
 
         if (service == null) {
-            tvNetworkStatus.text = "SIM 1: ${carriers[0]} | SIM 2: ${carriers[1]}\nConnect Shizuku to read/switch 3G/4G/5G."
+            tvNetworkStatus.text = "SIM 1: ${carriers[0]} | SIM 2: ${carriers[1]}" +
+                if (isShizukuModeOn()) "\nConnect Shizuku to read/switch 3G/4G/5G." else ""
             return
         }
 
@@ -3800,8 +3808,7 @@ class MainActivity : AppCompatActivity() {
                     "• Home Blur Dock → Off & Default\n" +
                     "• Status Bar Background → Off & Default\n" +
                     "• Long-Swipe Force Stop Gesture → Off & Defaults\n" +
-                    "• Launcher Animation Speed → 1.00x\n" +
-                    "• Network Mode → Auto (if Shizuku connected)\n" +
+                    (if (isShizukuModeOn()) "• Launcher Animation Speed → 1.00x\n• Network Mode → Auto (if Shizuku connected)\n" else "") +
                     "• Preview Font → System Default"
             )
             .setPositiveButton("Reset All") { _, _ ->
@@ -3830,8 +3837,7 @@ class MainActivity : AppCompatActivity() {
                         "Home Blur Dock: Off & Default",
                         "Status Bar Background: Off & Default",
                         "Long-Swipe Force Stop Gesture: Off & Defaults",
-                        animNote,
-                        netNote,
+                    ) + (if (isShizukuModeOn()) listOf(animNote, netNote) else emptyList()) + listOf(
                         "Preview Font: Reset to System Default"
                     )
                 syncUiFromSystem()

@@ -173,7 +173,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Works Without Shizuku"
+                            android:text="Permissions"
                             android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:textStyle="bold" />
 
@@ -932,7 +932,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
                             android:alpha="0.82"
-                            android:text="Without Shizuku, Android restricts direct radio switches. Open Phone Info (*#*#4636#*#*) or Mobile Network settings here—or use the With Shizuku tab for 1-tap switching."
+                            android:text="Android restricts direct radio switches. Open Phone Info (*#*#4636#*#*) or Mobile Network settings here."
                             android:textAppearance="?attr/textAppearanceBodySmall" />
 
                         <LinearLayout

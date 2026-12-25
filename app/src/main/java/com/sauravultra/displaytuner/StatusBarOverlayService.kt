@@ -31,6 +31,8 @@ class StatusBarOverlayService : AccessibilityService() {
     // Status Bar Overlay Views
     private var statusRootContainer: FrameLayout? = null
     private var statusScrimView: View? = null
+    private var statusBlurView: View? = null
+    private var statusBlurDrawable: Drawable? = null
     private var statusDividerView: View? = null
     private var statusLayoutParams: WindowManager.LayoutParams? = null
     private var statusBottomRadiusPx: Float = 0f
@@ -71,6 +73,10 @@ class StatusBarOverlayService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            runCatching { org.lsposed.hiddenapibypass.HiddenApiBypass.addHiddenApiExemptions("L") }
+                .onFailure { AppLogger.log(this, "BLUR", "Hidden API exemption failed: ${it.message}") }
+        }
         instance = this
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         windowManager = wm
@@ -227,6 +233,10 @@ class StatusBarOverlayService : AccessibilityService() {
         val targetHeight = (baseHeightPx + dpToPx(cfg.heightOffsetDp)).coerceAtLeast(dpToPx(12))
         params.height = targetHeight
         applyWindowBlurParams(params, cfg.blurRadius)
+        statusBlurView?.let { bv ->
+            applyStatusRegionBlur(bv, cfg.blurRadius)
+            bv.post { applyStatusRegionBlur(bv, cfg.blurRadius) }
+        }
 
         val bottomRadiusPx = dpToPx(cfg.bottomCornerRadiusDp).toFloat()
         statusBottomRadiusPx = bottomRadiusPx
@@ -404,7 +414,7 @@ class StatusBarOverlayService : AccessibilityService() {
                     AppLogger.log(
                         this,
                         "BLUR",
-                        "BackgroundBlurDrawable unavailable (${err.cause?.message ?: err.message}); using FLAG_BLUR_BEHIND"
+                        "BackgroundBlurDrawable unavailable (${err.cause?.message ?: err.message}); dock uses tint only"
                     )
                 }
                 false
@@ -782,6 +792,13 @@ class StatusBarOverlayService : AccessibilityService() {
                 Gravity.BOTTOM
             )
         }
+        val statusBlur = View(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        container.addView(statusBlur)
         container.addView(scrim)
         container.addView(divider)
 
@@ -795,6 +812,7 @@ class StatusBarOverlayService : AccessibilityService() {
             wm.addView(container, params)
             statusRootContainer = container
             statusScrimView = scrim
+            statusBlurView = statusBlur
             statusDividerView = divider
             statusLayoutParams = params
             AppLogger.log(this, "SB", "StatusBar overlay view attached")
@@ -894,16 +912,37 @@ class StatusBarOverlayService : AccessibilityService() {
         }
     }
 
+    /**
+     * FLAG_BLUR_BEHIND blurs the WHOLE screen behind an overlay, not just its bounds, which
+     * made the home screen look blurred. Overlays now only use BackgroundBlurDrawable, which
+     * blurs exactly the dock / status-bar shape; this just clears any old blur-behind flag.
+     */
+    @Suppress("UNUSED_PARAMETER")
     private fun applyWindowBlurParams(params: WindowManager.LayoutParams, blurRadius: Int) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (blurRadius > 0) {
-                params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                params.blurBehindRadius = blurRadius
-            } else {
-                params.flags = params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
-                params.blurBehindRadius = 0
-            }
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+            params.blurBehindRadius = 0
         }
+    }
+
+    /** Region-only blur for the status bar overlay (same mechanism as the dock). */
+    private fun applyStatusRegionBlur(blurView: View, radius: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || radius <= 0 || backgroundBlurDrawableSupported == false) {
+            blurView.background = null
+            statusBlurDrawable = null
+            return
+        }
+        runCatching {
+            val viewRootImpl = View::class.java.getMethod("getViewRootImpl").invoke(blurView) ?: return
+            val drawable = statusBlurDrawable ?: (viewRootImpl.javaClass
+                .getMethod("createBackgroundBlurDrawable")
+                .invoke(viewRootImpl) as Drawable).also {
+                statusBlurDrawable = it
+                blurView.background = it
+            }
+            drawable.javaClass.getMethod("setBlurRadius", Int::class.javaPrimitiveType).invoke(drawable, radius)
+            drawable.invalidateSelf()
+        }.onFailure { AppLogger.log(this, "BLUR", "Status bar blur unavailable: ${it.cause?.message ?: it.message}") }
     }
 
     private fun detachAllOverlays() {
@@ -914,6 +953,8 @@ class StatusBarOverlayService : AccessibilityService() {
             dockRootContainer?.let { runCatching { wm.removeViewImmediate(it) } }
         }
         statusRootContainer = null
+        statusBlurView = null
+        statusBlurDrawable = null
         statusScrimView = null
         statusDividerView = null
         statusLayoutParams = null

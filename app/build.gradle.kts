@@ -11,8 +11,8 @@ android {
         applicationId = "com.sauravultra.displaytuner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 196
-        versionName = "1.9.6"
+        versionCode = 197
+        versionName = "1.9.7"
     }
 
     signingConfigs {
@@ -74,4 +74,6 @@ dependencies {
 
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // Unlocks ViewRootImpl.createBackgroundBlurDrawable so overlays blur only their own shape.
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
 }
