@@ -1,3 +1,13 @@
+## v2.0.0 (2026-12-27)
+- **New Glass design, from Glass Keyboard:** The app now uses the same glass look as Glass Keyboard:
+  - **Background:** a soft mint, blue and pink background with blurred colour glows.
+  - **Cards:** clear frosted glass, with light caught along the inside edge, a bright white border that fades downward and a soft shadow underneath.
+  - **Main buttons:** raised crimson "accent keys" with a glossy top. Other buttons and dropdowns are raised clear glass keys.
+  - **Header and tab bar:** round glass buttons and a glass tab bar.
+  - **Dark and Pitch Black:** Dark uses smoky dark glass on a deep background. Pitch Black uses grey glass on pure black.
+- **Theme & Appearance › Glass / Material:** *Glass* is the new default. *Material* switches back to the plain clean look.
+- Choosing a style no longer forces Pitch Black on.
+
 ## v1.9.9 (2026-12-25)
 - **Status bar border rim:** Like the dock, the status bar background now has a *Border rim* switch with *Rim opacity* (0-100%) and *Rim width* (0.5-6 dp) sliders. The rim follows the bottom edge and the rounded bottom corners, with no lines along the screen edges. It appears in the live preview and the full-screen preview as you adjust it.
 - The rim sliders (status bar and dock) now only appear when the rim is switched on.

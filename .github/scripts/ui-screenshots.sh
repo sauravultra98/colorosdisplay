@@ -7,11 +7,11 @@ mkdir -p "$OUT"
 APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
 adb install -r -g "$APK"
 
-shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "saved $1"; }
+shot() { timeout 30 adb exec-out screencap -p > "$OUT/$1.png"; echo "saved $1 ($(stat -c %s "$OUT/$1.png") bytes)"; }
 
 # Tap the centre of the first UI node whose text or content-desc equals $1.
 tap_text() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb shell cat /sdcard/ui.xml > /tmp/ui.xml
   python3 - "$1" <<'PY'
 import re, sys, subprocess, html
@@ -32,7 +32,7 @@ PY
 
 dismiss_dialogs() {
   for label in "Later" "Not now" "Close" "OK" "Got it" "Skip" "Cancel"; do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
     if adb shell cat /sdcard/ui.xml | grep -q "text=\"$label\""; then tap_text "$label"; sleep 1; fi
   done
 }
@@ -64,11 +64,11 @@ run_pass() {
   expand_and_scroll Display "Font size" 2
   expand_and_scroll About "Theme & Appearance" 4
   tap_text "Dock"; sleep 2
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb shell cat /sdcard/ui.xml > "$OUT/${mode}_dock_hierarchy.xml"
 }
 
 run_pass no
 run_pass yes
-adb logcat -d -t 400 '*:E' > "$OUT/logcat_errors.txt" || true
+timeout 30 adb logcat -d -t 400 '*:E' > "$OUT/logcat_errors.txt" || true
 ls -la "$OUT"

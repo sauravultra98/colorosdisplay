@@ -576,7 +576,7 @@ object ThemeEngine {
             GlassSkin.surface(
                 bar.context, palette,
                 cornerDp = if (style == BottomBarStyle.FLOATING_PILL) 34f else 24f,
-                fill = ColorUtils.setAlphaComponent(GlassSkin.floatColor(palette.isDark, palette.isAmoled), 238),
+                fill = GlassSkin.floatColor(palette.isDark, palette.isAmoled),
                 shadow = style == BottomBarStyle.FLOATING_PILL,
                 topCornersOnly = style == BottomBarStyle.DOCKED_EDGE
             )

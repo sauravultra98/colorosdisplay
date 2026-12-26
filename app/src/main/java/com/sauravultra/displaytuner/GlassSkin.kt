@@ -8,7 +8,6 @@ import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RadialGradient
 import android.graphics.Rect
@@ -151,7 +150,11 @@ private class GlassBackdropDrawable(private val dark: Boolean, private val black
     override fun getOpacity(): Int = PixelFormat.OPAQUE
 }
 
-/** One piece of glass, ported from GlassKeyboard's Look.glass() with depth/shine/border/shadow defaults. */
+/**
+ * One piece of glass, ported from GlassKeyboard's Look.glass() (depth/shine/border/shadow
+ * defaults). Drawn only with rounded rects and rect clips, and gradients built once per
+ * size, so long cards stay smooth while scrolling.
+ */
 private class GlassSurfaceDrawable(
     private val density: Float,
     private val dark: Boolean,
@@ -168,13 +171,33 @@ private class GlassSurfaceDrawable(
     private val borderW = 0.25f * 4f * density
     private val solid = fill != null && Color.alpha(fill) > 250
 
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val hazePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val path = Path()
-    private val r = RectF()
+    private val depthPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val shinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+
+    private val r = RectF()          // the glass
+    private val shapeR = RectF()     // r, extended below the bounds when only the top corners are round
+    private val inner = RectF()
+    private val gloss = RectF()
+    private var rad = 0f
+    private val clip = RectF()
 
     private fun white(a: Float) = ColorUtils.setAlphaComponent(Color.WHITE, (255 * a).toInt().coerceIn(0, 255))
     private fun shade(a: Float) = ColorUtils.setAlphaComponent(Color.BLACK, (255 * a).toInt().coerceIn(0, 255))
+
+    init {
+        hazePaint.color = white(0.5f * (if (dark) .055f else .16f))
+        fillPaint.color = fill ?: GlassSkin.keyFill(dark, black)
+        shinePaint.strokeWidth = 2.5f * density
+        borderPaint.strokeWidth = borderW
+        rimPaint.strokeWidth = 2.5f * density
+        rimPaint.color = shade(raised * (if (dark) .45f else .16f))
+    }
 
     override fun onBoundsChange(bounds: Rect) {
         super.onBoundsChange(bounds)
@@ -182,97 +205,77 @@ private class GlassSurfaceDrawable(
         val side = if (shadowOn) 1.5f * density else 0f
         val below = if (shadowOn) 4.5f * density else 0f
         r.set(bounds.left + side, bounds.top + if (shadowOn) 0.5f * density else 0f, bounds.right - side, bounds.bottom - below)
+        clip.set(bounds)
         val most = min(r.width(), r.height()) / 2f
-        val rad = if (pill) most else min(cornerPx, most)
-        path.reset()
-        if (topCornersOnly) {
-            path.addRoundRect(r, floatArrayOf(rad, rad, rad, rad, 0f, 0f, 0f, 0f), Path.Direction.CW)
+        rad = if (pill) most else min(cornerPx, most)
+        shapeR.set(r)
+        if (topCornersOnly) shapeR.bottom = r.bottom + rad + 4f * density
+        inner.set(shapeR); inner.inset(1.25f * density, 1.25f * density)
+        if (r.isEmpty) return
+
+        val a = shine * (if (dark) .10f else .55f) * (if (solid) .35f else 1f)
+        shinePaint.shader = LinearGradient(0f, r.top, 0f, r.bottom, intArrayOf(white(a), white(a * .15f), white(a * (if (dark) .5f else .7f))), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP)
+        val k = (if (solid) .4f else 1f) * (if (dark) 1f + .7f * raised else 1f)
+        borderPaint.shader = if (dark) {
+            LinearGradient(0f, r.top, 0f, r.bottom, intArrayOf(white(.27f * k), white(.10f * k), white(.21f * k)), floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
         } else {
-            path.addRoundRect(r, rad, rad, Path.Direction.CW)
+            LinearGradient(0f, r.top, 0f, r.bottom, white(.95f * k), white(.7f * k), Shader.TileMode.CLAMP)
+        }
+        if (raised > 0f) {
+            val hi = raised * (if (solid) .30f else if (dark) .16f else .42f)
+            val lo = raised * (if (solid) .22f else if (dark) .30f else .10f)
+            depthPaint.shader = LinearGradient(0f, r.top, 0f, r.bottom, intArrayOf(white(hi), white(0f), shade(0f), shade(lo)), floatArrayOf(0f, .45f, .6f, 1f), Shader.TileMode.CLAMP)
+            gloss.set(r.left + r.width() * .08f, r.top + 1.5f * density, r.right - r.width() * .08f, r.top + r.height() * .5f)
+            glossPaint.shader = LinearGradient(0f, gloss.top, 0f, gloss.bottom, white(raised * (if (dark && !solid) .10f else .28f)), white(0f), Shader.TileMode.CLAMP)
         }
     }
 
     override fun draw(c: Canvas) {
         if (r.isEmpty) return
+        val save = c.save()
+        c.clipRect(clip)
         if (shadowOn) {
             // Three faint, growing outlines below the glass: a soft shadow.
             c.save(); c.translate(0f, (1.6f + 1.6f * raised) * density)
+            val col = ColorUtils.setAlphaComponent(
+                if (dark) Color.BLACK else 0xFF6E7B86.toInt(),
+                (shadow * (if (dark) 70 else 34) * (1f + .35f * raised)).toInt().coerceAtMost(255)
+            )
+            shadowPaint.color = col
             for (i in 1..3) {
-                line.shader = null
-                line.strokeWidth = i * (1.7f + .5f * raised) * density
-                line.color = ColorUtils.setAlphaComponent(
-                    if (dark) Color.BLACK else 0xFF6E7B86.toInt(),
-                    (shadow * (if (dark) 70 else 34) * (1f + .35f * raised)).toInt().coerceAtMost(255)
-                )
-                c.drawPath(path, line)
+                shadowPaint.strokeWidth = i * (1.7f + .5f * raised) * density
+                c.drawRoundRect(shapeR, rad, rad, shadowPaint)
             }
             c.restore()
         }
-        if (!solid) {
-            // Frost haze
-            fillPaint.shader = null
-            fillPaint.color = white(0.5f * (if (dark) .055f else .16f))
-            c.drawPath(path, fillPaint)
-        }
-        fillPaint.shader = null
-        fillPaint.color = fill ?: GlassSkin.keyFill(dark, black)
-        c.drawPath(path, fillPaint)
-
+        if (!solid) c.drawRoundRect(shapeR, rad, rad, hazePaint)
+        c.drawRoundRect(shapeR, rad, rad, fillPaint)
         if (raised > 0f) {
-            // Thick glass: light from above, a darker belly, a gloss over the top half and a dark lower rim.
-            c.save(); c.clipPath(path)
-            val hi = raised * (if (solid) .30f else if (dark) .16f else .42f)
-            val lo = raised * (if (solid) .22f else if (dark) .30f else .10f)
-            fillPaint.shader = LinearGradient(0f, r.top, 0f, r.bottom, intArrayOf(white(hi), white(0f), shade(0f), shade(lo)), floatArrayOf(0f, .45f, .6f, 1f), Shader.TileMode.CLAMP)
-            c.drawRect(r, fillPaint)
-            val g = RectF(r.left + r.width() * .08f, r.top + 1.5f * density, r.right - r.width() * .08f, r.top + r.height() * .5f)
-            fillPaint.shader = LinearGradient(0f, g.top, 0f, g.bottom, white(raised * (if (dark && !solid) .10f else .28f)), white(0f), Shader.TileMode.CLAMP)
-            c.drawRoundRect(g, g.height() / 2, g.height() / 2, fillPaint)
-            fillPaint.shader = null
-            line.shader = null
-            line.strokeWidth = 2.5f * density
-            line.color = shade(raised * (if (dark) .45f else .16f))
-            c.save(); c.clipRect(r.left, r.centerY(), r.right, r.bottom + 2 * density)
-            c.drawPath(path, line)
-            c.restore()
+            // Thick glass: light from above, a darker belly, a gloss over the top half, a dark lower rim.
+            c.drawRoundRect(shapeR, rad, rad, depthPaint)
+            c.drawRoundRect(gloss, gloss.height() / 2, gloss.height() / 2, glossPaint)
+            c.save(); c.clipRect(r.left - 2 * density, r.centerY(), r.right + 2 * density, r.bottom + 2 * density)
+            c.drawRoundRect(inner, (rad - 1.25f * density).coerceAtLeast(0f), (rad - 1.25f * density).coerceAtLeast(0f), rimPaint)
             c.restore()
         }
-
-        // Light caught on the inside of the edge
-        c.save(); c.clipPath(path)
-        line.strokeWidth = 5f * density
-        val a = shine * (if (dark) .10f else .55f) * (if (solid) .35f else 1f)
-        line.shader = LinearGradient(0f, r.top, 0f, r.bottom, intArrayOf(white(a), white(a * .15f), white(a * (if (dark) .5f else .7f))), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP)
-        c.drawPath(path, line)
-        c.restore()
-
-        // Bright border, fading from top to bottom
-        val k = (if (solid) .4f else 1f) * (if (dark) 1f + .7f * raised else 1f)
-        line.strokeWidth = borderW
-        line.shader = if (dark) {
-            LinearGradient(0f, r.top, 0f, r.bottom, intArrayOf(white(.27f * k), white(.10f * k), white(.21f * k)), floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
-        } else {
-            LinearGradient(0f, r.top, 0f, r.bottom, white(.95f * k), white(.7f * k), Shader.TileMode.CLAMP)
-        }
-        c.drawPath(path, line)
-        line.shader = null
+        // Light caught on the inside of the edge, then the bright border.
+        c.drawRoundRect(inner, (rad - 1.25f * density).coerceAtLeast(0f), (rad - 1.25f * density).coerceAtLeast(0f), shinePaint)
+        c.drawRoundRect(shapeR, rad, rad, borderPaint)
+        c.restoreToCount(save)
     }
 
     override fun setAlpha(alpha: Int) {
-        fillPaint.alpha = alpha
-        line.alpha = alpha
+        listOf(hazePaint, fillPaint, shinePaint, borderPaint).forEach { it.alpha = alpha }
     }
 
     override fun setColorFilter(colorFilter: ColorFilter?) {
-        fillPaint.colorFilter = colorFilter
-        line.colorFilter = colorFilter
+        listOf(shadowPaint, hazePaint, fillPaint, depthPaint, glossPaint, rimPaint, shinePaint, borderPaint).forEach { it.colorFilter = colorFilter }
     }
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 
     override fun getOutline(outline: android.graphics.Outline) {
-        val rad = if (pill) min(r.width(), r.height()) / 2f else min(cornerPx, min(r.width(), r.height()) / 2f)
         outline.setRoundRect(Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()), rad)
     }
 }
