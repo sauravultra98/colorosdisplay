@@ -1357,26 +1357,27 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(8) }
         }
         val currentPalette = ThemePaletteManager.getSelectedPalette(this)
-        val btnMaterial = MaterialButton(this).apply {
-            text = "Material"
-            if (currentPalette != AppPalette.MATERIAL_BLACK) tag = "tonal_btn"
-            setOnClickListener {
-                ThemePaletteManager.setSelectedPalette(this@MainActivity, AppPalette.MATERIAL_BLACK)
-                ThemePaletteManager.setPitchBlackEnabled(this@MainActivity, true)
-                recreate()
-            }
-        }
+        val glassOn = currentPalette == AppPalette.MATERIAL_BLACK && GlassSkin.isEnabled(this)
         val btnGlass = MaterialButton(this).apply {
             text = "Glass"
-            if (currentPalette == AppPalette.MATERIAL_BLACK) tag = "tonal_btn"
+            if (!glassOn) tag = "tonal_btn"
             setOnClickListener {
-                ThemePaletteManager.setSelectedPalette(this@MainActivity, AppPalette.FLUID_GLASS)
-                ThemePaletteManager.setPitchBlackEnabled(this@MainActivity, true)
+                ThemePaletteManager.setSelectedPalette(this@MainActivity, AppPalette.MATERIAL_BLACK)
+                GlassSkin.setEnabled(this@MainActivity, true)
                 recreate()
             }
         }
-        themeRow.addView(btnMaterial, LinearLayout.LayoutParams(0, dpToPx(40), 1f).apply { marginEnd = dpToPx(6) })
-        themeRow.addView(btnGlass, LinearLayout.LayoutParams(0, dpToPx(40), 1f))
+        val btnMaterial = MaterialButton(this).apply {
+            text = "Material"
+            if (glassOn || currentPalette != AppPalette.MATERIAL_BLACK) tag = "tonal_btn"
+            setOnClickListener {
+                ThemePaletteManager.setSelectedPalette(this@MainActivity, AppPalette.MATERIAL_BLACK)
+                GlassSkin.setEnabled(this@MainActivity, false)
+                recreate()
+            }
+        }
+        themeRow.addView(btnGlass, LinearLayout.LayoutParams(0, dpToPx(48), 1f).apply { marginEnd = dpToPx(6) })
+        themeRow.addView(btnMaterial, LinearLayout.LayoutParams(0, dpToPx(48), 1f))
         card.addView(themeRow)
 
         val modeRow = LinearLayout(this).apply {
@@ -1407,7 +1408,7 @@ class MainActivity : AppCompatActivity() {
                     recreate()
                 }
             }
-            modeRow.addView(btn, LinearLayout.LayoutParams(0, dpToPx(38), 1f).apply {
+            modeRow.addView(btn, LinearLayout.LayoutParams(0, dpToPx(46), 1f).apply {
                 if (idx < 3) marginEnd = dpToPx(6)
             })
         }
@@ -1678,18 +1679,22 @@ class MainActivity : AppCompatActivity() {
             title.elevation = 0f
         }
         listOf(btnThemePalette, btnMoreTools, btnCheckUpdate).forEach { btn ->
-            btn.backgroundTintList = android.content.res.ColorStateList.valueOf(palette.surfaceElevated)
+            if (palette.glassSkin) {
+                btn.backgroundTintList = null
+                btn.background = GlassSkin.pressable(btn, palette, 24f, raised = 0.6f, pill = true)
+            } else btn.backgroundTintList = android.content.res.ColorStateList.valueOf(palette.surfaceElevated)
             btn.setTextColor(palette.textPrimary)
             btn.strokeWidth = 0
             btn.cornerRadius = (999 * d).toInt()
-            btn.minHeight = (44 * d).toInt()
-            btn.minimumHeight = (44 * d).toInt()
+            val size = if (palette.glassSkin) 50 else 44
+            btn.minHeight = (size * d).toInt()
+            btn.minimumHeight = (size * d).toInt()
             btn.insetTop = 0
             btn.insetBottom = 0
             btn.isAllCaps = false
         }
-        btnMoreTools.minWidth = (44 * d).toInt()
-        btnMoreTools.minimumWidth = (44 * d).toInt()
+        btnMoreTools.minWidth = ((if (palette.glassSkin) 50 else 44) * d).toInt()
+        btnMoreTools.minimumWidth = ((if (palette.glassSkin) 50 else 44) * d).toInt()
         btnMoreTools.text = ""
         btnMoreTools.contentDescription = "More tools"
         btnMoreTools.setIconResource(R.drawable.ic_pl_more)

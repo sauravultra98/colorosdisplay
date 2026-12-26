@@ -61,7 +61,9 @@ data class ResolvedThemePalette(
     val cornerRadiusDp: Float,
     val cardShape: CardShape,
     val cardSurfaceStyle: CardSurfaceStyle,
-    val cardBorderEnabled: Boolean
+    val cardBorderEnabled: Boolean,
+    /** Glass Keyboard skin on top of the Clean layout. */
+    val glassSkin: Boolean = false
 ) {
     val isFluid: Boolean
         get() = designStyle == AppPalette.FLUID_GLASS || designStyle == AppPalette.COLORFUL
@@ -205,27 +207,29 @@ object ThemeEngine {
             else -> Color.parseColor("#475569")
         }
 
+        val glass = isFlat && GlassSkin.isEnabled(context)
         return ResolvedThemePalette(
             designStyle = style,
             isDark = isDark,
             isAmoled = isAmoled,
-            background = bg,
+            background = if (glass) (if (isAmoled) Color.BLACK else if (isDark) GlassSkin.DARK_TOP else GlassSkin.LIGHT_TOP) else bg,
             backgroundAccentTop = bgTop,
-            surface = surface,
-            surfaceElevated = surfaceElevated,
+            surface = if (glass) GlassSkin.keyFill(isDark, isAmoled) else surface,
+            surfaceElevated = if (glass) GlassSkin.floatColor(isDark, isAmoled) else surfaceElevated,
             surfaceGlass = surfaceGlass,
-            strokeColor = strokeColor,
+            strokeColor = if (glass) (if (isDark) 0x33FFFFFF else 0xD9FFFFFF.toInt()) else strokeColor,
             primary = primary,
             secondary = secondary,
             accentText = accentText,
             primaryContainer = primaryContainer,
             onPrimary = onPrimary,
-            textPrimary = textPrimary,
-            textSecondary = textSecondary,
+            textPrimary = if (glass) (if (isDark) GlassSkin.TEXT_DARK else GlassSkin.TEXT_LIGHT) else textPrimary,
+            textSecondary = if (glass) ColorUtils.setAlphaComponent(if (isDark) GlassSkin.TEXT_DARK else GlassSkin.TEXT_LIGHT, if (isDark) 170 else 190) else textSecondary,
             cornerRadiusDp = shape.cornerDp,
             cardShape = shape,
             cardSurfaceStyle = cardSurface,
-            cardBorderEnabled = cardBorder
+            cardBorderEnabled = cardBorder,
+            glassSkin = glass
         )
     }
 
@@ -237,7 +241,11 @@ object ThemeEngine {
         palette: ResolvedThemePalette
     ) {
         // v1.9.2 flat redesign: plain solid background, no glow orbs, no blur.
-        rootContainer.setBackgroundColor(palette.background)
+        if (palette.glassSkin) {
+            rootContainer.background = GlassSkin.backdrop(palette.isDark, palette.isAmoled)
+        } else {
+            rootContainer.setBackgroundColor(palette.background)
+        }
         orbTop.visibility = View.GONE
         orbBottom.visibility = View.GONE
         backdropLayer.setBackgroundColor(Color.TRANSPARENT)
@@ -341,6 +349,15 @@ object ThemeEngine {
         customTint: Int? = null
     ) {
         val density = view.resources.displayMetrics.density
+        if (palette.glassSkin) {
+            view.background = if (clickableRipple) {
+                GlassSkin.pressable(view, palette, 24f)
+            } else {
+                GlassSkin.surface(view.context, palette, 24f)
+            }
+            view.elevation = 0f
+            return
+        }
         if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
             // Iconify-style container: solid surface, 24dp corners, no gradient, border or shadow.
             val r = 24f * density
@@ -439,6 +456,10 @@ object ThemeEngine {
     }
 
     fun applyInnerSurface(view: View, palette: ResolvedThemePalette) {
+        if (palette.glassSkin) {
+            view.background = GlassSkin.surface(view.context, palette, 16f, shadow = false)
+            return
+        }
         val d = view.resources.displayMetrics.density
         val radiusPx = (palette.cornerRadiusDp * 0.68f).coerceAtLeast(6f) * d
         val fill = if (palette.isDark) {
@@ -550,7 +571,16 @@ object ThemeEngine {
         bar.itemPaddingTop = (8 * d).toInt()
         bar.itemPaddingBottom = (8 * d).toInt()
 
-        bar.background = if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
+        bar.background = if (palette.glassSkin) {
+            // Glass bar, a little more solid than cards so scrolled content doesn't show through.
+            GlassSkin.surface(
+                bar.context, palette,
+                cornerDp = if (style == BottomBarStyle.FLOATING_PILL) 34f else 24f,
+                fill = ColorUtils.setAlphaComponent(GlassSkin.floatColor(palette.isDark, palette.isAmoled), 238),
+                shadow = style == BottomBarStyle.FLOATING_PILL,
+                topCornersOnly = style == BottomBarStyle.DOCKED_EDGE
+            )
+        } else if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
             GradientDrawable().apply {
                 cornerRadius = radiusPx
                 setColor(palette.surface)
@@ -767,7 +797,27 @@ object ThemeEngine {
                     root.minimumHeight = (48 * d).toInt()
                     root.isAllCaps = false
                 }
-                when {
+                if (clean && palette.glassSkin && root.tag != "dropdown_pill") {
+                    // Glass keys: crimson solid "accent keys" for main actions, clear glass for the rest.
+                    val wasOutlined = root.getTag(R.id.glass_btn_outlined) as? Boolean ?: (isOutlined || root.tag == "tonal_btn")
+                    root.setTag(R.id.glass_btn_outlined, wasOutlined)
+                    root.backgroundTintList = null
+                    root.strokeWidth = 0
+                    when {
+                        isDanger -> {
+                            root.background = GlassSkin.pressable(root, palette, 16f, fill = ColorUtils.setAlphaComponent(Color.parseColor("#EF4444"), if (palette.isDark) 70 else 46), raised = 0.6f)
+                            root.setTextColor(if (palette.isDark) Color.parseColor("#FCA5A5") else Color.parseColor("#B91C1C"))
+                        }
+                        wasOutlined || root.id == R.id.btnThemePalette || root.id == R.id.btnCheckUpdate -> {
+                            root.background = GlassSkin.pressable(root, palette, 16f, raised = 0.6f)
+                            root.setTextColor(palette.textPrimary)
+                        }
+                        else -> {
+                            root.background = GlassSkin.pressable(root, palette, 16f, fill = palette.primary, raised = 0.6f)
+                            root.setTextColor(palette.onPrimary)
+                        }
+                    }
+                } else when {
                     clean && isDanger -> {
                         root.backgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(Color.parseColor("#EF4444"), if (palette.isDark) 46 else 30))
                         root.strokeWidth = 0
@@ -942,7 +992,11 @@ object ThemeEngine {
             val stroke = ColorUtils.setAlphaComponent(palette.accentText, if (palette.isDark) 96 else 72)
             if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
                 // Clean Material field: neutral fill, thin outline, label + chevron, no badge.
-                applyPillSurface(root, palette.surfaceElevated, palette.strokeColor, cornerDp = 14f, rippleTint = palette.textPrimary)
+                if (palette.glassSkin) {
+                    root.background = GlassSkin.pressable(root, palette, 14f, raised = 0.6f)
+                } else {
+                    applyPillSurface(root, palette.surfaceElevated, palette.strokeColor, cornerDp = 14f, rippleTint = palette.textPrimary)
+                }
                 attachSpringTouch(root, false)
                 labelView.setTextColor(palette.textPrimary)
                 labelView.textSize = 15f
