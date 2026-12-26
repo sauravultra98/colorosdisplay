@@ -37,10 +37,16 @@ dismiss_dialogs() {
   done
 }
 
+mem() {
+  echo "MEM[$1] host: $(free -m | awk '/Mem:/{print "used="$3"MB free="$4"MB"}')"
+  timeout 20 adb shell dumpsys meminfo $PKG 2>/dev/null | grep -E 'TOTAL PSS|Graphics:|GL mtrack|EGL mtrack|Native Heap:' | sed "s/^/MEM[$1] /" || true
+}
+
 expand_and_scroll() {
   local tab=$1 title=$2 n=$3
   tap_text "$tab"; sleep 2
   tap_text "$title"; sleep 1.5
+  mem "$mode-$tab"
   for i in $(seq 1 "$n"); do
     shot "${mode}_${tab}_open_$i"
     adb shell input swipe 540 1800 540 900 500; sleep 1.2
