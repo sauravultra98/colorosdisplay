@@ -408,9 +408,51 @@ class EdgeKillController(
         forceStopSourceBounds.setEmpty()
 
         AppLogger.log(service, "GESTURE", "Launching Force Stop flow for $targetPkg ($targetLabel)")
-        showKillMask(targetLabel)
-        handler.postDelayed(autoKillTimeoutRunnable, 3000L)
+        handler.postDelayed(autoKillTimeoutRunnable, 3500L)
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // Go home first, then freeze a screenshot of the real home screen over everything.
+            // Settings opens and force-stops the app underneath it, so nothing blank is ever seen.
+            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+            handler.postDelayed({ snapshotHomeThenKill(targetPkg, targetLabel) }, HOME_SETTLE_MS)
+        } else {
+            showKillMask(targetLabel, null)
+            launchAppInfo(targetPkg)
+        }
+    }
+
+    @SuppressLint("NewApi")
+    private fun snapshotHomeThenKill(targetPkg: String, targetLabel: String) {
+        if (!isAutoKilling || killingTargetPackage != targetPkg) return
+        val proceed: (Bitmap?) -> Unit = { shot ->
+            if (isAutoKilling && killingTargetPackage == targetPkg) {
+                showKillMask(targetLabel, shot)
+                launchAppInfo(targetPkg)
+            }
+        }
+        runCatching {
+            service.takeScreenshot(
+                android.view.Display.DEFAULT_DISPLAY,
+                service.mainExecutor,
+                object : AccessibilityService.TakeScreenshotCallback {
+                    override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                        val bmp = runCatching {
+                            Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
+                        }.getOrNull()
+                        runCatching { result.hardwareBuffer.close() }
+                        proceed(bmp)
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        AppLogger.log(service, "GESTURE", "Home snapshot failed ($errorCode), using wallpaper cover")
+                        proceed(null)
+                    }
+                }
+            )
+        }.onFailure { proceed(null) }
+    }
+
+    private fun launchAppInfo(targetPkg: String) {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$targetPkg")).apply {
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -480,7 +522,7 @@ class EdgeKillController(
         return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(a, b))
     }
 
-    private fun showKillMask(appLabel: String) {
+    private fun showKillMask(appLabel: String, homeShot: Bitmap?) {
         handler.removeCallbacks(hideMaskRunnable)
         handler.removeCallbacks(maskFailsafeRunnable)
         maskView?.let { existing ->
@@ -490,8 +532,20 @@ class EdgeKillController(
         if (maskView == null) {
             val d = service.resources.displayMetrics.density
             val container = FrameLayout(service).apply {
-                val bmp = maskBackdrop
-                if (bmp != null && !bmp.isRecycled) {
+                val bmp = homeShot ?: maskBackdrop
+                if (homeShot != null) {
+                    // Exact copy of the home screen: pixel-for-pixel, no label.
+                    addView(
+                        ImageView(service).apply {
+                            scaleType = ImageView.ScaleType.FIT_XY
+                            setImageBitmap(homeShot)
+                        },
+                        FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                } else if (bmp != null && !bmp.isRecycled) {
                     addView(
                         ImageView(service).apply {
                             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -515,7 +569,7 @@ class EdgeKillController(
                         cornerRadius = 22f * d
                     }
                 }
-                addView(
+                if (homeShot == null) addView(
                     pill,
                     FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -529,13 +583,16 @@ class EdgeKillController(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT
             ).apply {
                 windowAnimations = 0
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    fitInsetsTypes = 0
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     layoutInDisplayCutoutMode =
                         WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
@@ -628,10 +685,10 @@ class EdgeKillController(
         handler.postDelayed({ refreshMaskBackdrop() }, 1500L)
         if (goBack) {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-            hideKillMask(160L)
+            hideKillMask(MASK_REVEAL_DELAY_MS)
         } else if (killed) {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-            hideKillMask(160L)
+            hideKillMask(MASK_REVEAL_DELAY_MS)
             Toast.makeText(service, "Killed $label", Toast.LENGTH_SHORT).show()
         } else {
             hideKillMask(0L)
@@ -837,5 +894,9 @@ class EdgeKillController(
 
     companion object {
         private const val PKG_SETTINGS = "com.android.settings"
+        /** Time for the launcher's go-home animation to finish before the screenshot. */
+        private const val HOME_SETTLE_MS = 380L
+        /** Keep the frozen home cover briefly after force stop while the launcher settles. */
+        private const val MASK_REVEAL_DELAY_MS = 260L
     }
 }

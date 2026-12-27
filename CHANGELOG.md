@@ -1,3 +1,8 @@
+## v2.0.2 (2026-12-27)
+- **Long-swipe force close is now seamless:** The swipe takes you straight to your home screen. While the app is stopped in the background, the screen stays on an exact still image of your home screen, so no blank or black screen shows. It then hands back to the live home screen.
+- Touches are held for that moment, so a stray tap can't land on the hidden settings page.
+- **Note:** If you still see a cover with a "Closing…" label, turn the app's Accessibility service off and on again. This allows the new screenshot permission.
+
 ## v2.0.1 (2026-12-27)
 - **Long-swipe force close: no more black screen.** While the app is being closed, your home-screen wallpaper now shows with a small "Closing app" pill, instead of a black screen. It then fades straight into the home screen.
 - **Faster finish:** the cover fades out as soon as the app is stopped, and the wallpaper is loaded ahead of time, so there's no wait at the start.
