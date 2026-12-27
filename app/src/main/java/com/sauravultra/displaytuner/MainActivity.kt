@@ -1718,17 +1718,36 @@ class MainActivity : AppCompatActivity() {
         card: LinearLayout,
         title: TextView,
         bodyViews: List<View>,
-        @Suppress("UNUSED_PARAMETER") cardIndex: Int,
+        cardIndex: Int,
         @Suppress("UNUSED_PARAMETER") statusLabel: String,
         iconRes: Int,
         palette: ResolvedThemePalette
     ) {
         val d = resources.displayMetrics.density
-        card.setPadding((20 * d).toInt(), (16 * d).toInt(), (16 * d).toInt(), (16 * d).toInt())
+        card.setPadding((14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt(), (14 * d).toInt())
 
+        // Round glass bubble behind each row icon, a different vivid tint per card.
+        val orbTint = GlassSkin.ORB_COLORS[cardIndex % GlassSkin.ORB_COLORS.size]
         val icon = android.widget.ImageView(this).apply {
             setImageResource(iconRes)
-            setColorFilter(palette.accentText)
+            val pad = (11 * d).toInt()
+            setPadding(pad, pad, pad, pad)
+            if (palette.glassSkin) {
+                background = GlassSkin.orb(this@MainActivity, orbTint, palette.isDark)
+                setColorFilter(
+                    if (palette.isDark) Color.WHITE
+                    else androidx.core.graphics.ColorUtils.blendARGB(orbTint, Color.BLACK, 0.28f)
+                )
+            } else {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(orbTint, if (palette.isDark) 52 else 34))
+                }
+                setColorFilter(
+                    if (palette.isDark) androidx.core.graphics.ColorUtils.blendARGB(orbTint, Color.WHITE, 0.35f)
+                    else androidx.core.graphics.ColorUtils.blendARGB(orbTint, Color.BLACK, 0.15f)
+                )
+            }
         }
 
         val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1764,19 +1783,29 @@ class MainActivity : AppCompatActivity() {
         val chevron = android.widget.ImageView(this).apply {
             setImageResource(R.drawable.ic_chevron_right_m3)
             setColorFilter(palette.textSecondary)
+            val pad = (5 * d).toInt()
+            setPadding(pad, pad, pad, pad)
+            background = if (palette.glassSkin) {
+                GlassSkin.surface(this@MainActivity, palette, 15f, raised = 0.35f, shadow = false, pill = true)
+            } else {
+                android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(palette.surfaceElevated)
+                }
+            }
         }
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
-            minimumHeight = (48 * d).toInt()
-            addView(icon, LinearLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt()).apply {
-                marginEnd = (18 * d).toInt()
+            minimumHeight = (52 * d).toInt()
+            addView(icon, LinearLayout.LayoutParams((46 * d).toInt(), (46 * d).toInt()).apply {
+                marginEnd = (14 * d).toInt()
             })
             addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = (8 * d).toInt()
             })
-            addView(chevron, LinearLayout.LayoutParams((24 * d).toInt(), (24 * d).toInt()))
+            addView(chevron, LinearLayout.LayoutParams((30 * d).toInt(), (30 * d).toInt()))
         }
         card.addView(header)
 
@@ -1808,13 +1837,14 @@ class MainActivity : AppCompatActivity() {
         sections.forEach { (page, title) ->
             val header = TextView(this).apply {
                 if (cleanStyle) {
-                    text = title.lowercase().replaceFirstChar { it.uppercase() }
-                        .replace("& font", "& Font").replace("& about", "& About")
-                    textSize = 14f
+                    text = title
+                    textSize = 12f
+                    letterSpacing = 0.12f
                     tag = "keep_text_color"
-                    setTextColor(ThemeEngine.resolvePalette(this@MainActivity).accentText)
-                    setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
-                    setPadding(dpToPx(8), dpToPx(8), dpToPx(8), dpToPx(10))
+                    val pal = ThemeEngine.resolvePalette(this@MainActivity)
+                    setTextColor(if (pal.glassSkin) pal.textSecondary else pal.accentText)
+                    setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+                    setPadding(dpToPx(10), dpToPx(10), dpToPx(8), dpToPx(10))
                 } else {
                     text = title
                     textSize = 11.5f

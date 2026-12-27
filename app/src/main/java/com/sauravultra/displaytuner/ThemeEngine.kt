@@ -578,6 +578,7 @@ object ThemeEngine {
                 cornerDp = if (style == BottomBarStyle.FLOATING_PILL) 34f else 24f,
                 fill = GlassSkin.floatColor(palette.isDark, palette.isAmoled),
                 shadow = style == BottomBarStyle.FLOATING_PILL,
+                pill = style == BottomBarStyle.FLOATING_PILL,
                 topCornersOnly = style == BottomBarStyle.DOCKED_EDGE
             )
         } else if (palette.designStyle == AppPalette.MATERIAL_BLACK) {
@@ -704,6 +705,19 @@ object ThemeEngine {
                     root.trackInactiveTintList = ColorStateList.valueOf(palette.surfaceElevated)
                     root.haloRadius = (18 * d).toInt()
                     root.haloTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.primary, 40))
+                    if (palette.glassSkin) {
+                        // Glass slider: thick frosted track and a raised white glass knob.
+                        root.trackHeight = (8 * d).toInt()
+                        root.thumbRadius = (11 * d).toInt()
+                        root.thumbTintList = ColorStateList.valueOf(Color.WHITE)
+                        root.thumbStrokeWidth = 2.5f * d
+                        root.thumbStrokeColor = ColorStateList.valueOf(palette.primary)
+                        root.thumbElevation = 3f * d
+                        root.trackInactiveTintList = ColorStateList.valueOf(
+                            if (palette.isDark) ColorUtils.setAlphaComponent(Color.WHITE, 30)
+                            else ColorUtils.setAlphaComponent(Color.WHITE, 150)
+                        )
+                    }
                 }
             }
             is RangeSlider -> {
@@ -734,6 +748,19 @@ object ThemeEngine {
                     root.trackInactiveTintList = ColorStateList.valueOf(palette.surfaceElevated)
                     root.haloRadius = (18 * d).toInt()
                     root.haloTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.primary, 40))
+                    if (palette.glassSkin) {
+                        // Glass slider: thick frosted track and a raised white glass knob.
+                        root.trackHeight = (8 * d).toInt()
+                        root.thumbRadius = (11 * d).toInt()
+                        root.thumbTintList = ColorStateList.valueOf(Color.WHITE)
+                        root.thumbStrokeWidth = 2.5f * d
+                        root.thumbStrokeColor = ColorStateList.valueOf(palette.primary)
+                        root.thumbElevation = 3f * d
+                        root.trackInactiveTintList = ColorStateList.valueOf(
+                            if (palette.isDark) ColorUtils.setAlphaComponent(Color.WHITE, 30)
+                            else ColorUtils.setAlphaComponent(Color.WHITE, 150)
+                        )
+                    }
                 }
             }
             is ProgressBar -> {

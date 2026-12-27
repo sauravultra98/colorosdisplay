@@ -1,3 +1,9 @@
+## v2.0.4 (2026-12-27)
+- **Round glass icons:** Every settings row now has its icon in a round, coloured glass bubble, with a glossy top, a white rim and a soft glow. Each card gets its own colour: rose, blue, violet, teal, amber or pink.
+- **Modern rows:** The chevron arrow now sits in a small round glass button. Rows are taller with more room, and section labels are small spaced capitals.
+- **Glass sliders:** Slider tracks are thicker and frosted, with a raised white glass knob.
+- **Floating glass tab bar:** With the Glass design, the bottom bar is now a floating rounded glass pill.
+
 ## v2.0.3 (2026-12-27)
 - **Faster force close:** The home-screen snapshot is taken sooner. The cover is removed the moment the launcher is back, instead of after a fixed wait. The "Killed …" pop-up is gone (it is still written in App logs).
 - **Edge swipe areas no longer block touches:** Taps, long-presses and up/down scrolls that start inside the edge swipe zone are now passed to the app underneath. Only a sideways swipe is used for Back or Force close.

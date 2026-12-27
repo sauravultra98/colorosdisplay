@@ -303,7 +303,8 @@ object ThemePaletteManager {
     }
 
     fun getBottomBarStyle(context: Context): BottomBarStyle =
-        BottomBarStyle.fromId(prefs(context).getString("bottom_bar_style", BottomBarStyle.DOCKED_EDGE.id))
+        if (GlassSkin.isEnabled(context)) BottomBarStyle.FLOATING_PILL // glass: floating pill tab bar
+        else BottomBarStyle.fromId(prefs(context).getString("bottom_bar_style", BottomBarStyle.DOCKED_EDGE.id))
     fun setBottomBarStyle(context: Context, style: BottomBarStyle) {
         prefs(context).edit().putString("bottom_bar_style", style.id).apply()
     }

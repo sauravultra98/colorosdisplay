@@ -61,6 +61,20 @@ object GlassSkin {
 
     fun backdrop(dark: Boolean, black: Boolean): Drawable = GlassBackdropDrawable(dark, black)
 
+    /** Vivid tints for the round icon bubbles, one per card (cycled). */
+    val ORB_COLORS = intArrayOf(
+        0xFFF43F5E.toInt(), // rose
+        0xFF3B82F6.toInt(), // blue
+        0xFF8B5CF6.toInt(), // violet
+        0xFF14B8A6.toInt(), // teal
+        0xFFF59E0B.toInt(), // amber
+        0xFFEC4899.toInt()  // pink
+    )
+
+    /** A round, coloured glass bubble for row icons: tinted glass, glossy top, white rim, soft shadow. */
+    fun orb(context: Context, tint: Int, dark: Boolean): Drawable =
+        GlassOrbDrawable(context.resources.displayMetrics.density, tint, dark)
+
     fun surface(
         context: Context,
         palette: ResolvedThemePalette,
@@ -278,4 +292,66 @@ private class GlassSurfaceDrawable(
     override fun getOutline(outline: android.graphics.Outline) {
         outline.setRoundRect(Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()), rad)
     }
+}
+
+
+/** Round coloured glass bubble (row icons). Gradients are built once per size. */
+private class GlassOrbDrawable(
+    private val density: Float,
+    private val tint: Int,
+    private val dark: Boolean
+) : Drawable() {
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val gloss = RectF()
+    private var cx = 0f
+    private var cy = 0f
+    private var radius = 0f
+
+    override fun onBoundsChange(bounds: Rect) {
+        val inset = 2f * density
+        radius = (min(bounds.width(), bounds.height()) / 2f - inset).coerceAtLeast(1f)
+        cx = bounds.exactCenterX()
+        cy = bounds.exactCenterY() - 0.5f * density
+        val light = ColorUtils.blendARGB(tint, Color.WHITE, if (dark) 0.25f else 0.45f)
+        fillPaint.shader = LinearGradient(
+            cx - radius, cy - radius, cx + radius, cy + radius,
+            ColorUtils.setAlphaComponent(light, if (dark) 120 else 150),
+            ColorUtils.setAlphaComponent(tint, if (dark) 70 else 85),
+            Shader.TileMode.CLAMP
+        )
+        shadowPaint.shader = RadialGradient(
+            cx, cy + 1.8f * density, radius + 2f * density,
+            intArrayOf(ColorUtils.setAlphaComponent(tint, if (dark) 70 else 60), Color.TRANSPARENT),
+            floatArrayOf(0.78f, 1f), Shader.TileMode.CLAMP
+        )
+        gloss.set(cx - radius * 0.62f, cy - radius * 0.90f, cx + radius * 0.62f, cy - radius * 0.05f)
+        glossPaint.shader = LinearGradient(
+            0f, gloss.top, 0f, gloss.bottom,
+            ColorUtils.setAlphaComponent(Color.WHITE, if (dark) 70 else 120), Color.TRANSPARENT,
+            Shader.TileMode.CLAMP
+        )
+        rimPaint.strokeWidth = 1.1f * density
+        rimPaint.shader = LinearGradient(
+            0f, cy - radius, 0f, cy + radius,
+            ColorUtils.setAlphaComponent(Color.WHITE, if (dark) 140 else 230),
+            ColorUtils.setAlphaComponent(Color.WHITE, if (dark) 25 else 60),
+            Shader.TileMode.CLAMP
+        )
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (radius <= 1f) return
+        canvas.drawCircle(cx, cy + 1.8f * density, radius + 2f * density, shadowPaint)
+        canvas.drawCircle(cx, cy, radius, fillPaint)
+        canvas.drawOval(gloss, glossPaint)
+        canvas.drawCircle(cx, cy, radius - rimPaint.strokeWidth / 2f, rimPaint)
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
