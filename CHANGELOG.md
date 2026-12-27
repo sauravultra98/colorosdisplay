@@ -1,3 +1,10 @@
+## v2.0.5 (2026-12-27)
+- **New: Display › Colour & saturation.** Changes the colours of the whole screen, system-wide:
+  - **Palettes:** round swatches for Natural, Vivid, AMOLED Punch, Cinema, Pastel, Warm, Cool, Night, Vintage and Mono. Tap one to apply it instantly.
+  - **Fine-tune sliders:** Saturation (0–200%), Contrast, Brightness, Warmth, Tint (green ↔ pink) and Hue shift. Each change applies when you let go of the slider.
+  - **Reset colours** goes back to the phone's normal colours.
+  - Needs Shizuku, so the card only shows when *Show Shizuku features* is on. Android clears the colours on reboot; opening the app puts them back.
+
 ## v2.0.4 (2026-12-27)
 - **Round glass icons:** Every settings row now has its icon in a round, coloured glass bubble, with a glossy top, a white rim and a soft glow. Each card gets its own colour: rose, blue, violet, teal, amber or pink.
 - **Modern rows:** The chevron arrow now sits in a small round glass button. Rows are taller with more room, and section labels are small spaced capitals.

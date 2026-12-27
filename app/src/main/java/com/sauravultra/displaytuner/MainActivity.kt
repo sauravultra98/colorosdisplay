@@ -255,6 +255,9 @@ class MainActivity : AppCompatActivity() {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             shellService = IShellService.Stub.asInterface(service)
             shizukuBound = shellService != null
+            // SurfaceFlinger forgets the colour matrix on reboot: put the saved look back.
+            val savedColor = DisplayColorHelper.load(this@MainActivity)
+            if (!savedColor.isNeutral) Thread { DisplayColorHelper.apply(shellService, savedColor) }.start()
             runOnUiThread { refreshStatusUi() }
         }
 
@@ -1621,6 +1624,7 @@ class MainActivity : AppCompatActivity() {
         btnCheckUpdate.visibility = View.VISIBLE
         buildAppSettingsCard()
         buildSpatialWallpaperEntryCard()
+        buildDisplayColorCard()
         setupFeatureOptionSelectors()
         applyShizukuTabVisibility()
         applyIconifyLayoutPolish()
@@ -1662,6 +1666,177 @@ class MainActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(-1, dpToPx(42))
         )
         pageDock.addView(card)
+    }
+
+    private fun buildDisplayColorCard() {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(12) }
+        }
+        themedCards += card
+        card.addView(TextView(this).apply {
+            text = "Colour & saturation"
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        val summary = TextView(this).apply { textSize = 12f }
+        card.addView(summary)
+
+        var tune = DisplayColorHelper.load(this)
+        var presetName: String? = DisplayColorHelper.savedPresetName(this)
+            ?: DisplayColorHelper.presetMatching(tune)?.name
+
+        fun updateSummary() {
+            val name = presetName ?: if (tune.isNeutral) "Natural" else "Custom"
+            summary.text = if (tune.isNeutral) "Natural · Off" else "$name · saturation ${tune.saturation}%"
+        }
+
+        // --- Modern palettes: round gradient swatches ---
+        card.addView(TextView(this).apply {
+            text = "Palettes"
+            textSize = 13f
+            setPadding(0, dpToPx(10), 0, dpToPx(6))
+        })
+        val swatchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dpToPx(2), 0, dpToPx(6))
+        }
+        val swatchViews = mutableListOf<Pair<ColorPreset, View>>()
+        val sliders = mutableListOf<() -> Unit>()
+
+        fun swatchBg(p: ColorPreset, selected: Boolean): android.graphics.drawable.Drawable {
+            val pal = ThemeEngine.resolvePalette(this)
+            val colors = if (p.swatch.size == 1) intArrayOf(p.swatch[0], p.swatch[0]) else p.swatch
+            return android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, colors
+            ).apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                if (selected) setStroke(dpToPx(3), pal.primary)
+                else setStroke(dpToPx(1), androidx.core.graphics.ColorUtils.setAlphaComponent(Color.WHITE, 200))
+            }
+        }
+        fun refreshSwatches() {
+            swatchViews.forEach { (p, v) ->
+                val sel = p.name == presetName
+                v.background = swatchBg(p, sel)
+                v.animate().scaleX(if (sel) 1.08f else 1f).scaleY(if (sel) 1.08f else 1f).setDuration(150).start()
+            }
+        }
+
+        fun applyNow(showToast: Boolean) {
+            val t = tune
+            DisplayColorHelper.save(this, t, presetName)
+            updateSummary()
+            val shell = shellService
+            Thread {
+                val res = DisplayColorHelper.apply(shell, t)
+                runOnUiThread {
+                    res.onFailure { e -> if (showToast) toast(e.message ?: "Could not change display colour") }
+                    res.onSuccess { if (showToast) toast(if (t.isNeutral) "Display colour reset" else "Display colour applied") }
+                }
+            }.start()
+        }
+
+        DisplayColorHelper.PRESETS.forEach { p ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER_HORIZONTAL
+                setPadding(dpToPx(4), 0, dpToPx(4), 0)
+            }
+            val dot = View(this).apply {
+                background = swatchBg(p, p.name == presetName)
+                contentDescription = p.name
+            }
+            item.addView(dot, LinearLayout.LayoutParams(dpToPx(46), dpToPx(46)).apply {
+                topMargin = dpToPx(3); bottomMargin = dpToPx(5)
+            })
+            item.addView(TextView(this).apply {
+                text = p.name
+                textSize = 11f
+                gravity = android.view.Gravity.CENTER
+                maxLines = 1
+            }, LinearLayout.LayoutParams(dpToPx(68), -2))
+            item.setOnClickListener {
+                presetName = p.name
+                tune = p.tune
+                sliders.forEach { it() }
+                refreshSwatches()
+                applyNow(showToast = true)
+            }
+            swatchViews += p to dot
+            swatchRow.addView(item)
+        }
+        card.addView(android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(swatchRow)
+        }, LinearLayout.LayoutParams(-1, -2))
+
+        // --- Fine-tune sliders ---
+        fun addTuneSlider(
+            label: String, from: Float, to: Float, step: Float, unit: String,
+            get: (ColorTune) -> Int, set: (ColorTune, Int) -> ColorTune
+        ) {
+            val tv = TextView(this).apply { textSize = 13f; setPadding(0, dpToPx(8), 0, 0) }
+            val slider = Slider(this).apply {
+                valueFrom = from; valueTo = to; stepSize = step
+                value = get(tune).toFloat().coerceIn(from, to)
+            }
+            fun setLabel(v: Int) {
+                val sign = if (from < 0 && v > 0) "+" else ""
+                tv.text = "$label · $sign$v$unit"
+            }
+            setLabel(get(tune))
+            slider.addOnChangeListener { _, v, fromUser ->
+                setLabel(v.toInt())
+                if (fromUser) {
+                    tune = set(tune, v.toInt())
+                    presetName = DisplayColorHelper.presetMatching(tune)?.name
+                }
+            }
+            slider.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+                override fun onStartTrackingTouch(s: Slider) {}
+                override fun onStopTrackingTouch(s: Slider) {
+                    refreshSwatches()
+                    applyNow(showToast = shellService == null)
+                }
+            })
+            sliders += {
+                val v = get(tune).toFloat().coerceIn(from, to)
+                slider.value = v
+                setLabel(v.toInt())
+            }
+            card.addView(tv)
+            card.addView(slider)
+        }
+        addTuneSlider("Saturation", 0f, 200f, 1f, "%", { it.saturation }) { t, v -> t.copy(saturation = v) }
+        addTuneSlider("Contrast", 50f, 150f, 1f, "%", { it.contrast }) { t, v -> t.copy(contrast = v) }
+        addTuneSlider("Brightness", -30f, 30f, 1f, "", { it.brightness }) { t, v -> t.copy(brightness = v) }
+        addTuneSlider("Warmth", -100f, 100f, 1f, "", { it.temperature }) { t, v -> t.copy(temperature = v) }
+        addTuneSlider("Tint (green ↔ pink)", -50f, 50f, 1f, "", { it.tint }) { t, v -> t.copy(tint = v) }
+        addTuneSlider("Hue shift", -180f, 180f, 1f, "°", { it.hue }) { t, v -> t.copy(hue = v) }
+
+        card.addView(TextView(this).apply {
+            text = "Changes the whole screen through Shizuku. Android clears it on reboot; opening the app puts it back."
+            textSize = 11.5f
+            alpha = 0.75f
+            setPadding(0, dpToPx(8), 0, dpToPx(4))
+        })
+        card.addView(MaterialButton(this).apply {
+            text = "Reset colours"
+            setOnClickListener {
+                presetName = "Natural"
+                tune = ColorTune()
+                sliders.forEach { it() }
+                refreshSwatches()
+                applyNow(showToast = true)
+            }
+        }, LinearLayout.LayoutParams(-1, dpToPx(44)).apply { topMargin = dpToPx(6) })
+
+        updateSummary()
+        shizukuFeatureCards += card // whole-screen colour needs Shizuku: only shown in Shizuku mode
+        pageDisplay.addView(card, 0)
     }
 
     /** Iconify-style header: large plain title on the page background, round tonal action buttons. */
