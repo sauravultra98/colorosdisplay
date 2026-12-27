@@ -68,6 +68,8 @@ class StatusBarOverlayService : AccessibilityService() {
     }
 
     private var dockLaunchHideUntilMs = 0L
+    /** Only rely on "no dock icons" once we've actually seen this launcher expose its dock icons. */
+    private var dockIconsSeen = false
     private val dockWatchdogRunnable = Runnable { updateDynamicVisibility() }
     private val launchHideEndRunnable = Runnable { updateDynamicVisibility() }
 
@@ -605,6 +607,18 @@ class StatusBarOverlayService : AccessibilityService() {
             val rootPkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
             return "noFocusedFullLauncherWindow(rootPkg=$rootPkg)"
         }
+        // Windows are listed top-most first: a large window from another app above the launcher
+        // (ColorOS Shelf, a feed, a floating panel) means the dock row isn't what's on screen.
+        for (w in wins) {
+            if (w === activeLauncherWin) break
+            if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val pkg = runCatching { w.root?.packageName?.toString() }.getOrNull() ?: continue
+            if (pkg == packageName || pkg in candidates) continue
+            w.getBoundsInScreen(rect)
+            if (rect.width() > screenW * 0.6f && rect.height() > screenH * 0.35f) {
+                return "overLauncherPanel(pkg=$pkg)"
+            }
+        }
 
         val activeRootPkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
         if (activeRootPkg != null && activeRootPkg !in candidates) {
@@ -651,9 +665,14 @@ class StatusBarOverlayService : AccessibilityService() {
         queue.add(root)
         var visited = 0
         var hint: String? = null
+        // Where our dock glass sits (bottom-anchored), widened a bit: dock icons live in here.
+        val dockCfg = LauncherDockPrefs.load(this)
+        val dockBottom = screenH - dpToPx(dockCfg.bottomOffsetDp) + dpToPx(12)
+        val dockTop = dockBottom - dpToPx(dockCfg.heightDp) - dpToPx(24)
+        var dockIcons = 0
         val sampleIds = mutableListOf<String>()
 
-        while (queue.isNotEmpty() && visited < 240) {
+        while (queue.isNotEmpty() && visited < 420) {
             val node = queue.removeFirst()
             visited++
             val isRootNode = (node === root)
@@ -667,6 +686,14 @@ class StatusBarOverlayService : AccessibilityService() {
                 if (visibleOnScreen) {
                     val resId = node.viewIdResourceName?.substringAfterLast('/').orEmpty()
                     val clsName = node.className?.toString()?.substringAfterLast('.').orEmpty()
+
+                    val cy = rect.centerY()
+                    if (cy in dockTop..dockBottom &&
+                        rect.height() in dpToPx(28)..dpToPx(120) && rect.width() in dpToPx(28)..dpToPx(140) &&
+                        (node.isClickable || !node.contentDescription.isNullOrBlank() || !node.text.isNullOrBlank())
+                    ) {
+                        dockIcons++
+                    }
 
                     if (sampleIds.size < 10 && resId.isNotEmpty()) {
                         sampleIds += "$resId(${rect.top}..${rect.bottom})"
@@ -728,6 +755,12 @@ class StatusBarOverlayService : AccessibilityService() {
 
         if (hint == null) {
             lastDrawerOpenSticky = false
+            if (dockIcons > 0) {
+                dockIconsSeen = true
+            } else if (dockIconsSeen) {
+                // Dock icons have moved away (Shelf pulled down, widget/edit screen, etc.).
+                hint = "noDockIcons"
+            }
         }
 
         val sampleJoined = sampleIds.joinToString(", ")

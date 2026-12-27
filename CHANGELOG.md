@@ -1,3 +1,7 @@
+## v2.0.7 (2026-12-27)
+- **Dock shows only while your dock icons are on screen:** The dock background now checks that the launcher's dock icons are actually where the dock is drawn. If they move away (Shelf pulled down, edit mode, widget screens), the dock hides, and it comes back with the icons.
+- The dock also hides when another app's panel or feed covers the home screen, even if the launcher still has focus underneath.
+
 ## v2.0.6 (2026-12-27)
 - **No more launcher freeze after a long-swipe close:**
   - The cover is always removed promptly, even when a close takes too long. Before, it could stay up for 2.5 s and block touches, which made the launcher look frozen.
