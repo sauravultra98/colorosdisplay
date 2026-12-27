@@ -1,3 +1,8 @@
+## v2.0.8 (2026-12-27)
+- **Instant force close with Shizuku:** When *Show Shizuku features* is on and Shizuku is running, the long swipe now goes home and force-stops the app straight away through Shizuku. Settings never opens and no cover appears. If Shizuku isn't available, the Settings method is used as before.
+- **New: swipe up / down to close.** Gestures › *Swipe up / down in the edge zone to close*: choose Off, Swipe up, Swipe down, or Up or down. A vertical swipe inside the edge zone closes the app as soon as you lift your finger, with no hold.
+- **Fixed:** Display › Colour & saturation could not actually change the screen. Shizuku was blocking its command, and that is now allowed.
+
 ## v2.0.7 (2026-12-27)
 - **Dock shows only while your dock icons are on screen:** The dock background now checks that the launcher's dock icons are actually where the dock is drawn. If they move away (Shelf pulled down, edit mode, widget screens), the dock hides, and it comes back with the icons.
 - The dock also hides when another app's panel or feed covers the home screen, even if the launcher still has focus underneath.

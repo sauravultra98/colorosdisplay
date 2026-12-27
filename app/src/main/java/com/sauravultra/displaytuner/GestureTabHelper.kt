@@ -456,6 +456,43 @@ class GestureTabController(
         segRow.addView(segBoth)
         card.addView(segRow)
 
+        // 6. Extra trigger: swipe up / down inside the edge zone closes the app at once.
+        card.addView(TextView(activity).apply {
+            text = "Swipe up / down in the edge zone to close"
+            textSize = 13.5f
+            setPadding(0, dp(14), 0, dp(2))
+        })
+        card.addView(TextView(activity).apply {
+            text = "Closes the app as soon as you lift your finger, with no hold. Scrolling that starts in the edge zone stops passing through in the chosen direction."
+            textSize = 11.5f
+            alpha = 0.75f
+            setPadding(0, 0, 0, dp(6))
+        })
+        val vRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        VerticalKillMode.entries.forEachIndexed { i, mode ->
+            val seg = TextView(activity).apply {
+                text = mode.label
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                maxLines = 1
+                tag = "keep_text_color"
+                setPadding(dp(4), dp(10), dp(4), dp(10))
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    marginEnd = if (i < VerticalKillMode.entries.size - 1) dp(6) else 0
+                }
+                setOnClickListener {
+                    val cur = GestureKillPrefs.load(activity)
+                    GestureKillPrefs.save(activity, cur.copy(verticalKill = mode))
+                    styleVerticalSegments()
+                }
+            }
+            verticalSegs += mode to seg
+            vRow.addView(seg)
+        }
+        card.addView(vRow)
+        styleVerticalSegments()
+
         card.addView(
             MaterialButton(activity).apply {
                 text = "Flash Active Zones (1.5s)"
@@ -739,7 +776,22 @@ class GestureTabController(
         }
     }
 
+    private val verticalSegs = mutableListOf<Pair<VerticalKillMode, TextView>>()
+
+    private fun styleVerticalSegments() {
+        val palette = ThemeEngine.resolvePalette(activity)
+        val active = GestureKillPrefs.load(activity).verticalKill
+        verticalSegs.forEach { (mode, btn) ->
+            val selected = mode == active
+            val fill = if (selected) palette.primary else palette.surfaceElevated
+            val stroke = if (selected) palette.primary else palette.strokeColor
+            ThemeEngine.applyPillSurface(btn, fill, stroke, cornerDp = 14f, rippleTint = palette.primary)
+            btn.setTextColor(if (selected) palette.onPrimary else palette.textPrimary)
+        }
+    }
+
     private fun styleEdgeSegmentButtons(activeSide: GestureEdgeSide) {
+        styleVerticalSegments()
         if (!::segLeft.isInitialized) return
         val palette = ThemeEngine.resolvePalette(activity)
         listOf(

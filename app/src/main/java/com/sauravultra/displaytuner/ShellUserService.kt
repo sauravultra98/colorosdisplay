@@ -24,8 +24,14 @@ class ShellUserService : IShellService.Stub {
         if (binary == "cmd" && args.getOrNull(1) != "phone") {
             return "ERROR: Only 'cmd phone' is allowed"
         }
-        if (binary == "am" && args.getOrNull(1) != "start") {
-            return "ERROR: Only 'am start' is allowed"
+        if (binary == "am" && args.getOrNull(1) !in setOf("start", "force-stop")) {
+            return "ERROR: Only 'am start' / 'am force-stop' are allowed"
+        }
+        if (binary == "service" &&
+            !(args.getOrNull(1) == "call" && args.getOrNull(2) == "SurfaceFlinger" &&
+                args.getOrNull(3) in setOf("1015", "1022"))
+        ) {
+            return "ERROR: Only SurfaceFlinger colour calls are allowed"
         }
         return try {
             val process = ProcessBuilder(*args)
@@ -72,6 +78,6 @@ class ShellUserService : IShellService.Stub {
     }
 
     companion object {
-        private val ALLOWED_BINARIES = setOf("wm", "settings", "pm", "getprop", "cmd", "am")
+        private val ALLOWED_BINARIES = setOf("wm", "settings", "pm", "getprop", "cmd", "am", "service")
     }
 }

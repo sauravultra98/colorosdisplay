@@ -329,10 +329,35 @@ class EdgeKillController(
                 touchTrail.clear()
                 touchTrail += floatArrayOf(event.rawX, event.rawY)
                 touchDownAt = SystemClock.uptimeMillis()
+                verticalArmed = false
+                ShizukuBridge.ensure(service) // warm up the instant force-stop path
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 if (touchTrail.size < 64) touchTrail += floatArrayOf(event.rawX, event.rawY)
+                if (activeConfig.verticalKill != VerticalKillMode.OFF && !holdStarted) {
+                    val dy = event.rawY - startRawY
+                    val dx = abs(event.rawX - startRawX)
+                    val needed = maxOf(dpToPx(72).toFloat(), activeScreenH * 0.08f)
+                    val dirOk = when (activeConfig.verticalKill) {
+                        VerticalKillMode.UP -> dy < 0
+                        VerticalKillMode.DOWN -> dy > 0
+                        else -> true
+                    }
+                    val vertical = dirOk && abs(dy) >= needed && abs(dy) > dx * 1.2f
+                    if (vertical && !verticalArmed) {
+                        verticalArmed = true
+                        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        showOrMoveFloatingIndicator(event.rawX, event.rawY, isLeft)
+                        indicatorView?.setArmed(true)
+                    } else if (!vertical && verticalArmed) {
+                        verticalArmed = false
+                        hideFloatingIndicator()
+                    } else if (verticalArmed) {
+                        showOrMoveFloatingIndicator(event.rawX, event.rawY, isLeft)
+                    }
+                    if (verticalArmed) return true
+                }
                 val dragDistance = abs(event.rawX - startRawX)
                 val triggerThresholdPx = activeScreenW * (activeConfig.swipeTriggerPercent / 100f)
 
@@ -356,7 +381,8 @@ class EdgeKillController(
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                val armed = isKillArmed
+                val armed = isKillArmed || verticalArmed
+                verticalArmed = false
                 val totalDrag = abs(event.rawX - startRawX)
                 val vertDrag = abs(event.rawY - startRawY)
                 val wasHolding = holdStarted
@@ -436,6 +462,8 @@ class EdgeKillController(
         }, 24L)
         handler.postDelayed(restoreTouchableRunnable, duration + 800L)
     }
+
+    private var verticalArmed = false
 
     private fun cancelActiveTouchState() {
         handler.removeCallbacks(holdCompleteRunnable)
@@ -523,6 +551,33 @@ class EdgeKillController(
         forceStopSourceWindowId = -1
         forceStopSourceBounds.setEmpty()
 
+        if (ShizukuBridge.ensure(service) != null) {
+            // Instant: go home and force-stop through the Shizuku shell. No Settings, no cover.
+            isAutoKilling = false
+            killingTargetPackage = null
+            val t0 = SystemClock.uptimeMillis()
+            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+            Thread {
+                val ok = ShizukuBridge.forceStop(service, targetPkg)
+                handler.post {
+                    AppLogger.log(service, "GESTURE", "Shizuku force-stop $targetPkg ok=$ok in ${SystemClock.uptimeMillis() - t0}ms")
+                    if (!ok) startSettingsForceStop(targetPkg, targetLabel)
+                }
+            }.start()
+            return
+        }
+        startSettingsForceStop(targetPkg, targetLabel)
+    }
+
+    private fun startSettingsForceStop(targetPkg: String, targetLabel: String) {
+        handler.removeCallbacks(autoKillTimeoutRunnable)
+        handler.removeCallbacks(dialogFollowUpRunnable)
+        isAutoKilling = true
+        killingTargetPackage = targetPkg
+        killingTargetLabel = targetLabel
+        forceStopClicked = false
+        forceStopSourceWindowId = -1
+        forceStopSourceBounds.setEmpty()
         AppLogger.log(service, "GESTURE", "Launching Force Stop flow for $targetPkg ($targetLabel)")
         killStartedAt = SystemClock.uptimeMillis()
         forceStopDisabledSince = 0L

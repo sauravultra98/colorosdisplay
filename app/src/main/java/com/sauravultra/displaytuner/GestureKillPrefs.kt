@@ -8,6 +8,18 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import kotlin.math.roundToInt
 
+/** Extra trigger: a vertical swipe inside the edge zone closes the app straight away. */
+enum class VerticalKillMode(val id: String, val label: String) {
+    OFF("off", "Off"),
+    UP("up", "Swipe up"),
+    DOWN("down", "Swipe down"),
+    BOTH("both", "Up or down");
+
+    companion object {
+        fun fromId(id: String?): VerticalKillMode = entries.firstOrNull { it.id == id } ?: OFF
+    }
+}
+
 enum class GestureEdgeSide(val id: String, val label: String) {
     LEFT("left", "Left Only"),
     RIGHT("right", "Right Only"),
@@ -39,7 +51,8 @@ data class GestureKillConfig(
     val verticalBottomPercent: Int = 85,
     val edgeWidthDp: Int = 16,
     val activeEdgeSide: GestureEdgeSide = GestureEdgeSide.BOTH,
-    val whitelistPackages: Set<String> = emptySet()
+    val whitelistPackages: Set<String> = emptySet(),
+    val verticalKill: VerticalKillMode = VerticalKillMode.OFF
 ) {
     val holdDurationMs: Long
         get() = (holdDurationSec * 1000f).roundToInt().toLong().coerceIn(200L, 3000L)
@@ -71,6 +84,7 @@ object GestureKillPrefs {
     private const val KEY_EDGE_WIDTH_DP = "gk_edge_width_dp"
     private const val KEY_EDGE_SIDE = "gk_edge_side"
     private const val KEY_WHITELIST = "gk_whitelist_pkgs"
+    private const val KEY_VERTICAL_KILL = "gk_vertical_kill"
 
     private val ALWAYS_EXCLUDED_PACKAGES = setOf(
         "com.android.systemui",
@@ -92,7 +106,8 @@ object GestureKillPrefs {
             verticalBottomPercent = rawBottom,
             edgeWidthDp = rawWidth,
             activeEdgeSide = GestureEdgeSide.fromId(sp.getString(KEY_EDGE_SIDE, GestureEdgeSide.BOTH.id)),
-            whitelistPackages = sp.getStringSet(KEY_WHITELIST, emptySet())?.toSet() ?: emptySet()
+            whitelistPackages = sp.getStringSet(KEY_WHITELIST, emptySet())?.toSet() ?: emptySet(),
+            verticalKill = VerticalKillMode.fromId(sp.getString(KEY_VERTICAL_KILL, VerticalKillMode.OFF.id))
         )
     }
 
@@ -113,6 +128,7 @@ object GestureKillPrefs {
             .putInt(KEY_EDGE_WIDTH_DP, clampedWidth)
             .putString(KEY_EDGE_SIDE, config.activeEdgeSide.id)
             .putStringSet(KEY_WHITELIST, HashSet(config.whitelistPackages))
+            .putString(KEY_VERTICAL_KILL, config.verticalKill.id)
             .apply()
 
         if (notifyService) {
