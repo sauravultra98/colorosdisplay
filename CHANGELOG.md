@@ -1,3 +1,8 @@
+## v2.0.3 (2026-12-27)
+- **Faster force close:** The home-screen snapshot is taken sooner. The cover is removed the moment the launcher is back, instead of after a fixed wait. The "Killed …" pop-up is gone (it is still written in App logs).
+- **Edge swipe areas no longer block touches:** Taps, long-presses and up/down scrolls that start inside the edge swipe zone are now passed to the app underneath. Only a sideways swipe is used for Back or Force close.
+- **Dock background stays on the home screen only:** The dock hides the moment you tap an app on the home screen, so it no longer flashes over the app as it opens. It also no longer lingers when another app comes to the front.
+
 ## v2.0.2 (2026-12-27)
 - **Long-swipe force close is now seamless:** The swipe takes you straight to your home screen. While the app is stopped in the background, the screen stays on an exact still image of your home screen, so no blank or black screen shows. It then hands back to the live home screen.
 - Touches are held for that moment, so a stray tap can't land on the hidden settings page.

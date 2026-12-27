@@ -1,6 +1,9 @@
 package com.sauravultra.displaytuner
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.os.SystemClock
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.ActivityOptions
@@ -105,8 +108,9 @@ class EdgeKillController(
     private val hideMaskRunnable = Runnable {
         val view = maskView ?: return@Runnable
         maskView = null
+        awaitingHomeReveal = false
         view.animate().cancel()
-        view.animate().alpha(0f).setDuration(120L).withEndAction {
+        view.animate().alpha(0f).setDuration(90L).withEndAction {
             runCatching { windowManager.removeViewImmediate(view) }
         }.start()
     }
@@ -274,9 +278,13 @@ class EdgeKillController(
                 downForegroundPkg = foregroundPackageProvider()
                 handler.removeCallbacks(holdCompleteRunnable)
                 hideFloatingIndicator()
+                touchTrail.clear()
+                touchTrail += floatArrayOf(event.rawX, event.rawY)
+                touchDownAt = SystemClock.uptimeMillis()
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                if (touchTrail.size < 64) touchTrail += floatArrayOf(event.rawX, event.rawY)
                 val dragDistance = abs(event.rawX - startRawX)
                 val triggerThresholdPx = activeScreenW * (activeConfig.swipeTriggerPercent / 100f)
 
@@ -302,14 +310,19 @@ class EdgeKillController(
             MotionEvent.ACTION_UP -> {
                 val armed = isKillArmed
                 val totalDrag = abs(event.rawX - startRawX)
+                val vertDrag = abs(event.rawY - startRawY)
                 val wasHolding = holdStarted
+                touchTrail += floatArrayOf(event.rawX, event.rawY)
                 cancelActiveTouchState()
 
                 if (armed) {
                     val targetPkg = foregroundPackageProvider() ?: downForegroundPkg
                     handleArmedKillTrigger(targetPkg)
-                } else if (wasHolding || totalDrag > dpToPx(24)) {
+                } else if (wasHolding || (totalDrag > dpToPx(24) && totalDrag >= vertDrag)) {
                     service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                } else {
+                    // Not our gesture (tap, long-press or vertical scroll): hand it to the app below.
+                    replayTouchToAppBelow(SystemClock.uptimeMillis() - touchDownAt)
                 }
                 return true
             }
@@ -319,6 +332,61 @@ class EdgeKillController(
             }
         }
         return false
+    }
+
+    private val touchTrail = ArrayList<FloatArray>()
+    private var touchDownAt = 0L
+    private var passThroughActive = false
+    private val restoreTouchableRunnable = Runnable { setEdgesTouchable(true) }
+
+    /** Temporarily lets touches fall through the edge strips (so injected taps reach the app). */
+    private fun setEdgesTouchable(touchable: Boolean) {
+        passThroughActive = !touchable
+        listOf(leftEdgeView to leftEdgeParams, rightEdgeView to rightEdgeParams).forEach { (v, lp) ->
+            if (v == null || lp == null) return@forEach
+            lp.flags = if (touchable) {
+                lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            } else {
+                lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            }
+            runCatching { windowManager.updateViewLayout(v, lp) }
+        }
+    }
+
+    private fun replayTouchToAppBelow(heldMs: Long) {
+        if (touchTrail.isEmpty()) return
+        val pts = touchTrail.map { it.copyOf() }
+        val first = pts.first()
+        val last = pts.last()
+        val moved = abs(last[0] - first[0]) > dpToPx(8) || abs(last[1] - first[1]) > dpToPx(8)
+        val path = Path().apply {
+            moveTo(first[0].coerceAtLeast(0f), first[1].coerceAtLeast(0f))
+            if (moved) pts.drop(1).forEach { lineTo(it[0].coerceAtLeast(0f), it[1].coerceAtLeast(0f)) }
+        }
+        val duration = if (moved) heldMs.coerceIn(40L, 900L) else heldMs.coerceIn(30L, 1200L)
+        setEdgesTouchable(false)
+        handler.removeCallbacks(restoreTouchableRunnable)
+        // Give WindowManager a frame to apply NOT_TOUCHABLE before injecting.
+        handler.postDelayed({
+            val ok = runCatching {
+                val gesture = GestureDescription.Builder()
+                    .addStroke(GestureDescription.StrokeDescription(path, 0L, duration))
+                    .build()
+                service.dispatchGesture(gesture, object : AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        handler.removeCallbacks(restoreTouchableRunnable)
+                        handler.postDelayed(restoreTouchableRunnable, 40L)
+                    }
+
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        handler.removeCallbacks(restoreTouchableRunnable)
+                        handler.post(restoreTouchableRunnable)
+                    }
+                }, handler)
+            }.getOrDefault(false)
+            if (!ok) handler.post(restoreTouchableRunnable)
+        }, 24L)
+        handler.postDelayed(restoreTouchableRunnable, duration + 800L)
     }
 
     private fun cancelActiveTouchState() {
@@ -472,6 +540,7 @@ class EdgeKillController(
     // Backdrop for the kill mask: a downscaled copy of the home wallpaper, so the force-stop
     // flow looks like an instant jump to the home screen instead of a black screen.
     @Volatile private var maskBackdrop: Bitmap? = null
+    private var awaitingHomeReveal = false
     @Volatile private var backdropLoading = false
 
     init {
@@ -621,6 +690,14 @@ class EdgeKillController(
             isKeyboardVisible = imeVisible
             syncConfig(activeScreenW, activeScreenH)
         }
+        if (awaitingHomeReveal && maskView != null) {
+            val pkg = root?.packageName?.toString()
+            if (pkg != null && pkg in LauncherDockPrefs.getCandidateLauncherPackages(service)) {
+                // Launcher is back in front: reveal almost immediately instead of waiting the full delay.
+                awaitingHomeReveal = false
+                hideKillMask(70L)
+            }
+        }
         if (!isAutoKilling) return
         val activePkg = root?.packageName?.toString()
         val hasSettingsWindow = activePkg == PKG_SETTINGS ||
@@ -688,8 +765,9 @@ class EdgeKillController(
             hideKillMask(MASK_REVEAL_DELAY_MS)
         } else if (killed) {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+            awaitingHomeReveal = true
             hideKillMask(MASK_REVEAL_DELAY_MS)
-            Toast.makeText(service, "Killed $label", Toast.LENGTH_SHORT).show()
+            AppLogger.log(service, "GESTURE", "Killed $label")
         } else {
             hideKillMask(0L)
         }
@@ -786,6 +864,7 @@ class EdgeKillController(
     fun detach() {
         handler.removeCallbacks(endFlashRunnable)
         handler.removeCallbacks(holdCompleteRunnable)
+        handler.removeCallbacks(restoreTouchableRunnable)
         resetAutoKillState()
         listOfNotNull(leftEdgeView, rightEdgeView, indicatorView).forEach { v ->
             runCatching { windowManager.removeViewImmediate(v) }
@@ -895,8 +974,8 @@ class EdgeKillController(
     companion object {
         private const val PKG_SETTINGS = "com.android.settings"
         /** Time for the launcher's go-home animation to finish before the screenshot. */
-        private const val HOME_SETTLE_MS = 380L
+        private const val HOME_SETTLE_MS = 300L
         /** Keep the frozen home cover briefly after force stop while the launcher settles. */
-        private const val MASK_REVEAL_DELAY_MS = 260L
+        private const val MASK_REVEAL_DELAY_MS = 220L
     }
 }

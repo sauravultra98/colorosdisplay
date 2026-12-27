@@ -67,6 +67,9 @@ class StatusBarOverlayService : AccessibilityService() {
         updateDockVisibility(LauncherDockPrefs.load(this), allowTransientHide = true)
     }
 
+    private var dockLaunchHideUntilMs = 0L
+    private val launchHideEndRunnable = Runnable { updateDynamicVisibility() }
+
     private fun cancelTransientDockHide() {
         mainHandler.removeCallbacks(transientDockHideRunnable)
     }
@@ -95,6 +98,18 @@ class StatusBarOverlayService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            val clickPkg = event.packageName?.toString()
+            if (clickPkg != null && clickPkg in LauncherDockPrefs.getCandidateLauncherPackages(this)) {
+                // A tap on the home screen usually launches an app: hide the dock right away so it
+                // never shows over the app-open animation. Re-checked once the launch settles.
+                dockLaunchHideUntilMs = SystemClock.elapsedRealtime() + LAUNCH_HIDE_MS
+                dockRootContainer?.visibility = View.GONE
+                mainHandler.removeCallbacks(launchHideEndRunnable)
+                mainHandler.postDelayed(launchHideEndRunnable, LAUNCH_HIDE_MS + 30L)
+            }
+            return
+        }
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString()
             val cls = event.className?.toString().orEmpty()
@@ -173,6 +188,7 @@ class StatusBarOverlayService : AccessibilityService() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(endPreviewRunnable)
+        mainHandler.removeCallbacks(launchHideEndRunnable)
         cancelTransientDockHide()
         AppLogger.log(this, "ACC", "Service destroyed")
         if (instance === this) instance = null
@@ -500,12 +516,22 @@ class StatusBarOverlayService : AccessibilityService() {
             logDockDecision("HIDDEN: $blockingOverlayReason")
             return
         }
+        if (cfg.homeScreenOnly && dockLaunchHideUntilMs > SystemClock.elapsedRealtime()) {
+            cancelTransientDockHide()
+            root.visibility = View.GONE
+            logDockDecision("HIDDEN: appLaunching")
+            return
+        }
         if (cfg.homeScreenOnly) {
             val nonHomeReason = checkStrictHomeScreenOnlyReason(cfg)
             if (nonHomeReason != null) {
-                val isTransientLauncherHandoff =
+                val fgPkg = lastForegroundPackage
+                val realAppInFront = !fgPkg.isNullOrBlank() &&
+                    fgPkg != packageName &&
+                    fgPkg !in LauncherDockPrefs.getCandidateLauncherPackages(this)
+                val isTransientLauncherHandoff = !realAppInFront && (
                     nonHomeReason.startsWith("noFocusedFullLauncherWindow") ||
-                    nonHomeReason.startsWith("activeRootNotLauncher")
+                        nonHomeReason.startsWith("activeRootNotLauncher"))
                 if (isTransientLauncherHandoff && !allowTransientHide) {
                     mainHandler.removeCallbacks(transientDockHideRunnable)
                     mainHandler.postDelayed(transientDockHideRunnable, TRANSIENT_DOCK_HIDE_DELAY_MS)
@@ -1025,6 +1051,7 @@ class StatusBarOverlayService : AccessibilityService() {
     companion object {
         private const val PKG_SYSTEMUI = "com.android.systemui"
         private const val TRANSIENT_DOCK_HIDE_DELAY_MS = 180L
+        private const val LAUNCH_HIDE_MS = 650L
 
         @Volatile
         private var instance: StatusBarOverlayService? = null
