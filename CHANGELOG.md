@@ -1,3 +1,6 @@
+## v2.0.9 (2026-12-27)
+- **Fixed the frozen, blurred home screen after a force close:** The app was being stopped while ColorOS was still animating it back into its icon. That left the launcher stuck on a blurred half-animation for a couple of seconds. Now the swipe goes home normally, waits for the launcher animation to finish (about half a second), and then stops the app in the background.
+
 ## v2.0.8 (2026-12-27)
 - **Instant force close with Shizuku:** When *Show Shizuku features* is on and Shizuku is running, the long swipe now goes home and force-stops the app straight away through Shizuku. Settings never opens and no cover appears. If Shizuku isn't available, the Settings method is used as before.
 - **New: swipe up / down to close.** Gestures › *Swipe up / down in the edge zone to close*: choose Off, Swipe up, Swipe down, or Up or down. A vertical swipe inside the edge zone closes the app as soon as you lift your finger, with no hold.

@@ -557,16 +557,39 @@ class EdgeKillController(
             killingTargetPackage = null
             val t0 = SystemClock.uptimeMillis()
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-            Thread {
-                val ok = ShizukuBridge.forceStop(service, targetPkg)
-                handler.post {
-                    AppLogger.log(service, "GESTURE", "Shizuku force-stop $targetPkg ok=$ok in ${SystemClock.uptimeMillis() - t0}ms")
-                    if (!ok) startSettingsForceStop(targetPkg, targetLabel)
-                }
-            }.start()
+            // Killing the app while ColorOS animates it back into its icon leaves the launcher
+            // stuck on a frozen, blurred half-animation. Wait until the launcher is in front and
+            // the animation has settled, then stop the app quietly in the background.
+            waitForHomeThen(t0) {
+                Thread {
+                    val ok = ShizukuBridge.forceStop(service, targetPkg)
+                    handler.post {
+                        AppLogger.log(service, "GESTURE", "Shizuku force-stop $targetPkg ok=$ok after ${SystemClock.uptimeMillis() - t0}ms")
+                        if (!ok) startSettingsForceStop(targetPkg, targetLabel)
+                    }
+                }.start()
+            }
             return
         }
         startSettingsForceStop(targetPkg, targetLabel)
+    }
+
+    /** Runs [action] once the launcher is in front plus the close animation time (capped). */
+    private fun waitForHomeThen(t0: Long, action: () -> Unit) {
+        val launchers = LauncherDockPrefs.getCandidateLauncherPackages(service)
+        var homeSeenAt = 0L
+        val poll = object : Runnable {
+            override fun run() {
+                val now = SystemClock.uptimeMillis()
+                if (homeSeenAt == 0L) {
+                    val pkg = runCatching { service.rootInActiveWindow?.packageName?.toString() }.getOrNull()
+                    if (pkg != null && pkg in launchers) homeSeenAt = now
+                }
+                val settled = homeSeenAt != 0L && now - homeSeenAt >= HOME_ANIM_SETTLE_MS
+                if (settled || now - t0 >= HOME_WAIT_MAX_MS) action() else handler.postDelayed(this, 50L)
+            }
+        }
+        handler.postDelayed(poll, 50L)
     }
 
     private fun startSettingsForceStop(targetPkg: String, targetLabel: String) {
@@ -1094,6 +1117,8 @@ class EdgeKillController(
         /** Time for the launcher's go-home animation to finish before the screenshot. */
         private const val HOME_SETTLE_MS = 300L
         private const val POLL_MS = 24L
+        private const val HOME_ANIM_SETTLE_MS = 550L
+        private const val HOME_WAIT_MAX_MS = 1400L
         private const val KILL_TIMEOUT_MS = 3000L
         private const val HOME_SHOT_MIN_INTERVAL_MS = 15_000L
         private const val HOME_SHOT_MAX_AGE_MS = 120_000L
