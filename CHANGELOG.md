@@ -1,3 +1,7 @@
+## v2.0.1 (2026-12-27)
+- **Long-swipe force close: no more black screen.** While the app is being closed, your home-screen wallpaper now shows with a small "Closing app" pill, instead of a black screen. It then fades straight into the home screen.
+- **Faster finish:** the cover fades out as soon as the app is stopped, and the wallpaper is loaded ahead of time, so there's no wait at the start.
+
 ## v2.0.0 (2026-12-27)
 - **New Glass design, from Glass Keyboard:** The app now uses the same glass look as Glass Keyboard:
   - **Background:** a soft mint, blue and pink background with blurred colour glows.

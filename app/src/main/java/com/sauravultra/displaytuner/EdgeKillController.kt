@@ -8,7 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.widget.FrameLayout
 import android.widget.TextView
+import android.app.WallpaperManager
+import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.widget.ImageView
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
@@ -92,7 +95,7 @@ class EdgeKillController(
     private var maskView: FrameLayout? = null
 
     private val maskFailsafeRunnable = Runnable {
-        AppLogger.log(service, "GESTURE", "Kill mask 1500ms failsafe triggered")
+        AppLogger.log(service, "GESTURE", "Kill mask failsafe triggered")
         hideKillMask(0L)
         if (isAutoKilling) {
             resetAutoKillState()
@@ -102,7 +105,10 @@ class EdgeKillController(
     private val hideMaskRunnable = Runnable {
         val view = maskView ?: return@Runnable
         maskView = null
-        runCatching { windowManager.removeViewImmediate(view) }
+        view.animate().cancel()
+        view.animate().alpha(0f).setDuration(120L).withEndAction {
+            runCatching { windowManager.removeViewImmediate(view) }
+        }.start()
     }
 
     private val autoKillTimeoutRunnable = Runnable {
@@ -421,21 +427,92 @@ class EdgeKillController(
         }
     }
 
+    // Backdrop for the kill mask: a downscaled copy of the home wallpaper, so the force-stop
+    // flow looks like an instant jump to the home screen instead of a black screen.
+    @Volatile private var maskBackdrop: Bitmap? = null
+    @Volatile private var backdropLoading = false
+
+    init {
+        refreshMaskBackdrop()
+    }
+
+    private fun refreshMaskBackdrop() {
+        if (backdropLoading) return
+        backdropLoading = true
+        Thread {
+            val bmp = runCatching { loadHomeBackdrop() }.getOrNull()
+            if (bmp != null) maskBackdrop = bmp
+            backdropLoading = false
+        }.apply { priority = Thread.MIN_PRIORITY }.start()
+    }
+
+    private fun loadHomeBackdrop(): Bitmap? {
+        val dm = service.resources.displayMetrics
+        val w = (dm.widthPixels / 2).coerceAtLeast(1)
+        val h = (dm.heightPixels / 2).coerceAtLeast(1)
+        val wm = WallpaperManager.getInstance(service)
+        if (wm.wallpaperInfo != null) {
+            // Live wallpaper (e.g. our dock wallpaper) - use the photo it draws, if any.
+            WallpaperBlurRenderer.loadScaledWallpaperBitmap(service, w, h)?.let { return it }
+        }
+        @Suppress("MissingPermission")
+        val d = runCatching { wm.drawable }.getOrNull() ?: return null
+        val iw = d.intrinsicWidth.takeIf { it > 0 } ?: w
+        val ih = d.intrinsicHeight.takeIf { it > 0 } ?: h
+        val scale = maxOf(w.toFloat() / iw, h.toFloat() / ih)
+        val dw = (iw * scale).roundToInt()
+        val dh = (ih * scale).roundToInt()
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val left = (w - dw) / 2
+        val top = (h - dh) / 2
+        d.setBounds(left, top, left + dw, top + dh)
+        d.draw(c)
+        return out
+    }
+
+    private fun fallbackBackdrop(): GradientDrawable {
+        val colors = runCatching {
+            WallpaperManager.getInstance(service).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+        }.getOrNull()
+        val a = colors?.primaryColor?.toArgb() ?: Color.parseColor("#2B3A4A")
+        val b = colors?.secondaryColor?.toArgb() ?: colors?.tertiaryColor?.toArgb() ?: Color.parseColor("#151B22")
+        return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(a, b))
+    }
+
     private fun showKillMask(appLabel: String) {
         handler.removeCallbacks(hideMaskRunnable)
         handler.removeCallbacks(maskFailsafeRunnable)
+        maskView?.let { existing ->
+            existing.animate().cancel()
+            existing.alpha = 1f
+        }
         if (maskView == null) {
             val d = service.resources.displayMetrics.density
             val container = FrameLayout(service).apply {
-                setBackgroundColor(Color.parseColor("#EB000000"))
+                val bmp = maskBackdrop
+                if (bmp != null && !bmp.isRecycled) {
+                    addView(
+                        ImageView(service).apply {
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            setImageBitmap(bmp)
+                        },
+                        FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                } else {
+                    background = fallbackBackdrop()
+                }
                 val pill = TextView(service).apply {
-                    text = "Closing $appLabel..."
+                    text = "Closing $appLabel"
                     setTextColor(Color.WHITE)
-                    textSize = 14f
-                    setPadding((20 * d).toInt(), (10 * d).toInt(), (20 * d).toInt(), (10 * d).toInt())
+                    textSize = 13f
+                    setPadding((18 * d).toInt(), (9 * d).toInt(), (18 * d).toInt(), (9 * d).toInt())
                     background = GradientDrawable().apply {
-                        setColor(Color.parseColor("#33FFFFFF"))
-                        cornerRadius = 24f * d
+                        setColor(Color.parseColor("#99000000"))
+                        cornerRadius = 22f * d
                     }
                 }
                 addView(
@@ -443,8 +520,8 @@ class EdgeKillController(
                     FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.WRAP_CONTENT,
                         FrameLayout.LayoutParams.WRAP_CONTENT,
-                        Gravity.CENTER
-                    )
+                        Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
+                    ).apply { bottomMargin = (120 * d).toInt() }
                 )
             }
             val lp = WindowManager.LayoutParams(
@@ -456,13 +533,19 @@ class EdgeKillController(
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT
-            )
+            ).apply {
+                windowAnimations = 0
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
             runCatching {
                 windowManager.addView(container, lp)
                 maskView = container
             }
         }
-        handler.postDelayed(maskFailsafeRunnable, 1500L)
+        handler.postDelayed(maskFailsafeRunnable, 2500L)
     }
 
     private fun hideKillMask(delayMs: Long) {
@@ -542,12 +625,13 @@ class EdgeKillController(
     private fun finishAutoKill(killed: Boolean, goBack: Boolean) {
         val label = killingTargetLabel ?: killingTargetPackage ?: "App"
         resetAutoKillState()
+        handler.postDelayed({ refreshMaskBackdrop() }, 1500L)
         if (goBack) {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-            hideKillMask(110L)
+            hideKillMask(160L)
         } else if (killed) {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-            hideKillMask(110L)
+            hideKillMask(160L)
             Toast.makeText(service, "Killed $label", Toast.LENGTH_SHORT).show()
         } else {
             hideKillMask(0L)
