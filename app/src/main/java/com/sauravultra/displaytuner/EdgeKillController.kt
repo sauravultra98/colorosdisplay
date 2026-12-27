@@ -117,22 +117,70 @@ class EdgeKillController(
 
     private val autoKillTimeoutRunnable = Runnable {
         if (isAutoKilling) {
-            AppLogger.log(service, "GESTURE", "Auto-kill safety timeout (3000ms) reached for $killingTargetPackage")
-            resetAutoKillState()
+            AppLogger.log(service, "GESTURE", "Auto-kill timeout for $killingTargetPackage after ${SystemClock.uptimeMillis() - killStartedAt}ms")
+            finishAutoKill(killed = false, goBack = false)
         }
     }
 
+    /** Polls Settings every frame while a kill runs, so we never wait on slow accessibility events. */
     private val dialogFollowUpRunnable = object : Runnable {
         override fun run() {
             if (!isAutoKilling) return
             val root = runCatching { service.rootInActiveWindow }.getOrNull()
             val wins = runCatching { service.windows }.getOrNull()
-            processSettingsNodes(root, wins)
-            if (isAutoKilling && forceStopClicked && dialogRetryCount < 5) {
-                dialogRetryCount++
-                handler.postDelayed(this, 10L)
-            }
+            val settingsUp = root?.packageName?.toString() == PKG_SETTINGS ||
+                wins?.any { w -> runCatching { w.root?.packageName?.toString() }.getOrNull() == PKG_SETTINGS } == true
+            if (settingsUp) processSettingsNodes(root, wins)
+            if (isAutoKilling) handler.postDelayed(this, POLL_MS)
         }
+    }
+    private var killStartedAt = 0L
+    private var forceStopDisabledSince = 0L
+
+    // Cached screenshot of the idle home screen: lets the kill cover appear instantly, with no
+    // need to go home and wait for the launcher animation first.
+    private var cachedHomeShot: Bitmap? = null
+    private var cachedHomeShotAt = 0L
+    private var homeShotScheduled = false
+    private val captureHomeShotRunnable = Runnable { captureHomeShot() }
+
+    @SuppressLint("NewApi")
+    private fun captureHomeShot() {
+        homeShotScheduled = false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        if (isAutoKilling || maskView != null) return
+        val pkg = runCatching { service.rootInActiveWindow?.packageName?.toString() }.getOrNull()
+        if (pkg == null || pkg !in LauncherDockPrefs.getCandidateLauncherPackages(service)) return
+        if (!LauncherDockPrefs.isHomeVisible(service)) return
+        runCatching {
+            service.takeScreenshot(
+                android.view.Display.DEFAULT_DISPLAY,
+                service.mainExecutor,
+                object : AccessibilityService.TakeScreenshotCallback {
+                    override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                        val bmp = runCatching {
+                            Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
+                        }.getOrNull()
+                        runCatching { result.hardwareBuffer.close() }
+                        if (bmp != null && maskView == null && !isAutoKilling) {
+                            cachedHomeShot = bmp
+                            cachedHomeShotAt = SystemClock.uptimeMillis()
+                        }
+                    }
+
+                    override fun onFailure(errorCode: Int) {}
+                }
+            )
+        }
+    }
+
+    private fun maybeScheduleHomeShot(rootPkg: String?) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || homeShotScheduled) return
+        if (isAutoKilling || maskView != null || rootPkg == null) return
+        if (SystemClock.uptimeMillis() - cachedHomeShotAt < HOME_SHOT_MIN_INTERVAL_MS) return
+        if (rootPkg !in LauncherDockPrefs.getCandidateLauncherPackages(service)) return
+        homeShotScheduled = true
+        handler.postDelayed(captureHomeShotRunnable, 900L)
     }
 
     fun syncConfig(screenWidth: Int, screenHeight: Int) {
@@ -476,9 +524,18 @@ class EdgeKillController(
         forceStopSourceBounds.setEmpty()
 
         AppLogger.log(service, "GESTURE", "Launching Force Stop flow for $targetPkg ($targetLabel)")
-        handler.postDelayed(autoKillTimeoutRunnable, 3500L)
+        killStartedAt = SystemClock.uptimeMillis()
+        forceStopDisabledSince = 0L
+        handler.postDelayed(autoKillTimeoutRunnable, KILL_TIMEOUT_MS)
+        handler.removeCallbacks(captureHomeShotRunnable)
+        homeShotScheduled = false
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val cached = cachedHomeShot
+        if (cached != null && SystemClock.uptimeMillis() - cachedHomeShotAt < HOME_SHOT_MAX_AGE_MS) {
+            // Instant: cover with the recent home-screen image and start the force stop right away.
+            showKillMask(targetLabel, cached)
+            launchAppInfo(targetPkg)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             // Go home first, then freeze a screenshot of the real home screen over everything.
             // Settings opens and force-stops the app underneath it, so nothing blank is ever seen.
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
@@ -530,6 +587,8 @@ class EdgeKillController(
             )
         }
         val noAnimOpts = ActivityOptions.makeCustomAnimation(service, 0, 0).toBundle()
+        handler.removeCallbacks(dialogFollowUpRunnable)
+        handler.postDelayed(dialogFollowUpRunnable, POLL_MS)
         runCatching { service.startActivity(intent, noAnimOpts) }.onFailure { err ->
             AppLogger.log(service, "GESTURE", "Failed to open App Info for $targetPkg: ${err.message}")
             hideKillMask(0L)
@@ -671,7 +730,7 @@ class EdgeKillController(
                 maskView = container
             }
         }
-        handler.postDelayed(maskFailsafeRunnable, 2500L)
+        handler.postDelayed(maskFailsafeRunnable, KILL_TIMEOUT_MS + 400L)
     }
 
     private fun hideKillMask(delayMs: Long) {
@@ -698,7 +757,10 @@ class EdgeKillController(
                 hideKillMask(70L)
             }
         }
-        if (!isAutoKilling) return
+        if (!isAutoKilling) {
+            maybeScheduleHomeShot(root?.packageName?.toString())
+            return
+        }
         val activePkg = root?.packageName?.toString()
         val hasSettingsWindow = activePkg == PKG_SETTINGS ||
             windows?.any { w -> runCatching { w.root?.packageName?.toString() }.getOrNull() == PKG_SETTINGS } == true
@@ -730,8 +792,11 @@ class EdgeKillController(
                 val (winId, node) = forceNode
                 val target = findClickableOrSelf(node)
                 if (!target.isEnabled) {
-                    AppLogger.log(service, "GESTURE", "Force stop button disabled for $killingTargetPackage; backing out")
-                    finishAutoKill(killed = false, goBack = true)
+                    val now = SystemClock.uptimeMillis()
+                    if (forceStopDisabledSince == 0L) forceStopDisabledSince = now
+                    if (now - forceStopDisabledSince < 700L) return // may still be loading
+                    AppLogger.log(service, "GESTURE", "Force stop button disabled for $killingTargetPackage (already stopped)")
+                    finishAutoKill(killed = false, goBack = false)
                     return
                 }
                 forceStopSourceWindowId = winId
@@ -739,9 +804,7 @@ class EdgeKillController(
                 forceStopClicked = true
                 dialogRetryCount = 0
                 target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                AppLogger.log(service, "GESTURE", "Clicked Force stop for $killingTargetPackage")
-                handler.removeCallbacks(dialogFollowUpRunnable)
-                handler.post(dialogFollowUpRunnable)
+                AppLogger.log(service, "GESTURE", "Clicked Force stop after ${SystemClock.uptimeMillis() - killStartedAt}ms")
             }
             return
         }
@@ -751,7 +814,7 @@ class EdgeKillController(
         if (confirmNode != null && confirmNode.isEnabled) {
             handler.removeCallbacks(dialogFollowUpRunnable)
             confirmNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            AppLogger.log(service, "GESTURE", "Clicked confirmation button -> Killed $killingTargetPackage ($killingTargetLabel)")
+            AppLogger.log(service, "GESTURE", "Confirmed -> killed $killingTargetPackage in ${SystemClock.uptimeMillis() - killStartedAt}ms")
             finishAutoKill(killed = true, goBack = false)
         }
     }
@@ -763,13 +826,12 @@ class EdgeKillController(
         if (goBack) {
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             hideKillMask(MASK_REVEAL_DELAY_MS)
-        } else if (killed) {
+        } else {
+            // Killed or gave up: either way leave Settings and hand the real home screen back fast.
             service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
             awaitingHomeReveal = true
             hideKillMask(MASK_REVEAL_DELAY_MS)
-            AppLogger.log(service, "GESTURE", "Killed $label")
-        } else {
-            hideKillMask(0L)
+            if (killed) AppLogger.log(service, "GESTURE", "Killed $label")
         }
     }
 
@@ -865,6 +927,7 @@ class EdgeKillController(
         handler.removeCallbacks(endFlashRunnable)
         handler.removeCallbacks(holdCompleteRunnable)
         handler.removeCallbacks(restoreTouchableRunnable)
+        handler.removeCallbacks(captureHomeShotRunnable)
         resetAutoKillState()
         listOfNotNull(leftEdgeView, rightEdgeView, indicatorView).forEach { v ->
             runCatching { windowManager.removeViewImmediate(v) }
@@ -975,7 +1038,11 @@ class EdgeKillController(
         private const val PKG_SETTINGS = "com.android.settings"
         /** Time for the launcher's go-home animation to finish before the screenshot. */
         private const val HOME_SETTLE_MS = 300L
+        private const val POLL_MS = 24L
+        private const val KILL_TIMEOUT_MS = 3000L
+        private const val HOME_SHOT_MIN_INTERVAL_MS = 15_000L
+        private const val HOME_SHOT_MAX_AGE_MS = 120_000L
         /** Keep the frozen home cover briefly after force stop while the launcher settles. */
-        private const val MASK_REVEAL_DELAY_MS = 220L
+        private const val MASK_REVEAL_DELAY_MS = 180L
     }
 }

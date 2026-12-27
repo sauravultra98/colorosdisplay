@@ -68,6 +68,7 @@ class StatusBarOverlayService : AccessibilityService() {
     }
 
     private var dockLaunchHideUntilMs = 0L
+    private val dockWatchdogRunnable = Runnable { updateDynamicVisibility() }
     private val launchHideEndRunnable = Runnable { updateDynamicVisibility() }
 
     private fun cancelTransientDockHide() {
@@ -106,6 +107,7 @@ class StatusBarOverlayService : AccessibilityService() {
                 dockLaunchHideUntilMs = SystemClock.elapsedRealtime() + LAUNCH_HIDE_MS
                 dockRootContainer?.visibility = View.GONE
                 mainHandler.removeCallbacks(launchHideEndRunnable)
+        mainHandler.removeCallbacks(dockWatchdogRunnable)
                 mainHandler.postDelayed(launchHideEndRunnable, LAUNCH_HIDE_MS + 30L)
             }
             return
@@ -452,6 +454,13 @@ class StatusBarOverlayService : AccessibilityService() {
             DockWallpaperService.refreshIfRunning()
         }
         updateDockVisibility(dockConfig)
+        // Behind-icons (wallpaper) dock: keep re-checking while it's shown, same as the overlay.
+        if (dockConfig.enabled && dockConfig.homeScreenOnly &&
+            dockConfig.renderMode == DockRenderMode.WALLPAPER && LauncherDockPrefs.isHomeVisible(this)
+        ) {
+            mainHandler.removeCallbacks(dockWatchdogRunnable)
+            mainHandler.postDelayed(dockWatchdogRunnable, DOCK_WATCHDOG_MS)
+        }
     }
 
     private fun updateStatusBarVisibility(cfg: StatusBarOverlayConfig) {
@@ -546,6 +555,12 @@ class StatusBarOverlayService : AccessibilityService() {
         }
         cancelTransientDockHide()
         root.visibility = View.VISIBLE
+        if (cfg.homeScreenOnly) {
+            // Some apps open without sending a window event; re-check while the dock is up so it
+            // never stays on top of an app until the next random event.
+            mainHandler.removeCallbacks(dockWatchdogRunnable)
+            mainHandler.postDelayed(dockWatchdogRunnable, DOCK_WATCHDOG_MS)
+        }
         logDockDecision(
             "VISIBLE: strictHome size=${dockLayoutParams?.width}x${dockLayoutParams?.height} y=${dockLayoutParams?.y} blur=${cfg.blurRadius}"
         )
@@ -1052,6 +1067,7 @@ class StatusBarOverlayService : AccessibilityService() {
         private const val PKG_SYSTEMUI = "com.android.systemui"
         private const val TRANSIENT_DOCK_HIDE_DELAY_MS = 180L
         private const val LAUNCH_HIDE_MS = 650L
+        private const val DOCK_WATCHDOG_MS = 400L
 
         @Volatile
         private var instance: StatusBarOverlayService? = null

@@ -1,3 +1,13 @@
+## v2.0.6 (2026-12-27)
+- **No more launcher freeze after a long-swipe close:**
+  - The cover is always removed promptly, even when a close takes too long. Before, it could stay up for 2.5 s and block touches, which made the launcher look frozen.
+  - Settings is now checked every frame, so "Force stop" and "OK" are tapped as soon as they appear.
+  - The app keeps a recent picture of your home screen, so the close starts instantly instead of first waiting for the go-home animation.
+  - App logs now show how long each close took.
+- **Dock no longer shows over apps:**
+  - While the dock is visible, the app re-checks every 0.4 s whether you're still on the home screen. Apps that open without telling Android can no longer leave the dock on top of them.
+  - The behind-icons (wallpaper) dock also hides when an app is in front, so it no longer shows through apps with see-through backgrounds.
+
 ## v2.0.5 (2026-12-27)
 - **New: Display › Colour & saturation.** Changes the colours of the whole screen, system-wide:
   - **Palettes:** round swatches for Natural, Vivid, AMOLED Punch, Cinema, Pastel, Warm, Cool, Night, Vintage and Mono. Tap one to apply it instantly.

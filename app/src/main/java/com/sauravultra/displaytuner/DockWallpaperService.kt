@@ -66,8 +66,11 @@ class DockWallpaperService : WallpaperService() {
             // The wallpaper sits beneath launcher icons, so the dock never tints them. A wallpaper
             // is only seen on the home screen anyway, so draw whenever behind-icons mode is on
             // (no dependency on the accessibility home detector, which can lag or be off).
-            val homeVisible = true
-            val drawDock = storedCfg.enabled && storedCfg.renderMode == DockRenderMode.WALLPAPER
+            // Apps with see-through windows show the wallpaper too: when the home detector is
+            // running, hide the dock whenever the home screen isn't in front.
+            val homeVisible = !StatusBarOverlayService.isRunning() ||
+                LauncherDockPrefs.isHomeVisible(this@DockWallpaperService)
+            val drawDock = storedCfg.enabled && storedCfg.renderMode == DockRenderMode.WALLPAPER && homeVisible
             val cfg = if (drawDock) storedCfg else storedCfg.copy(enabled = false)
             val wallpaperTime = WallpaperBlurRenderer.getWallpaperFile(this@DockWallpaperService).lastModified()
             val sig = "${cfg.enabled}|${homeVisible}|${cfg.style.id}|${cfg.opacityPercent}|${cfg.blurRadius}|" +
