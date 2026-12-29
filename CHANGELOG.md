@@ -1,3 +1,6 @@
+## v2.1.4 (2026-12-29)
+- **One-tap wallpaper apply:** **Apply to home + lock (auto)** saves the blurred picture and opens the ColorOS picker. The Accessibility service then taps through the picker for you: it opens *Effects*, turns **Scroll on** and **Enlarge off**, taps *Apply* and picks **Home screen and lock screen**. Don't touch the screen for a couple of seconds. If the Accessibility service is off, the picker opens as before and you choose yourself. Each picker screen is recorded in App logs, so a ColorOS version that uses different words can be fixed.
+
 ## v2.1.3 (2026-12-29)
 - **Wallpaper blur works with ColorOS "Scroll":** the full picture is now kept instead of being cropped to screen size, so wide wallpapers stay wide. The blurred copy can now scroll with your home pages when you turn on *Effects › Scroll* in the ColorOS picker. Tap *Use current* or *Pick photo* again once to reload the full picture.
 

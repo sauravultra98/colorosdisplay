@@ -211,7 +211,10 @@ class StatusBarOverlayService : AccessibilityService() {
         applyAllConfigs()
     }
 
+    private var wallpaperAutoApplier: WallpaperAutoApplier? = null
+
     override fun onDestroy() {
+        wallpaperAutoApplier?.stop("service destroyed")
         mainHandler.removeCallbacks(launchHideEndRunnable)
         mainHandler.removeCallbacks(dockWatchdogRunnable)
         mainHandler.removeCallbacks(noisyUpdateRunnable)
@@ -1153,5 +1156,15 @@ class StatusBarOverlayService : AccessibilityService() {
         }
 
         fun debugSnapshot(): String = instance?.buildDebugSnapshot().orEmpty()
+
+        /** Auto-drive the ColorOS wallpaper picker (Effects → Scroll on, Enlarge off → Apply → Home + lock). */
+        fun startWallpaperAutoApply(): Boolean {
+            val svc = instance ?: return false
+            svc.mainHandler.post {
+                val a = svc.wallpaperAutoApplier ?: WallpaperAutoApplier(svc).also { svc.wallpaperAutoApplier = it }
+                a.start()
+            }
+            return true
+        }
     }
 }

@@ -2056,7 +2056,7 @@ class MainActivity : AppCompatActivity() {
         addSlider("Dim", 70f, "%", { dim }) { dim = it }
 
         card.addView(MaterialButton(this).apply {
-            text = "Save & set with ColorOS"
+            text = "Apply to home + lock (auto)"
             setOnClickListener {
                 if (!WallpaperBlurStudio.hasSource(this@MainActivity)) {
                     toast("Load a wallpaper first: Use current or Pick photo.")
@@ -2068,8 +2068,15 @@ class MainActivity : AppCompatActivity() {
                     val res = WallpaperBlurStudio.saveToGallery(this@MainActivity, b, d)
                     runOnUiThread {
                         res.onSuccess { uri ->
-                            WallpaperBlurStudio.setWithSystemPicker(this@MainActivity, uri)
-                                .onFailure { toast("Saved to Pictures/ColorOS Tuner. Set it from Gallery or Wallpapers.") }
+                            val opened = WallpaperBlurStudio.setWithSystemPicker(this@MainActivity, uri)
+                            opened.onFailure { toast("Saved to Pictures/ColorOS Tuner. Set it from Gallery or Wallpapers.") }
+                            if (opened.isSuccess) {
+                                if (StatusBarOverlayService.startWallpaperAutoApply()) {
+                                    toast("Applying automatically… don't touch the screen")
+                                } else {
+                                    toast("Turn on the Accessibility service to auto-apply. Choose Home and lock screen yourself.")
+                                }
+                            }
                         }
                         res.onFailure { toast(it.message ?: "Couldn't save the picture") }
                         updateSummary()
@@ -2078,7 +2085,7 @@ class MainActivity : AppCompatActivity() {
             }
         }, LinearLayout.LayoutParams(-1, dpToPx(46)).apply { topMargin = dpToPx(12) })
         card.addView(TextView(this).apply {
-            text = "The blurred picture is saved to Pictures/ColorOS Tuner and set through ColorOS's own wallpaper picker, so your lock-screen clock and widgets stay. Choose Home or Lock screen there."
+            text = "The blurred picture is saved to Pictures/ColorOS Tuner and set through ColorOS's own wallpaper picker, so your lock-screen clock and widgets stay. With the Accessibility service on, the app taps through the picker for you: Scroll on, Enlarge off, applied to home and lock screen."
             textSize = 11.5f
             alpha = 0.75f
             setPadding(0, dpToPx(8), 0, 0)
