@@ -1,3 +1,6 @@
+## v2.1.5 (2026-12-29)
+- **Wallpaper blur no longer saves pictures:** the blurred picture is handed to the ColorOS picker as a private temporary copy and deleted after it's applied. Nothing goes to your gallery. Pictures earlier versions saved in *Pictures/ColorOS Tuner* are cleaned up automatically the next time you apply.
+
 ## v2.1.4 (2026-12-29)
 - **One-tap wallpaper apply:** **Apply to home + lock (auto)** saves the blurred picture and opens the ColorOS picker. The Accessibility service then taps through the picker for you: it opens *Effects*, turns **Scroll on** and **Enlarge off**, taps *Apply* and picks **Home screen and lock screen**. Don't touch the screen for a couple of seconds. If the Accessibility service is off, the picker opens as before and you choose yourself. Each picker screen is recorded in App logs, so a ColorOS version that uses different words can be fixed.
 

@@ -52,6 +52,9 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
         step = Step.DONE
         handler.removeCallbacks(poll)
         AppLogger.log(service, "WALLPAPER_AUTO", "Auto-apply finished: $reason")
+        // Remove the temp picture once ColorOS has had time to copy it (success: 20 s, otherwise 2 min).
+        val delay = if (reason.startsWith("applied")) 20_000L else 120_000L
+        handler.postDelayed({ if (step == Step.DONE) WallpaperBlurStudio.clearTemp(service) }, delay)
     }
 
     private fun go(next: Step) {
