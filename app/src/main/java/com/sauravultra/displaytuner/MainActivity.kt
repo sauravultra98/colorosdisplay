@@ -1929,12 +1929,14 @@ class MainActivity : AppCompatActivity() {
 
         var blur = WallpaperBlurStudio.loadBlur(this)
         var dim = WallpaperBlurStudio.loadDim(this)
+        var effect = WallpaperBlurStudio.loadEffect(this)
         var previewSrc: android.graphics.Bitmap? = null
+        var refreshEffectThumbs: () -> Unit = {}
         var renderGen = 0
         val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
 
         fun updateSummary() {
-            summary.text = if (WallpaperBlurStudio.hasSource(this)) "Blur $blur · Dim $dim%"
+            summary.text = if (WallpaperBlurStudio.hasSource(this)) "${effect.label} · Blur $blur · Dim $dim%"
             else "Blur and dim your wallpaper, no root needed"
         }
 
@@ -1971,9 +1973,9 @@ class MainActivity : AppCompatActivity() {
             emptyHint.visibility = if (src == null) View.VISIBLE else View.GONE
             if (src == null) { preview.setImageDrawable(null); return }
             val gen = ++renderGen
-            val b = blur; val dm = dim
+            val b = blur; val dm = dim; val fx = effect
             worker.execute {
-                val bmp = runCatching { WallpaperBlurStudio.render(src, b, dm, src.width, src.height) }.getOrNull()
+                val bmp = runCatching { WallpaperBlurStudio.render(src, b, dm, src.width, src.height, fx) }.getOrNull()
                 runOnUiThread { if (gen == renderGen && bmp != null) preview.setImageBitmap(bmp) }
             }
         }
@@ -1989,6 +1991,7 @@ class MainActivity : AppCompatActivity() {
                     previewSrc = small
                     updateSummary()
                     refreshPreview()
+                    refreshEffectThumbs()
                 }
             }
         }
@@ -2055,6 +2058,86 @@ class MainActivity : AppCompatActivity() {
         addSlider("Blur", 100f, "", { blur }) { blur = it }
         addSlider("Dim", 70f, "%", { dim }) { dim = it }
 
+        // ---- Effects row (thumbnails rendered from your wallpaper) ----
+        card.addView(TextView(this).apply {
+            text = "Effect"
+            textSize = 13f
+            setPadding(0, dpToPx(12), 0, dpToPx(6))
+        })
+        val fxRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val fxThumbs = HashMap<WallpaperEffect, android.widget.ImageView>()
+        val fxFrames = HashMap<WallpaperEffect, FrameLayout>()
+        val accent = com.google.android.material.color.MaterialColors.getColor(this, com.google.android.material.R.attr.colorPrimary, Color.parseColor("#3D7BF5"))
+        fun styleFx() {
+            fxFrames.forEach { (e, f) ->
+                f.background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dpToPx(16).toFloat()
+                    setColor(Color.TRANSPARENT)
+                    if (e == effect) setStroke(dpToPx(2), accent)
+                }
+            }
+        }
+        WallpaperEffect.values().forEach { e ->
+            val img = android.widget.ImageView(this).apply {
+                scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: android.graphics.Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, dpToPx(13).toFloat())
+                    }
+                }
+                clipToOutline = true
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dpToPx(13).toFloat()
+                    setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(Color.GRAY, 60))
+                }
+            }
+            val frame = FrameLayout(this).apply {
+                setPadding(dpToPx(3), dpToPx(3), dpToPx(3), dpToPx(3))
+                addView(img, FrameLayout.LayoutParams(-1, -1))
+            }
+            fxThumbs[e] = img
+            fxFrames[e] = frame
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER_HORIZONTAL
+                setPadding(dpToPx(4), 0, dpToPx(4), 0)
+                addView(frame, LinearLayout.LayoutParams(dpToPx(68), dpToPx(68)))
+                addView(TextView(context).apply {
+                    text = e.label
+                    textSize = 11f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(0, dpToPx(4), 0, 0)
+                }, LinearLayout.LayoutParams(dpToPx(74), -2))
+                setOnClickListener {
+                    effect = e
+                    styleFx()
+                    updateSummary()
+                    refreshPreview()
+                }
+            }
+            fxRow.addView(col)
+        }
+        styleFx()
+        card.addView(android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(fxRow)
+        }, LinearLayout.LayoutParams(-1, -2))
+        refreshEffectThumbs = {
+            val src = previewSrc
+            if (src != null) worker.execute {
+                // square crop from the middle, small, so all thumbnails render quickly
+                val side = minOf(src.width, src.height)
+                val sq = android.graphics.Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
+                val small = android.graphics.Bitmap.createScaledBitmap(sq, 200, 200, true)
+                WallpaperEffect.values().forEach { e ->
+                    val t = runCatching { WallpaperBlurStudio.render(small, 0, 0, 200, 200, e) }.getOrNull()
+                    runOnUiThread { if (t != null) fxThumbs[e]?.setImageBitmap(t) }
+                }
+            }
+        }
+
         card.addView(MaterialButton(this).apply {
             text = "Apply to home + lock (auto)"
             setOnClickListener {
@@ -2063,10 +2146,10 @@ class MainActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 toast("Preparing…")
-                val b = blur; val d = dim
+                val b = blur; val d = dim; val fx = effect
                 worker.execute {
                     WallpaperBlurStudio.deleteOldGalleryCopies(this@MainActivity)
-                    val res = WallpaperBlurStudio.renderToTemp(this@MainActivity, b, d)
+                    val res = WallpaperBlurStudio.renderToTemp(this@MainActivity, b, d, fx)
                     runOnUiThread {
                         res.onSuccess { uri ->
                             val opened = WallpaperBlurStudio.setWithSystemPicker(this@MainActivity, uri)

@@ -20,6 +20,16 @@ enum class WallpaperTarget(val label: String, val flags: Int) {
     BOTH("Both", WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK)
 }
 
+/** Glass effects, similar in spirit to the ColorOS picker's Effects row. */
+enum class WallpaperEffect(val label: String) {
+    ORIGINAL("Original"),
+    NARROW_REEDED("Narrow Reeded"),
+    WIDE_REEDED("Wide Reeded"),
+    LUMINA("Lumina"),
+    GLASS_GRID("Glass Grid"),
+    FROSTED("Frosted")
+}
+
 /**
  * Blur / dim a wallpaper and apply it. Setting a wallpaper needs only the normal SET_WALLPAPER
  * permission (no root, ADB or Shizuku). The original photo is kept so the blur can be changed
@@ -38,6 +48,14 @@ object WallpaperBlurStudio {
     fun loadTarget(context: Context): WallpaperTarget = runCatching {
         WallpaperTarget.valueOf(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("target", "HOME")!!)
     }.getOrDefault(WallpaperTarget.HOME)
+
+    fun loadEffect(context: Context): WallpaperEffect = runCatching {
+        WallpaperEffect.valueOf(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("effect", "ORIGINAL")!!)
+    }.getOrDefault(WallpaperEffect.ORIGINAL)
+
+    fun saveEffect(context: Context, effect: WallpaperEffect) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("effect", effect.name).apply()
+    }
 
     fun saveSettings(context: Context, blur: Int, dim: Int, target: WallpaperTarget) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -106,16 +124,26 @@ object WallpaperBlurStudio {
      * Blurred + dimmed copy of [src] at [outW] x [outH]. Blur always runs at the same working
      * height, so the small preview and the full-size result look identical.
      */
-    fun render(src: Bitmap, blur: Int, dim: Int, outW: Int, outH: Int): Bitmap {
+    fun render(
+        src: Bitmap, blur: Int, dim: Int, outW: Int, outH: Int,
+        effect: WallpaperEffect = WallpaperEffect.ORIGINAL
+    ): Bitmap {
         val out: Bitmap
-        if (blur <= 0) {
+        if (blur <= 0 && effect == WallpaperEffect.ORIGINAL) {
             out = Bitmap.createScaledBitmap(src, outW, outH, true).copy(Bitmap.Config.ARGB_8888, true)
         } else {
+            // Everything runs at the same working height, so preview and result look identical.
             val workH = minOf(WORK_H, src.height)
             val workW = (src.width * workH.toFloat() / src.height).roundToInt().coerceAtLeast(1)
-            val work = Bitmap.createScaledBitmap(src, workW, workH, true).copy(Bitmap.Config.ARGB_8888, true)
-            val radius = (blur * 0.32f * workH / WORK_H).roundToInt().coerceIn(1, 60)
-            WallpaperBlurRenderer.stackBlurInPlace(work, radius)
+            var work = Bitmap.createScaledBitmap(src, workW, workH, true).copy(Bitmap.Config.ARGB_8888, true)
+            if (blur > 0) {
+                val radius = (blur * 0.32f * workH / WORK_H).roundToInt().coerceIn(1, 60)
+                WallpaperBlurRenderer.stackBlurInPlace(work, radius)
+            }
+            if (effect != WallpaperEffect.ORIGINAL) {
+                val fx = WallpaperEffects.apply(work, effect)
+                if (fx !== work) { work.recycle(); work = fx }
+            }
             out = Bitmap.createScaledBitmap(work, outW, outH, true).copy(Bitmap.Config.ARGB_8888, true)
             work.recycle()
         }
@@ -140,9 +168,9 @@ object WallpaperBlurStudio {
      * Renders the blurred picture into a private temp file (not the gallery) and returns a
      * FileProvider uri the ColorOS picker can read. Older temp copies are deleted.
      */
-    fun renderToTemp(context: Context, blur: Int, dim: Int): Result<Uri> = runCatching {
+    fun renderToTemp(context: Context, blur: Int, dim: Int, effect: WallpaperEffect): Result<Uri> = runCatching {
         val src = loadSource(context) ?: error("Load a wallpaper first.")
-        val result = render(src, blur, dim, src.width, src.height)
+        val result = render(src, blur, dim, src.width, src.height, effect)
         src.recycle()
         val dir = File(context.cacheDir, TEMP_DIR).apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
@@ -150,6 +178,7 @@ object WallpaperBlurStudio {
         f.outputStream().use { result.compress(Bitmap.CompressFormat.JPEG, 96, it) }
         result.recycle()
         saveSettings(context, blur, dim, loadTarget(context))
+        saveEffect(context, effect)
         androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
     }
 

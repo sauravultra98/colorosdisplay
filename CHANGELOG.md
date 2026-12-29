@@ -1,3 +1,13 @@
+## v2.1.6 (2026-12-29)
+- **New wallpaper effects:** Original, Narrow Reeded, Wide Reeded, Lumina, Glass Grid and Frosted. Thumbnails are drawn from your own wallpaper. Effects work together with Blur and Dim and show in the live preview.
+- **Auto-apply fixes:**
+  - Recognises ColorOS's *Enlarge wallpaper* switch and turns it off.
+  - Reads picker controls ColorOS hid from Accessibility.
+  - Taps with a real touch when a button ignores the accessibility click.
+  - Scrolls the Effects sheet to look for *Scroll*.
+  - Taps Apply again if the first tap only closed the sheet.
+  - Every picker screen, with each switch's on/off state, is written to App logs.
+
 ## v2.1.5 (2026-12-29)
 - **Wallpaper blur no longer saves pictures:** the blurred picture is handed to the ColorOS picker as a private temporary copy and deleted after it's applied. Nothing goes to your gallery. Pictures earlier versions saved in *Pictures/ColorOS Tuner* are cleaned up automatically the next time you apply.
 
