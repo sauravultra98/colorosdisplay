@@ -33,6 +33,8 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
     private var effectsTapped = false
     private var sheetScrolled = false
     private var homePageTried = false
+    private var preChoiceDone = false
+    private var effectsTries = 0
     private var homePagePhase = 0
     private var applyTaps = 0
     private var chooserTapped = false
@@ -56,6 +58,8 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
         effectsTapped = false
         sheetScrolled = false
         homePageTried = false
+        preChoiceDone = false
+        effectsTries = 0
         homePagePhase = 0
         applyTaps = 0
         chooserTapped = false
@@ -146,8 +150,19 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
     }
 
     /** Accessibility click, or a real finger tap at the node's centre when the view ignores it. */
-    private fun tap(n: AccessibilityNodeInfo, what: String) {
+    private fun tap(n: AccessibilityNodeInfo, what: String, touch: Boolean = false) {
         val target = clickableAncestor(n)
+        if (touch) {
+            // Real finger tap: on the small button around the label if there is one, else on the label.
+            val tb = target?.let { t -> Rect().also { t.getBoundsInScreen(it) } }
+            val sw = service.resources.displayMetrics.widthPixels
+            val b = if (tb != null && !tb.isEmpty && tb.width() < sw / 2) tb else Rect().also { n.getBoundsInScreen(it) }
+            if (!b.isEmpty) {
+                gesture(b.exactCenterX(), b.exactCenterY(), b.exactCenterX(), b.exactCenterY(), 60L)
+                AppLogger.log(service, TAG, "Touched $what at ${b.centerX()},${b.centerY()}")
+                return
+            }
+        }
         val ok = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
         if (ok) {
             AppLogger.log(service, TAG, "Clicked $what")
@@ -248,14 +263,26 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
             }
         }
 
+        // ColorOS first asks "Choose where to apply this wallpaper": pick Lock screen and Home screen.
+        if (!preChoiceDone && (step == Step.EFFECTS || step == Step.TOGGLES)) {
+            findBoth(nodes)?.let { both ->
+                preChoiceDone = true
+                tap(both, "'${label(both)}' (where to apply)")
+                go(Step.EFFECTS)
+                effectsTapped = false
+                return
+            }
+        }
+
         when (step) {
             Step.EFFECTS -> {
                 // Effects sheet already open (Enlarge / Scroll visible)? Go straight to the toggles.
                 if (find(nodes, emptyList(), scrollContains + enlargeContains) != null) { go(Step.TOGGLES); return }
                 val fx = find(nodes, effectsExact)
-                if (fx != null && !effectsTapped) {
-                    tap(fx, "Effects")
+                if (fx != null && !effectsTapped && now - stepAt > 700L) {
+                    tap(fx, "Effects", touch = true)
                     effectsTapped = true
+                    effectsTries++
                     go(Step.TOGGLES)
                 } else if (now - stepAt > 3500L && find(nodes, applyExact) != null) {
                     AppLogger.log(service, TAG, "No Effects button found; applying directly")
@@ -275,18 +302,27 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
                     if (sw != null && sw.isChecked) { tap(sw, "Enlarge switch (turn off)"); acted = true }
                 }
                 if (acted) { stepAt = now; return }
+                val sheetOpen = scrollLbl != null || find(nodes, emptyList(), enlargeContains) != null
+                if (!sheetOpen) {
+                    // The Effects tap didn't open the sheet yet: wait, then tap Effects again (max 3 times).
+                    if (now - stepAt > 1400L) {
+                        if (effectsTries < 3) { effectsTapped = false; go(Step.EFFECTS) }
+                        else { AppLogger.log(service, TAG, "Effects sheet never opened"); go(Step.APPLY) }
+                    }
+                    return
+                }
                 // Scroll switch may sit lower in the sheet: scroll it once.
                 if (scrollLbl == null && !sheetScrolled) {
                     sheetScrolled = true
-                    val scroller = nodes.lastOrNull { it.isScrollable && it.isVisibleToUser }
-                    if (scroller?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true) {
-                        AppLogger.log(service, TAG, "Scrolled the Effects sheet looking for Scroll")
-                        stepAt = now
-                        return
-                    }
+                    // drag the sheet up (never touches the preview pages above it)
+                    val dm = service.resources.displayMetrics
+                    gesture(dm.widthPixels * 0.5f, dm.heightPixels * 0.93f, dm.widthPixels * 0.5f, dm.heightPixels * 0.60f, 300L)
+                    AppLogger.log(service, TAG, "Dragged the Effects sheet up looking for Scroll")
+                    stepAt = now
+                    return
                 }
                 if (now - stepAt > 900L) {
-                    if (scrollLbl == null && !homePageTried) {
+                    if (scrollLbl == null && !homePageTried && ENABLE_HOME_PAGE_SWIPE) {
                         // Lock-screen page has no Scroll switch: go to the Home screen page and open Effects there.
                         AppLogger.log(service, TAG, "No Scroll switch here; switching to the Home screen page")
                         homePageTried = true
@@ -350,5 +386,7 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
 
     private companion object {
         const val TAG = "WALLPAPER_AUTO"
+        /** The Home screen page has no Effects button on ColorOS 16, so don't swipe there. */
+        const val ENABLE_HOME_PAGE_SWIPE = false
     }
 }

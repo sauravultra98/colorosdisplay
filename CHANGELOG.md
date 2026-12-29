@@ -1,3 +1,9 @@
+## v2.2.0 (2026-12-29)
+Auto-apply fixes, based on your screen recording:
+- **"Choose where to apply this wallpaper"** is now answered right away with **Lock screen and Home screen**. Before, the automation waited and did nothing on this dialog.
+- **Effects** is opened with a real finger tap, and tapped again (up to 3 times) if the sheet doesn't open.
+- **No more sliding to the Home screen page.** That page has no Effects button, so the automation stays on the Lock screen page. If Scroll isn't visible, it drags the Effects sheet up to look for it.
+
 ## v2.1.9 (2026-12-29)
 - **Auto-apply turns on Scroll:** the ColorOS picker opens on the Lock screen page, and that page's Effects sheet only has *Enlarge wallpaper*. If there is no Scroll switch there, the automation:
   1. closes the sheet,
