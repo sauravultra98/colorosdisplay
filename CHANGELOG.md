@@ -1,3 +1,11 @@
+## v2.1.9 (2026-12-29)
+- **Auto-apply turns on Scroll:** the ColorOS picker opens on the Lock screen page, and that page's Effects sheet only has *Enlarge wallpaper*. If there is no Scroll switch there, the automation:
+  1. closes the sheet,
+  2. swipes to the Home screen page,
+  3. opens Effects again and turns **Scroll on** (and Enlarge off).
+
+  It then taps Apply.
+
 ## v2.1.8 (2026-12-29)
 - **Fix: always opens the ColorOS wallpaper picker,** never Google Photos or an app list. The app now opens ColorOS's own wallpaper app directly. If a "choose an app" sheet still appears, the automation taps the ColorOS wallpaper entry. The handlers found are written to App logs (WALLPAPER_AUTO).
 

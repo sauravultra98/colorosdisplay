@@ -24,7 +24,7 @@ import android.view.accessibility.AccessibilityWindowInfo
  */
 class WallpaperAutoApplier(private val service: AccessibilityService) {
 
-    private enum class Step { EFFECTS, TOGGLES, APPLY, TARGET, DONE }
+    private enum class Step { EFFECTS, TOGGLES, HOME_PAGE, APPLY, TARGET, DONE }
 
     private val handler = Handler(Looper.getMainLooper())
     private var step = Step.DONE
@@ -32,6 +32,8 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
     private var stepAt = 0L
     private var effectsTapped = false
     private var sheetScrolled = false
+    private var homePageTried = false
+    private var homePagePhase = 0
     private var applyTaps = 0
     private var chooserTapped = false
     private var lastLoggedSig = ""
@@ -53,6 +55,8 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
         stepAt = startedAt
         effectsTapped = false
         sheetScrolled = false
+        homePageTried = false
+        homePagePhase = 0
         applyTaps = 0
         chooserTapped = false
         lastLoggedSig = ""
@@ -160,6 +164,14 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
             .build()
         service.dispatchGesture(gesture, null, null)
         AppLogger.log(service, TAG, "Touched $what at ${b.centerX()},${b.centerY()}")
+    }
+
+    private fun gesture(x1: Float, y1: Float, x2: Float, y2: Float, ms: Long) {
+        val path = Path().apply { moveTo(x1, y1); if (x1 != x2 || y1 != y2) lineTo(x2, y2) }
+        service.dispatchGesture(
+            GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0L, ms)).build(),
+            null, null
+        )
     }
 
     /** The switch that belongs to a label: the checkable node in its row closest vertically to the label. */
@@ -274,8 +286,39 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
                     }
                 }
                 if (now - stepAt > 900L) {
-                    if (scrollLbl == null) AppLogger.log(service, TAG, "No Scroll switch on this screen")
+                    if (scrollLbl == null && !homePageTried) {
+                        // Lock-screen page has no Scroll switch: go to the Home screen page and open Effects there.
+                        AppLogger.log(service, TAG, "No Scroll switch here; switching to the Home screen page")
+                        homePageTried = true
+                        homePagePhase = 0
+                        go(Step.HOME_PAGE)
+                        return
+                    }
+                    if (scrollLbl == null) AppLogger.log(service, TAG, "No Scroll switch on the Home screen page either")
                     go(Step.APPLY)
+                }
+            }
+            Step.HOME_PAGE -> {
+                val dm = service.resources.displayMetrics
+                val w = dm.widthPixels.toFloat()
+                val h = dm.heightPixels.toFloat()
+                when (homePagePhase) {
+                    0 -> {
+                        // close the Effects sheet by tapping the title area above it
+                        gesture(w * 0.5f, h * 0.06f, w * 0.5f, h * 0.06f, 50L)
+                        homePagePhase = 1; stepAt = now
+                    }
+                    1 -> if (now - stepAt > 600L) {
+                        // swipe the previews from the Lock screen page to the Home screen page
+                        gesture(w * 0.85f, h * 0.35f, w * 0.12f, h * 0.35f, 260L)
+                        AppLogger.log(service, TAG, "Swiped to the next preview page")
+                        homePagePhase = 2; stepAt = now
+                    }
+                    else -> if (now - stepAt > 900L) {
+                        effectsTapped = false
+                        sheetScrolled = false
+                        go(Step.EFFECTS)
+                    }
                 }
             }
             Step.APPLY -> {
