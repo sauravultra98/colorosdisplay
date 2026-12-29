@@ -1,3 +1,7 @@
+## v2.2.2 (2026-12-29)
+- **Auto-apply no longer gets stuck on the Lock screen page:** every step has a time limit. If Android refuses the screenshot used to read the switch colour, the app taps the switch once and moves on.
+- **Home screen page:** it has no Effects button, so the app swipes up on the preview to open the Effects sheet, then turns *Wallpaper scrolling* on.
+
 ## v2.2.1 (2026-12-29)
 - **Auto-apply turns on "Wallpaper scrolling":** ColorOS doesn't tell apps whether its switches are on, so the app now reads the switch colour from the screen (blue = on) and taps until it's right.
   - It visits both picker pages: *Enlarge wallpaper* off on the Lock screen page, *Wallpaper scrolling* on on the Home screen page. Then it taps Apply.

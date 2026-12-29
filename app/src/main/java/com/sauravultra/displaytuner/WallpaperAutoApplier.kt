@@ -51,6 +51,8 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
     private var shot: Bitmap? = null
     private var shotAt = 0L
     private var shotPending = false
+    private var shotFailures = 0
+    private var swipeUps = 0
 
     val isActive: Boolean get() = step != Step.DONE
 
@@ -78,6 +80,8 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
         scrollTaps = 0
         enlargeTaps = 0
         dropShot()
+        shotFailures = 0
+        swipeUps = 0
         includeHiddenViews(true)
         AppLogger.log(service, TAG, "Auto-apply started")
         handler.removeCallbacks(poll)
@@ -231,7 +235,7 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
     /** Asks for a fresh screenshot; returns true when one newer than [after] is ready. */
     private fun freshShot(after: Long): Boolean {
         if (shot != null && shotAt >= after) return true
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || shotPending) return false
+        if (!canShoot() || shotPending) return false
         shotPending = true
         val requestedAt = SystemClock.uptimeMillis()
         runCatching {
@@ -255,13 +259,17 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
 
                     override fun onFailure(errorCode: Int) {
                         shotPending = false
+                        shotFailures++
                         AppLogger.log(service, TAG, "Screenshot failed ($errorCode)")
                     }
                 }
             )
-        }.onFailure { shotPending = false }
+        }.onFailure { shotPending = false; shotFailures = 99 }
         return false
     }
+
+    /** Screenshots work (Android 11+, and not failing repeatedly). */
+    private fun canShoot() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && shotFailures < 3
 
     /** true = switch is blue (on), false = grey (off), null = can't tell. */
     private fun switchOn(r: Rect): Boolean? {
@@ -325,7 +333,7 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
 
     private fun tick() {
         val now = SystemClock.uptimeMillis()
-        if (now - startedAt > 25_000L) { stop("timeout"); return }
+        if (now - startedAt > 35_000L) { stop("timeout"); return }
         val rs = roots()
         if (rs.isEmpty()) return
         val nodes = rs.flatMap { allNodes(it) }
@@ -372,8 +380,15 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
                     val target = clickableAncestor(fx)?.let { bounds(it) }?.takeIf { !it.isEmpty && it.width() < screenW() / 2 }
                         ?: bounds(fx)
                     touch(target.exactCenterX(), target.exactCenterY(), "Effects")
-                } else if (fx == null && now - stepAt > 2500L && find(nodes, applyExact) != null) {
-                    AppLogger.log(service, TAG, "No Effects button on this page")
+                } else if (fx == null && now - stepAt > 500L && swipeUps < 2) {
+                    // Home screen page has no Effects button: swipe up on the preview to open the sheet.
+                    swipeUps++
+                    val w = screenW().toFloat()
+                    val h = screenH().toFloat()
+                    gesture(w * 0.5f, h * 0.80f, w * 0.5f, h * 0.40f, 220L)
+                    AppLogger.log(service, TAG, "Swiped up to open Effects")
+                } else if (fx == null && now - stepAt > 2500L) {
+                    AppLogger.log(service, TAG, "Effects sheet didn't open on this page")
                     nextAfterPage(nodes)
                 } else if (fxTries >= 4) {
                     AppLogger.log(service, TAG, "Effects sheet didn't open")
@@ -382,16 +397,18 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
             }
             Step.FX -> {
                 if (!sheetOpen) { if (now - stepAt > 1500L) go(Step.OPEN_FX); return }
+                if (now - stepAt > 4000L) { AppLogger.log(service, TAG, "Effects: time limit, moving on"); nextAfterPage(nodes); return }
                 if (now - stepAt < 260L || sinceTap < 380L) return // sheet sliding / switch animating
                 // Need a screenshot taken after the last change to read switch colours.
                 val after = maxOf(stepAt + 260L, lastTapAt + 380L)
                 val haveShot = freshShot(after)
-                if (!haveShot && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return
+                if (!haveShot && canShoot()) return
 
                 if (scrollLbl != null && !scrollDone) {
                     val on = if (haveShot) switchOn(switchRect(scrollLbl)) else switchFor(scrollLbl)?.isChecked
                     when {
                         on == true -> { scrollDone = true; AppLogger.log(service, TAG, "Wallpaper scrolling is ON") }
+                        !haveShot && scrollTaps >= 1 -> scrollDone = true // can't verify: one tap only
                         scrollTaps >= 2 -> { scrollDone = true; AppLogger.log(service, TAG, "Scrolling: gave up after 2 taps") }
                         else -> {
                             scrollTaps++
@@ -405,7 +422,8 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
                     val on = if (haveShot) switchOn(switchRect(enlargeLbl)) else switchFor(enlargeLbl)?.isChecked
                     when {
                         on == false -> { enlargeDone = true; AppLogger.log(service, TAG, "Enlarge wallpaper is OFF") }
-                        on == null && !haveShot -> enlargeDone = true // unknown state: leave it alone
+                        !haveShot && enlargeTaps >= 1 -> enlargeDone = true // can't verify: one tap only
+                        on == null && !haveShot && switchFor(enlargeLbl) == null -> enlargeDone = true // unknown: leave it
                         enlargeTaps >= 2 -> { enlargeDone = true; AppLogger.log(service, TAG, "Enlarge: gave up after 2 taps") }
                         else -> {
                             enlargeTaps++
@@ -418,6 +436,7 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
                 nextAfterPage(nodes)
             }
             Step.CLOSE_FX -> {
+                if (now - stepAt > 2500L) { go(Step.SWIPE); return }
                 if (!sheetOpen) {
                     if (sinceTap > 250L) go(Step.SWIPE)
                     return
@@ -446,6 +465,7 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
                 else gesture(w * 0.85f, h * 0.35f, w * 0.12f, h * 0.35f, 220L)
                 AppLogger.log(service, TAG, "Swiped from '$pageForSwipe' to the other page")
                 fxTries = 0
+                swipeUps = 0
                 go(Step.OPEN_FX)
                 lastTapAt = SystemClock.uptimeMillis() + 150L // let the page settle
             }
