@@ -165,36 +165,60 @@ object WallpaperBlurStudio {
     private const val TEMP_DIR = "wp_apply"
 
     /**
-     * Renders the blurred picture into a private temp file (not the gallery) and returns a
-     * FileProvider uri the ColorOS picker can read. Older temp copies are deleted.
+     * Renders the picture and returns a uri the ColorOS picker accepts. ColorOS's wallpaper setter
+     * only takes gallery (MediaStore) pictures, so a short-lived copy is added and deleted again
+     * by [clearTemp] as soon as the wallpaper is applied. Older Android: private FileProvider file.
      */
     fun renderToTemp(context: Context, blur: Int, dim: Int, effect: WallpaperEffect): Result<Uri> = runCatching {
+        clearTemp(context)
         val src = loadSource(context) ?: error("Load a wallpaper first.")
         val result = render(src, blur, dim, src.width, src.height, effect)
         src.recycle()
-        val dir = File(context.cacheDir, TEMP_DIR).apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
-        val f = File(dir, "wallpaper_${System.currentTimeMillis()}.jpg")
-        f.outputStream().use { result.compress(Bitmap.CompressFormat.JPEG, 96, it) }
+        val name = "$TEMP_PREFIX${System.currentTimeMillis()}.jpg"
+        val uri: Uri = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ColorOS Tuner")
+                put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val u = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: error("Couldn't prepare the picture.")
+            resolver.openOutputStream(u)?.use { result.compress(Bitmap.CompressFormat.JPEG, 96, it) }
+            values.clear()
+            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(u, values, null, null)
+            u
+        } else {
+            val dir = File(context.cacheDir, TEMP_DIR).apply { mkdirs() }
+            val f = File(dir, name)
+            f.outputStream().use { result.compress(Bitmap.CompressFormat.JPEG, 96, it) }
+            androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
+        }
         result.recycle()
         saveSettings(context, blur, dim, loadTarget(context))
         saveEffect(context, effect)
-        androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
+        uri
     }
 
-    /** Deletes the temp copy handed to the picker. */
+    private const val TEMP_PREFIX = "tuner_tmp_"
+
+    /** Deletes the short-lived copy handed to the picker (and any older saved copies). */
     fun clearTemp(context: Context) {
         File(context.cacheDir, TEMP_DIR).listFiles()?.forEach { it.delete() }
+        deleteOldGalleryCopies(context)
     }
 
-    /** Removes pictures older versions saved to Pictures/ColorOS Tuner. Returns how many were removed. */
+    /** Removes pictures this app put in Pictures/ColorOS Tuner. Returns how many were removed. */
     fun deleteOldGalleryCopies(context: Context): Int = runCatching {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return 0
-        val col = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val m = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val path = android.provider.MediaStore.Images.Media.RELATIVE_PATH
+        val dn = android.provider.MediaStore.Images.Media.DISPLAY_NAME
         context.contentResolver.delete(
-            col,
-            "${android.provider.MediaStore.Images.Media.RELATIVE_PATH} LIKE ? AND ${android.provider.MediaStore.Images.Media.DISPLAY_NAME} LIKE ?",
-            arrayOf("Pictures/ColorOS Tuner%", "blurred_wallpaper_%")
+            m, "$path LIKE ? AND ($dn LIKE ? OR $dn LIKE ?)",
+            arrayOf("Pictures/ColorOS Tuner%", "blurred_wallpaper_%", "$TEMP_PREFIX%")
         )
     }.getOrDefault(0)
 

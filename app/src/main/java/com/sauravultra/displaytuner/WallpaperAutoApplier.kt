@@ -66,9 +66,11 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
         handler.removeCallbacks(poll)
         includeHiddenViews(false)
         AppLogger.log(service, TAG, "Auto-apply finished: $reason")
-        // Remove the temp picture once ColorOS has had time to copy it (success: 20 s, otherwise 2 min).
-        val delay = if (reason.startsWith("applied")) 20_000L else 120_000L
-        handler.postDelayed({ if (step == Step.DONE) WallpaperBlurStudio.clearTemp(service) }, delay)
+        // Remove the short-lived picture once ColorOS has copied it (success: 10 s, otherwise 2 min).
+        val delay = if (reason.startsWith("applied")) 10_000L else 120_000L
+        handler.postDelayed({
+            if (step == Step.DONE) Thread { WallpaperBlurStudio.clearTemp(service) }.start()
+        }, delay)
     }
 
     private fun includeHiddenViews(on: Boolean) {

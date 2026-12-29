@@ -1,3 +1,6 @@
+## v2.1.7 (2026-12-29)
+- **Fix: ColorOS wallpaper picker opens again** instead of a "choose an app" sheet. ColorOS only accepts pictures from the gallery, so the app adds a short-lived copy, and deletes it about 10 seconds after the wallpaper is applied. Nothing is kept in your gallery.
+
 ## v2.1.6 (2026-12-29)
 - **New wallpaper effects:** Original, Narrow Reeded, Wide Reeded, Lumina, Glass Grid and Frosted. Thumbnails are drawn from your own wallpaper. Effects work together with Blur and Dim and show in the live preview.
 - **Auto-apply fixes:**

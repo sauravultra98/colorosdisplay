@@ -2169,7 +2169,7 @@ class MainActivity : AppCompatActivity() {
             }
         }, LinearLayout.LayoutParams(-1, dpToPx(46)).apply { topMargin = dpToPx(12) })
         card.addView(TextView(this).apply {
-            text = "Nothing is saved to your gallery: the blurred picture is handed straight to ColorOS's own wallpaper picker, so your lock-screen clock and widgets stay. With the Accessibility service on, the app taps through the picker for you: Scroll on, Enlarge off, applied to home and lock screen."
+            text = "Nothing stays in your gallery: the picture is handed to ColorOS's own wallpaper picker, so your lock-screen clock and widgets stay. With the Accessibility service on, the app taps through the picker for you: Scroll on, Enlarge off, applied to home and lock screen. The temporary copy is deleted right after."
             textSize = 11.5f
             alpha = 0.75f
             setPadding(0, dpToPx(8), 0, 0)
