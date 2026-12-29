@@ -1981,8 +1981,8 @@ class MainActivity : AppCompatActivity() {
             worker.execute {
                 val full = WallpaperBlurStudio.loadSource(this)
                 val small = full?.let {
-                    val w = 270
-                    val h = (it.height * w.toFloat() / it.width).toInt().coerceAtLeast(1)
+                    val h = 600 // preview works on height so wide pictures blur exactly like the result
+                    val w = (it.width * h.toFloat() / it.height).toInt().coerceAtLeast(1)
                     android.graphics.Bitmap.createScaledBitmap(it, w, h, true).also { s -> if (s !== it) it.recycle() }
                 }
                 runOnUiThread {

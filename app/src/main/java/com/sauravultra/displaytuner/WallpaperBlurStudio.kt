@@ -27,7 +27,7 @@ enum class WallpaperTarget(val label: String, val flags: Int) {
  */
 object WallpaperBlurStudio {
     private const val PREFS = "wallpaper_blur_prefs"
-    private const val WORK_W = 540
+    private const val WORK_H = 1200
 
     private fun sourceFile(context: Context) = File(context.filesDir, "wp_blur_source.jpg")
 
@@ -51,22 +51,20 @@ object WallpaperBlurStudio {
         return w to h
     }
 
-    private fun centerCrop(src: Bitmap, w: Int, h: Int): Bitmap {
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val scale = maxOf(w.toFloat() / src.width, h.toFloat() / src.height)
-        val sw = (w / scale).roundToInt().coerceAtMost(src.width)
-        val sh = (h / scale).roundToInt().coerceAtMost(src.height)
-        val sx = (src.width - sw) / 2
-        val sy = (src.height - sh) / 2
-        Canvas(out).drawBitmap(src, Rect(sx, sy, sx + sw, sy + sh), Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
-        return out
-    }
-
+    /**
+     * Keeps the whole picture (no crop to screen size), so a wide photo stays wide and ColorOS's
+     * "Scroll" wallpaper effect still has room to scroll. Only very large photos are scaled down.
+     */
     private fun storeSource(context: Context, bmp: Bitmap) {
-        val (w, h) = screenSize(context)
-        val cropped = centerCrop(bmp, w, h)
-        sourceFile(context).outputStream().use { cropped.compress(Bitmap.CompressFormat.JPEG, 95, it) }
-        cropped.recycle()
+        val (_, screenH) = screenSize(context)
+        val maxH = (screenH * 1.25f).roundToInt()
+        val scale = minOf(1f, maxH.toFloat() / bmp.height, 4096f / bmp.width)
+        val out = if (scale < 1f) {
+            Bitmap.createScaledBitmap(bmp, (bmp.width * scale).roundToInt().coerceAtLeast(1),
+                (bmp.height * scale).roundToInt().coerceAtLeast(1), true)
+        } else bmp
+        sourceFile(context).outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        if (out !== bmp) out.recycle()
     }
 
     /**
@@ -88,12 +86,12 @@ object WallpaperBlurStudio {
     }
 
     fun importFromUri(context: Context, uri: Uri): Result<Unit> = runCatching {
-        val (w, h) = screenSize(context)
+        val (w0, h) = screenSize(context)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0) error("That file isn't a picture.")
         var sample = 1
-        while (bounds.outWidth / (sample * 2) >= w && bounds.outHeight / (sample * 2) >= h) sample *= 2
+        while (bounds.outHeight / (sample * 2) >= h && bounds.outWidth / (sample * 2) >= w0) sample *= 2
         val bmp = context.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: error("Couldn't read that picture.")
@@ -106,17 +104,17 @@ object WallpaperBlurStudio {
 
     /**
      * Blurred + dimmed copy of [src] at [outW] x [outH]. Blur always runs at the same working
-     * width, so the small preview and the full-size result look identical.
+     * height, so the small preview and the full-size result look identical.
      */
     fun render(src: Bitmap, blur: Int, dim: Int, outW: Int, outH: Int): Bitmap {
         val out: Bitmap
         if (blur <= 0) {
             out = Bitmap.createScaledBitmap(src, outW, outH, true).copy(Bitmap.Config.ARGB_8888, true)
         } else {
-            val workW = minOf(WORK_W, src.width)
-            val workH = (src.height * workW.toFloat() / src.width).roundToInt().coerceAtLeast(1)
+            val workH = minOf(WORK_H, src.height)
+            val workW = (src.width * workH.toFloat() / src.height).roundToInt().coerceAtLeast(1)
             val work = Bitmap.createScaledBitmap(src, workW, workH, true).copy(Bitmap.Config.ARGB_8888, true)
-            val radius = (blur * 0.32f * workW / WORK_W).roundToInt().coerceIn(1, 60)
+            val radius = (blur * 0.32f * workH / WORK_H).roundToInt().coerceIn(1, 60)
             WallpaperBlurRenderer.stackBlurInPlace(work, radius)
             out = Bitmap.createScaledBitmap(work, outW, outH, true).copy(Bitmap.Config.ARGB_8888, true)
             work.recycle()
