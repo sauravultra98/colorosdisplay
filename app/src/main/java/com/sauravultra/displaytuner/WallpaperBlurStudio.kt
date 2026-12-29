@@ -57,6 +57,11 @@ object WallpaperBlurStudio {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("effect", effect.name).apply()
     }
 
+    fun loadStrength(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("effect_strength", 35)
+    fun saveStrength(context: Context, v: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("effect_strength", v).apply()
+    }
+
     fun saveSettings(context: Context, blur: Int, dim: Int, target: WallpaperTarget) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt("blur", blur).putInt("dim", dim).putString("target", target.name).apply()
@@ -126,10 +131,12 @@ object WallpaperBlurStudio {
      */
     fun render(
         src: Bitmap, blur: Int, dim: Int, outW: Int, outH: Int,
-        effect: WallpaperEffect = WallpaperEffect.ORIGINAL
+        effect: WallpaperEffect = WallpaperEffect.ORIGINAL,
+        strength: Int = 100
     ): Bitmap {
         val out: Bitmap
-        if (blur <= 0 && effect == WallpaperEffect.ORIGINAL) {
+        val fxOn = effect != WallpaperEffect.ORIGINAL && strength > 0
+        if (blur <= 0 && !fxOn) {
             out = Bitmap.createScaledBitmap(src, outW, outH, true).copy(Bitmap.Config.ARGB_8888, true)
         } else {
             // Everything runs at the same working height, so preview and result look identical.
@@ -140,9 +147,17 @@ object WallpaperBlurStudio {
                 val radius = (blur * 0.32f * workH / WORK_H).roundToInt().coerceIn(1, 60)
                 WallpaperBlurRenderer.stackBlurInPlace(work, radius)
             }
-            if (effect != WallpaperEffect.ORIGINAL) {
+            if (fxOn) {
                 val fx = WallpaperEffects.apply(work, effect)
-                if (fx !== work) { work.recycle(); work = fx }
+                if (fx !== work) {
+                    if (strength >= 100) { work.recycle(); work = fx }
+                    else {
+                        // Effect strength = how opaque the effect is over the picture.
+                        val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = strength.coerceIn(0, 100) * 255 / 100 }
+                        Canvas(work).drawBitmap(fx, 0f, 0f, paint)
+                        fx.recycle()
+                    }
+                }
             }
             out = Bitmap.createScaledBitmap(work, outW, outH, true).copy(Bitmap.Config.ARGB_8888, true)
             work.recycle()
@@ -169,10 +184,10 @@ object WallpaperBlurStudio {
      * only takes gallery (MediaStore) pictures, so a short-lived copy is added and deleted again
      * by [clearTemp] as soon as the wallpaper is applied. Older Android: private FileProvider file.
      */
-    fun renderToTemp(context: Context, blur: Int, dim: Int, effect: WallpaperEffect): Result<Uri> = runCatching {
+    fun renderToTemp(context: Context, blur: Int, dim: Int, effect: WallpaperEffect, strength: Int): Result<Uri> = runCatching {
         clearTemp(context)
         val src = loadSource(context) ?: error("Load a wallpaper first.")
-        val result = render(src, blur, dim, src.width, src.height, effect)
+        val result = render(src, blur, dim, src.width, src.height, effect, strength)
         src.recycle()
         val name = "$TEMP_PREFIX${System.currentTimeMillis()}.jpg"
         val uri: Uri = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
@@ -199,6 +214,7 @@ object WallpaperBlurStudio {
         result.recycle()
         saveSettings(context, blur, dim, loadTarget(context))
         saveEffect(context, effect)
+        saveStrength(context, strength)
         uri
     }
 

@@ -1930,13 +1930,14 @@ class MainActivity : AppCompatActivity() {
         var blur = WallpaperBlurStudio.loadBlur(this)
         var dim = WallpaperBlurStudio.loadDim(this)
         var effect = WallpaperBlurStudio.loadEffect(this)
+        var strength = WallpaperBlurStudio.loadStrength(this)
         var previewSrc: android.graphics.Bitmap? = null
         var refreshEffectThumbs: () -> Unit = {}
         var renderGen = 0
         val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
 
         fun updateSummary() {
-            summary.text = if (WallpaperBlurStudio.hasSource(this)) "${effect.label} · Blur $blur · Dim $dim%"
+            summary.text = if (WallpaperBlurStudio.hasSource(this)) (if (effect == WallpaperEffect.ORIGINAL) "" else "${effect.label} $strength% · ") + "Blur $blur · Dim $dim%"
             else "Blur and dim your wallpaper, no root needed"
         }
 
@@ -1973,9 +1974,9 @@ class MainActivity : AppCompatActivity() {
             emptyHint.visibility = if (src == null) View.VISIBLE else View.GONE
             if (src == null) { preview.setImageDrawable(null); return }
             val gen = ++renderGen
-            val b = blur; val dm = dim; val fx = effect
+            val b = blur; val dm = dim; val fx = effect; val st = strength
             worker.execute {
-                val bmp = runCatching { WallpaperBlurStudio.render(src, b, dm, src.width, src.height, fx) }.getOrNull()
+                val bmp = runCatching { WallpaperBlurStudio.render(src, b, dm, src.width, src.height, fx, st) }.getOrNull()
                 runOnUiThread { if (gen == renderGen && bmp != null) preview.setImageBitmap(bmp) }
             }
         }
@@ -2124,6 +2125,7 @@ class MainActivity : AppCompatActivity() {
             isHorizontalScrollBarEnabled = false
             addView(fxRow)
         }, LinearLayout.LayoutParams(-1, -2))
+        addSlider("Effect strength", 100f, "%", { strength }) { strength = it }
         refreshEffectThumbs = {
             val src = previewSrc
             if (src != null) worker.execute {
@@ -2146,10 +2148,10 @@ class MainActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 toast("Preparing…")
-                val b = blur; val d = dim; val fx = effect
+                val b = blur; val d = dim; val fx = effect; val st = strength
                 worker.execute {
                     WallpaperBlurStudio.deleteOldGalleryCopies(this@MainActivity)
-                    val res = WallpaperBlurStudio.renderToTemp(this@MainActivity, b, d, fx)
+                    val res = WallpaperBlurStudio.renderToTemp(this@MainActivity, b, d, fx, st)
                     runOnUiThread {
                         res.onSuccess { uri ->
                             val opened = WallpaperBlurStudio.setWithSystemPicker(this@MainActivity, uri)

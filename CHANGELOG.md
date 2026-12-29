@@ -1,3 +1,6 @@
+## v2.2.3 (2026-12-29)
+- **New Effect strength slider (0–100%)** for the wallpaper effects (Reeded, Lumina, Glass Grid, Frosted). It sets how strongly the effect shows over your picture: 0% is off, and the default is 35% instead of full strength.
+
 ## v2.2.2 (2026-12-29)
 - **Auto-apply no longer gets stuck on the Lock screen page:** every step has a time limit. If Android refuses the screenshot used to read the switch colour, the app taps the switch once and moves on.
 - **Home screen page:** it has no Effects button, so the app swipes up on the preview to open the Effects sheet, then turns *Wallpaper scrolling* on.
