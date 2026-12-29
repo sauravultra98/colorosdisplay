@@ -1,3 +1,11 @@
+## v2.1.1 (2026-12-29)
+- **New: Dock › Wallpaper blur** (no root, ADB or Shizuku):
+  - **Use current** loads the wallpaper you have now. If Android won't share it, the app opens your gallery so you can pick the same photo. **Pick photo** uses any picture.
+  - **Blur** (0–100) and **Dim** (0–70%) sliders, with a live phone-shaped preview.
+  - **Apply to** Home, Lock or Both screens, then tap **Apply wallpaper**.
+  - **Restore original** puts the sharp, undimmed picture back.
+  - The original photo is kept, so you can change or remove the blur at any time.
+
 ## v2.1.0 (2026-12-29)
 - **New Glass app icon:** a frosted white glass tile with a glossy rose glass bubble and display symbol, on the same soft mint, blue and pink background as the app.
 - **Compact layout:** two sliders now share one row (for example Opacity | Blur, Height | Bottom offset), so cards are about half as tall. A hidden slider gives its space to its neighbour.

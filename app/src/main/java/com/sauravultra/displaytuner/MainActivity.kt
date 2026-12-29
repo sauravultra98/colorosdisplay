@@ -299,6 +299,12 @@ class MainActivity : AppCompatActivity() {
             if (uri != null) saveLogsToUri(uri)
         }
 
+    private var onBlurWallpaperPicked: ((Uri) -> Unit)? = null
+    private val blurWallpaperPicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri != null) onBlurWallpaperPicked?.invoke(uri)
+        }
+
     private val wallpaperPickerLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             if (uri != null) {
@@ -1689,6 +1695,7 @@ class MainActivity : AppCompatActivity() {
         btnCheckUpdate.visibility = View.VISIBLE
         buildAppSettingsCard()
         buildSpatialWallpaperEntryCard()
+        buildWallpaperBlurCard()
         buildDisplayColorCard()
         setupFeatureOptionSelectors()
         applyShizukuTabVisibility()
@@ -1903,6 +1910,208 @@ class MainActivity : AppCompatActivity() {
         updateSummary()
         shizukuFeatureCards += card // whole-screen colour needs Shizuku: only shown in Shizuku mode
         pageDisplay.addView(card, 0)
+    }
+
+    private fun buildWallpaperBlurCard() {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dpToPx(12) }
+        }
+        themedCards += card
+        card.addView(TextView(this).apply {
+            text = "Wallpaper blur"
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        val summary = TextView(this).apply { textSize = 12f }
+        card.addView(summary)
+
+        var blur = WallpaperBlurStudio.loadBlur(this)
+        var dim = WallpaperBlurStudio.loadDim(this)
+        var target = WallpaperBlurStudio.loadTarget(this)
+        var previewSrc: android.graphics.Bitmap? = null
+        var renderGen = 0
+        val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+        fun updateSummary() {
+            summary.text = if (WallpaperBlurStudio.hasSource(this)) "Blur $blur · Dim $dim% · ${target.label}"
+            else "Blur and dim your wallpaper, no root needed"
+        }
+
+        val preview = android.widget.ImageView(this).apply {
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dpToPx(18).toFloat())
+                }
+            }
+            clipToOutline = true
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dpToPx(18).toFloat()
+                setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(Color.GRAY, 60))
+            }
+        }
+        val emptyHint = TextView(this).apply {
+            text = "No wallpaper loaded yet"
+            textSize = 12f
+            gravity = android.view.Gravity.CENTER
+            alpha = 0.7f
+        }
+        val previewFrame = FrameLayout(this).apply {
+            addView(preview, FrameLayout.LayoutParams(-1, -1))
+            addView(emptyHint, FrameLayout.LayoutParams(-1, -1))
+        }
+        card.addView(previewFrame, LinearLayout.LayoutParams(dpToPx(118), dpToPx(250)).apply {
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            topMargin = dpToPx(12); bottomMargin = dpToPx(10)
+        })
+
+        fun refreshPreview() {
+            val src = previewSrc
+            emptyHint.visibility = if (src == null) View.VISIBLE else View.GONE
+            if (src == null) { preview.setImageDrawable(null); return }
+            val gen = ++renderGen
+            val b = blur; val dm = dim
+            worker.execute {
+                val bmp = runCatching { WallpaperBlurStudio.render(src, b, dm, src.width, src.height) }.getOrNull()
+                runOnUiThread { if (gen == renderGen && bmp != null) preview.setImageBitmap(bmp) }
+            }
+        }
+        fun reloadSource() {
+            worker.execute {
+                val full = WallpaperBlurStudio.loadSource(this)
+                val small = full?.let {
+                    val w = 270
+                    val h = (it.height * w.toFloat() / it.width).toInt().coerceAtLeast(1)
+                    android.graphics.Bitmap.createScaledBitmap(it, w, h, true).also { s -> if (s !== it) it.recycle() }
+                }
+                runOnUiThread {
+                    previewSrc = small
+                    updateSummary()
+                    refreshPreview()
+                }
+            }
+        }
+
+        onBlurWallpaperPicked = { uri ->
+            worker.execute {
+                val res = WallpaperBlurStudio.importFromUri(this, uri)
+                runOnUiThread {
+                    res.onFailure { toast(it.message ?: "Couldn't load that picture") }
+                    reloadSource()
+                }
+            }
+        }
+
+        val sourceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        sourceRow.addView(MaterialButton(this).apply {
+            text = "Use current"
+            setOnClickListener {
+                worker.execute {
+                    val res = WallpaperBlurStudio.importCurrentWallpaper(this@MainActivity)
+                    runOnUiThread {
+                        res.onSuccess { toast("Loaded your current wallpaper"); reloadSource() }
+                        res.onFailure {
+                            toast("${it.message} Pick the same photo from your gallery.")
+                            blurWallpaperPicker.launch(arrayOf("image/*"))
+                        }
+                    }
+                }
+            }
+        }, LinearLayout.LayoutParams(0, dpToPx(44), 1f).apply { marginEnd = dpToPx(8) })
+        sourceRow.addView(MaterialButton(this).apply {
+            text = "Pick photo"
+            setOnClickListener { blurWallpaperPicker.launch(arrayOf("image/*")) }
+        }, LinearLayout.LayoutParams(0, dpToPx(44), 1f))
+        card.addView(sourceRow)
+
+        fun addSlider(label: String, max: Float, unit: String, get: () -> Int, set: (Int) -> Unit) {
+            val tv = TextView(this).apply { textSize = 13f; setPadding(0, dpToPx(10), 0, 0) }
+            fun setLabel(v: Int) { tv.text = "$label · $v$unit" }
+            setLabel(get())
+            val slider = Slider(this).apply {
+                valueFrom = 0f; valueTo = max; stepSize = 1f
+                value = get().toFloat().coerceIn(0f, max)
+                addOnChangeListener { _, v, fromUser ->
+                    setLabel(v.toInt())
+                    if (fromUser) { set(v.toInt()); updateSummary(); refreshPreview() }
+                }
+            }
+            card.addView(tv)
+            card.addView(slider)
+        }
+        addSlider("Blur", 100f, "", { blur }) { blur = it }
+        addSlider("Dim", 70f, "%", { dim }) { dim = it }
+
+        card.addView(TextView(this).apply {
+            text = "Apply to"
+            textSize = 13f
+            setPadding(0, dpToPx(10), 0, dpToPx(6))
+        })
+        val targetSegs = mutableListOf<Pair<WallpaperTarget, TextView>>()
+        fun styleTargets() {
+            val pal = ThemeEngine.resolvePalette(this)
+            targetSegs.forEach { (t, v) ->
+                val sel = t == target
+                ThemeEngine.applyPillSurface(v, if (sel) pal.primary else pal.surfaceElevated,
+                    if (sel) pal.primary else pal.strokeColor, cornerDp = 14f, rippleTint = pal.primary)
+                v.setTextColor(if (sel) pal.onPrimary else pal.textPrimary)
+            }
+        }
+        val targetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        WallpaperTarget.entries.forEachIndexed { i, t ->
+            val seg = TextView(this).apply {
+                text = t.label
+                textSize = 12.5f
+                setTypeface(null, Typeface.BOLD)
+                gravity = android.view.Gravity.CENTER
+                tag = "keep_text_color"
+                setPadding(dpToPx(4), dpToPx(10), dpToPx(4), dpToPx(10))
+                setOnClickListener { target = t; styleTargets(); updateSummary() }
+            }
+            targetSegs += t to seg
+            targetRow.addView(seg, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                if (i < WallpaperTarget.entries.size - 1) marginEnd = dpToPx(6)
+            })
+        }
+        card.addView(targetRow)
+        card.post { styleTargets() }
+
+        fun applyWallpaper(b: Int, d: Int, msg: String) {
+            if (!WallpaperBlurStudio.hasSource(this)) {
+                toast("Load a wallpaper first: Use current or Pick photo.")
+                return
+            }
+            toast("Applying…")
+            val t = target
+            worker.execute {
+                val res = WallpaperBlurStudio.apply(this, b, d, t)
+                runOnUiThread {
+                    res.onSuccess { toast(msg) }
+                    res.onFailure { toast(it.message ?: "Couldn't set the wallpaper") }
+                    updateSummary()
+                }
+            }
+        }
+        card.addView(MaterialButton(this).apply {
+            text = "Apply wallpaper"
+            setOnClickListener { applyWallpaper(blur, dim, "Blurred wallpaper applied") }
+        }, LinearLayout.LayoutParams(-1, dpToPx(46)).apply { topMargin = dpToPx(12) })
+        card.addView(MaterialButton(this).apply {
+            text = "Restore original"
+            setOnClickListener { applyWallpaper(0, 0, "Original wallpaper restored") }
+        }, LinearLayout.LayoutParams(-1, dpToPx(44)).apply { topMargin = dpToPx(6) })
+        card.addView(TextView(this).apply {
+            text = "Setting a picture replaces a live wallpaper, including the dock's behind-icons mode."
+            textSize = 11.5f
+            alpha = 0.75f
+            setPadding(0, dpToPx(8), 0, 0)
+        })
+
+        updateSummary()
+        reloadSource()
+        pageDock.addView(card)
     }
 
     /** Iconify-style header: large plain title on the page background, round tonal action buttons. */

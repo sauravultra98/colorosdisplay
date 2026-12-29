@@ -359,7 +359,7 @@ object WallpaperBlurRenderer {
     /**
      * Fast in-place StackBlur (Mario Klingemann algorithm) for silky frosted glass without GPU/hidden-API issues.
      */
-    private fun stackBlurInPlace(bitmap: Bitmap, radius: Int) {
+    internal fun stackBlurInPlace(bitmap: Bitmap, radius: Int) {
         if (radius < 1) return
         val w = bitmap.width
         val h = bitmap.height
