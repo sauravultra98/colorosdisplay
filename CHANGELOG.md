@@ -1,3 +1,8 @@
+## v2.2.1 (2026-12-29)
+- **Auto-apply turns on "Wallpaper scrolling":** ColorOS doesn't tell apps whether its switches are on, so the app now reads the switch colour from the screen (blue = on) and taps until it's right.
+  - It visits both picker pages: *Enlarge wallpaper* off on the Lock screen page, *Wallpaper scrolling* on on the Home screen page. Then it taps Apply.
+- **Much faster:** checks every 0.11 s (was 0.18 s) with shorter waits between steps.
+
 ## v2.2.0 (2026-12-29)
 Auto-apply fixes, based on your screen recording:
 - **"Choose where to apply this wallpaper"** is now answered right away with **Lock screen and Home screen**. Before, the automation waited and did nothing on this dialog.

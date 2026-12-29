@@ -3,8 +3,10 @@ package com.sauravultra.displaytuner
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
+import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.Rect
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -12,34 +14,43 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 
 /**
- * Drives the ColorOS wallpaper picker for the user after "Apply":
- *  1. Effects → Scroll ON, "Enlarge wallpaper" OFF
- *  2. Apply
- *  3. "Home screen and lock screen" (if the picker asks)
- * Words are matched loosely and every screen's labels are written to App logs (tag WALLPAPER_AUTO),
- * so a ColorOS build with different words can be supported quickly.
+ * Drives the ColorOS 16 wallpaper picker after "Apply to home + lock (auto)":
+ *  1. "Choose where to apply this wallpaper" → Lock screen and Home screen
+ *  2. On each page (Lock screen / Home screen): Effects → "Enlarge wallpaper" OFF, "Wallpaper scrolling" ON
+ *     (Lock page has Enlarge, Home page has Scrolling, so it visits both pages)
+ *  3. Apply
  *
- * ColorOS hides some picker views from accessibility, so while running we ask for
- * "not important" views too, and taps fall back to a real touch at the node's position.
+ * ColorOS doesn't report the switches' on/off state, so the state is read from a screenshot
+ * (blue switch = on). Labels and actions go to App logs under WALLPAPER_AUTO.
  */
 class WallpaperAutoApplier(private val service: AccessibilityService) {
 
-    private enum class Step { EFFECTS, TOGGLES, HOME_PAGE, APPLY, TARGET, DONE }
+    private enum class Step { OPEN_FX, FX, CLOSE_FX, SWIPE, APPLY, TARGET, DONE }
 
     private val handler = Handler(Looper.getMainLooper())
     private var step = Step.DONE
     private var startedAt = 0L
     private var stepAt = 0L
-    private var effectsTapped = false
-    private var sheetScrolled = false
-    private var homePageTried = false
-    private var preChoiceDone = false
-    private var effectsTries = 0
-    private var homePagePhase = 0
-    private var applyTaps = 0
-    private var chooserTapped = false
+    private var lastTapAt = 0L
     private var lastLoggedSig = ""
     private var savedFlags: Int? = null
+
+    private var preChoiceDone = false
+    private var chooserTapped = false
+    private var fxTries = 0
+    private var swipes = 0
+    private var applyTaps = 0
+    private var closePhase = 0
+    private var scrollDone = false
+    private var enlargeDone = false
+    private var scrollTaps = 0
+    private var enlargeTaps = 0
+    private var pageForSwipe = ""
+
+    // screenshot used to read switch colours
+    private var shot: Bitmap? = null
+    private var shotAt = 0L
+    private var shotPending = false
 
     val isActive: Boolean get() = step != Step.DONE
 
@@ -47,27 +58,30 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
         override fun run() {
             if (step == Step.DONE) return
             runCatching { tick() }.onFailure { AppLogger.log(service, TAG, "error: ${it.message}") }
-            if (step != Step.DONE) handler.postDelayed(this, 180L)
+            if (step != Step.DONE) handler.postDelayed(this, POLL_MS)
         }
     }
 
     fun start() {
-        step = Step.EFFECTS
         startedAt = SystemClock.uptimeMillis()
-        stepAt = startedAt
-        effectsTapped = false
-        sheetScrolled = false
-        homePageTried = false
-        preChoiceDone = false
-        effectsTries = 0
-        homePagePhase = 0
-        applyTaps = 0
-        chooserTapped = false
+        go(Step.OPEN_FX)
+        lastTapAt = 0L
         lastLoggedSig = ""
+        preChoiceDone = false
+        chooserTapped = false
+        fxTries = 0
+        swipes = 0
+        applyTaps = 0
+        closePhase = 0
+        scrollDone = false
+        enlargeDone = false
+        scrollTaps = 0
+        enlargeTaps = 0
+        dropShot()
         includeHiddenViews(true)
         AppLogger.log(service, TAG, "Auto-apply started")
         handler.removeCallbacks(poll)
-        handler.postDelayed(poll, 900L) // let the picker open and load the picture
+        handler.postDelayed(poll, 350L)
     }
 
     fun stop(reason: String) {
@@ -75,6 +89,7 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
         step = Step.DONE
         handler.removeCallbacks(poll)
         includeHiddenViews(false)
+        dropShot()
         AppLogger.log(service, TAG, "Auto-apply finished: $reason")
         // Remove the short-lived picture once ColorOS has copied it (success: 10 s, otherwise 2 min).
         val delay = if (reason.startsWith("applied")) 10_000L else 120_000L
@@ -103,7 +118,7 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
         stepAt = SystemClock.uptimeMillis()
     }
 
-    // ---- node helpers ----
+    // ---------------- nodes ----------------
 
     private fun roots(): List<AccessibilityNodeInfo> {
         val own = service.packageName
@@ -131,13 +146,14 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
     private fun label(n: AccessibilityNodeInfo): String =
         (n.text ?: n.contentDescription)?.toString()?.trim()?.lowercase().orEmpty()
 
-    /** Visible node whose label equals one of [exact] or contains one of [contains]. */
     private fun find(nodes: List<AccessibilityNodeInfo>, exact: List<String>, contains: List<String> = emptyList()): AccessibilityNodeInfo? =
         nodes.firstOrNull { n ->
             n.isVisibleToUser && label(n).let { t ->
                 t.isNotEmpty() && (exact.any { t == it } || contains.any { t.contains(it) })
             }
         }
+
+    private fun bounds(n: AccessibilityNodeInfo) = Rect().also { n.getBoundsInScreen(it) }
 
     private fun clickableAncestor(n: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         var cur: AccessibilityNodeInfo? = n
@@ -149,55 +165,40 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
         return null
     }
 
-    /** Accessibility click, or a real finger tap at the node's centre when the view ignores it. */
-    private fun tap(n: AccessibilityNodeInfo, what: String, touch: Boolean = false) {
-        val target = clickableAncestor(n)
-        if (touch) {
-            // Real finger tap: on the small button around the label if there is one, else on the label.
-            val tb = target?.let { t -> Rect().also { t.getBoundsInScreen(it) } }
-            val sw = service.resources.displayMetrics.widthPixels
-            val b = if (tb != null && !tb.isEmpty && tb.width() < sw / 2) tb else Rect().also { n.getBoundsInScreen(it) }
-            if (!b.isEmpty) {
-                gesture(b.exactCenterX(), b.exactCenterY(), b.exactCenterX(), b.exactCenterY(), 60L)
-                AppLogger.log(service, TAG, "Touched $what at ${b.centerX()},${b.centerY()}")
-                return
-            }
-        }
-        val ok = target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-        if (ok) {
-            AppLogger.log(service, TAG, "Clicked $what")
-            return
-        }
-        val b = Rect().also { n.getBoundsInScreen(it) }
-        if (b.isEmpty) {
-            AppLogger.log(service, TAG, "Couldn't tap $what (no bounds)")
-            return
-        }
-        val path = Path().apply { moveTo(b.exactCenterX(), b.exactCenterY()) }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 50L))
-            .build()
-        service.dispatchGesture(gesture, null, null)
-        AppLogger.log(service, TAG, "Touched $what at ${b.centerX()},${b.centerY()}")
-    }
-
     private fun gesture(x1: Float, y1: Float, x2: Float, y2: Float, ms: Long) {
         val path = Path().apply { moveTo(x1, y1); if (x1 != x2 || y1 != y2) lineTo(x2, y2) }
         service.dispatchGesture(
             GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0L, ms)).build(),
             null, null
         )
+        lastTapAt = SystemClock.uptimeMillis()
     }
 
-    /** The switch that belongs to a label: the checkable node in its row closest vertically to the label. */
-    private fun toggleFor(labelNode: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+    private fun touch(x: Float, y: Float, what: String) {
+        gesture(x, y, x, y, 50L)
+        AppLogger.log(service, TAG, "Touched $what at ${x.toInt()},${y.toInt()}")
+    }
+
+    /** Accessibility click, or a real finger tap when the view ignores it. */
+    private fun click(n: AccessibilityNodeInfo, what: String) {
+        lastTapAt = SystemClock.uptimeMillis()
+        if (clickableAncestor(n)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) {
+            AppLogger.log(service, TAG, "Clicked $what")
+            return
+        }
+        val b = bounds(n)
+        if (!b.isEmpty) touch(b.exactCenterX(), b.exactCenterY(), what)
+    }
+
+    /** The switch in the same row as a label (closest vertically), if ColorOS exposes it. */
+    private fun switchFor(labelNode: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         if (labelNode.isCheckable) return labelNode
-        val lb = Rect().also { labelNode.getBoundsInScreen(it) }
+        val lb = bounds(labelNode)
         var row: AccessibilityNodeInfo? = labelNode.parent
         repeat(4) {
             val r = row ?: return null
             val best = allNodes(r, 80).filter { it.isCheckable && it.isVisibleToUser }
-                .map { n -> n to Rect().also { n.getBoundsInScreen(it) } }
+                .map { n -> n to bounds(n) }
                 .filter { (_, b) -> kotlin.math.abs(b.centerY() - lb.centerY()) < maxOf(lb.height(), 48) * 2 }
                 .minByOrNull { (_, b) -> kotlin.math.abs(b.centerY() - lb.centerY()) }
             if (best != null) return best.first
@@ -206,21 +207,90 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
         return null
     }
 
-    private fun logScreen(rs: List<AccessibilityNodeInfo>, nodes: List<AccessibilityNodeInfo>) {
-        val texts = nodes.filter { it.isVisibleToUser }.map { n ->
-            val t = label(n)
-            if (t.isEmpty()) "" else if (n.isCheckable) "$t{${if (n.isChecked) "on" else "off"}}" else t
-        }.filter { it.isNotEmpty() }.distinct().take(50)
-        val pkgs = rs.mapNotNull { it.packageName?.toString() }.distinct()
-        val sig = "$step|$pkgs|" + texts.joinToString("|")
-        if (sig != lastLoggedSig) {
-            lastLoggedSig = sig
-            val checkables = nodes.count { it.isCheckable }
-            AppLogger.log(service, TAG, "step=$step pkgs=$pkgs nodes=${nodes.size} switches=$checkables texts=[${texts.joinToString(", ")}]")
-        }
+    /** Where the switch for [labelNode] sits on screen: its own bounds, or the right end of the row. */
+    private fun switchRect(labelNode: AccessibilityNodeInfo): Rect {
+        val sw = switchFor(labelNode)?.let { bounds(it) }
+        val w = screenW()
+        if (sw != null && !sw.isEmpty && sw.width() < w / 3) return sw
+        val lb = bounds(labelNode)
+        val half = (w * 0.035f).toInt()
+        return Rect((w * 0.80f).toInt(), lb.centerY() - half, (w * 0.95f).toInt(), lb.centerY() + half)
     }
 
-    // ---- word lists (English ColorOS; extend from App logs if a build differs) ----
+    // ---------------- screenshot colour check ----------------
+
+    private fun screenW(): Int = shot?.width ?: service.resources.displayMetrics.widthPixels
+    private fun screenH(): Int = shot?.height ?: service.resources.displayMetrics.heightPixels
+
+    private fun dropShot() {
+        shot?.recycle()
+        shot = null
+        shotAt = 0L
+    }
+
+    /** Asks for a fresh screenshot; returns true when one newer than [after] is ready. */
+    private fun freshShot(after: Long): Boolean {
+        if (shot != null && shotAt >= after) return true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || shotPending) return false
+        shotPending = true
+        val requestedAt = SystemClock.uptimeMillis()
+        runCatching {
+            service.takeScreenshot(
+                android.view.Display.DEFAULT_DISPLAY,
+                service.mainExecutor,
+                object : AccessibilityService.TakeScreenshotCallback {
+                    override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                        val sw = runCatching {
+                            Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
+                                ?.copy(Bitmap.Config.ARGB_8888, false)
+                        }.getOrNull()
+                        runCatching { result.hardwareBuffer.close() }
+                        shotPending = false
+                        if (sw != null) {
+                            shot?.recycle()
+                            shot = sw
+                            shotAt = requestedAt
+                        }
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        shotPending = false
+                        AppLogger.log(service, TAG, "Screenshot failed ($errorCode)")
+                    }
+                }
+            )
+        }.onFailure { shotPending = false }
+        return false
+    }
+
+    /** true = switch is blue (on), false = grey (off), null = can't tell. */
+    private fun switchOn(r: Rect): Boolean? {
+        val bmp = shot ?: return null
+        val x0 = r.left.coerceIn(0, bmp.width - 1)
+        val x1 = r.right.coerceIn(0, bmp.width - 1)
+        val y0 = r.top.coerceIn(0, bmp.height - 1)
+        val y1 = r.bottom.coerceIn(0, bmp.height - 1)
+        if (x1 <= x0 || y1 <= y0) return null
+        var total = 0
+        var blue = 0
+        var y = y0
+        while (y <= y1) {
+            var x = x0
+            while (x <= x1) {
+                val c = bmp.getPixel(x, y)
+                val rr = (c shr 16) and 0xFF
+                val gg = (c shr 8) and 0xFF
+                val bb = c and 0xFF
+                if (bb > 150 && bb - rr > 60 && bb - gg > 15) blue++
+                total++
+                x += 3
+            }
+            y += 3
+        }
+        return total > 0 && blue * 100 / total >= 10
+    }
+
+    // ---------------- word lists (English ColorOS 16) ----------------
     private val effectsExact = listOf("effects", "effect", "wallpaper effects")
     private val scrollContains = listOf("scroll")
     private val enlargeContains = listOf("enlarge", "zoom", "perspective")
@@ -233,160 +303,191 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
 
     private fun findBoth(nodes: List<AccessibilityNodeInfo>) = find(nodes, bothExact, bothContains)
 
+    private fun pageTitle(nodes: List<AccessibilityNodeInfo>): String {
+        val top = screenH() * 0.12f
+        return nodes.firstOrNull { n ->
+            val t = label(n)
+            (t == "lock screen" || t == "home screen") && bounds(n).centerY() < top
+        }?.let { label(it) }.orEmpty()
+    }
+
+    private fun logScreen(rs: List<AccessibilityNodeInfo>, nodes: List<AccessibilityNodeInfo>) {
+        val texts = nodes.filter { it.isVisibleToUser }.map { label(it) }.filter { it.isNotEmpty() }.distinct().take(40)
+        val pkgs = rs.mapNotNull { it.packageName?.toString() }.distinct()
+        val sig = "$step|$pkgs|" + texts.joinToString("|")
+        if (sig != lastLoggedSig) {
+            lastLoggedSig = sig
+            AppLogger.log(service, TAG, "step=$step pkgs=$pkgs texts=[${texts.joinToString(", ")}]")
+        }
+    }
+
+    // ---------------- main loop ----------------
+
     private fun tick() {
         val now = SystemClock.uptimeMillis()
-        if (now - startedAt > 30_000L) { stop("timeout"); return }
+        if (now - startedAt > 25_000L) { stop("timeout"); return }
         val rs = roots()
-        if (rs.isEmpty()) {
-            if (now - startedAt > 4000L && lastLoggedSig != "none") {
-                lastLoggedSig = "none"
-                AppLogger.log(service, TAG, "No readable picker window yet")
-            }
-            return
-        }
+        if (rs.isEmpty()) return
         val nodes = rs.flatMap { allNodes(it) }
         logScreen(rs, nodes)
 
         // An app chooser came up instead of the picker: pick the ColorOS wallpaper app, never Photos.
         val pkgs = rs.mapNotNull { it.packageName?.toString() }
-        if (pkgs.any { it == "android" || it.contains("resolver") || it.contains("chooser") }) {
+        if (!chooserTapped && pkgs.any { it == "android" || it.contains("resolver") || it.contains("chooser") }) {
             val entry = nodes.firstOrNull { n ->
                 val t = label(n)
                 n.isVisibleToUser && t.contains("wallpaper") &&
                     listOf("photos", "whatsapp", "contact", "gallery").none { t.contains(it) }
             }
-            if (entry != null && !chooserTapped) {
+            if (entry != null) {
                 chooserTapped = true
-                tap(entry, "chooser entry '${label(entry)}'")
+                click(entry, "chooser entry '${label(entry)}'")
                 startedAt = now; stepAt = now
                 return
             }
         }
 
-        // ColorOS first asks "Choose where to apply this wallpaper": pick Lock screen and Home screen.
-        if (!preChoiceDone && (step == Step.EFFECTS || step == Step.TOGGLES)) {
+        // "Choose where to apply this wallpaper" (shown before the picker): Lock screen and Home screen.
+        if (!preChoiceDone && step != Step.TARGET) {
             findBoth(nodes)?.let { both ->
                 preChoiceDone = true
-                tap(both, "'${label(both)}' (where to apply)")
-                go(Step.EFFECTS)
-                effectsTapped = false
+                click(both, "'${label(both)}' (where to apply)")
+                go(Step.OPEN_FX)
                 return
             }
         }
 
+        val sinceTap = now - lastTapAt
+        val scrollLbl = find(nodes, emptyList(), scrollContains)
+        val enlargeLbl = find(nodes, emptyList(), enlargeContains)
+        val sheetOpen = scrollLbl != null || enlargeLbl != null
+
         when (step) {
-            Step.EFFECTS -> {
-                // Effects sheet already open (Enlarge / Scroll visible)? Go straight to the toggles.
-                if (find(nodes, emptyList(), scrollContains + enlargeContains) != null) { go(Step.TOGGLES); return }
+            Step.OPEN_FX -> {
+                if (sheetOpen) { go(Step.FX); return }
+                if (sinceTap < 550L) return
                 val fx = find(nodes, effectsExact)
-                if (fx != null && !effectsTapped && now - stepAt > 700L) {
-                    tap(fx, "Effects", touch = true)
-                    effectsTapped = true
-                    effectsTries++
-                    go(Step.TOGGLES)
-                } else if (now - stepAt > 3500L && find(nodes, applyExact) != null) {
-                    AppLogger.log(service, TAG, "No Effects button found; applying directly")
-                    go(Step.APPLY)
+                if (fx != null && fxTries < 4) {
+                    fxTries++
+                    val target = clickableAncestor(fx)?.let { bounds(it) }?.takeIf { !it.isEmpty && it.width() < screenW() / 2 }
+                        ?: bounds(fx)
+                    touch(target.exactCenterX(), target.exactCenterY(), "Effects")
+                } else if (fx == null && now - stepAt > 2500L && find(nodes, applyExact) != null) {
+                    AppLogger.log(service, TAG, "No Effects button on this page")
+                    nextAfterPage(nodes)
+                } else if (fxTries >= 4) {
+                    AppLogger.log(service, TAG, "Effects sheet didn't open")
+                    nextAfterPage(nodes)
                 }
             }
-            Step.TOGGLES -> {
-                if (now - stepAt < 450L) return // let the sheet slide up
-                var acted = false
-                val scrollLbl = find(nodes, emptyList(), scrollContains)
-                scrollLbl?.let { lbl ->
-                    val sw = toggleFor(lbl)
-                    if (sw != null && !sw.isChecked) { tap(sw, "Scroll switch (turn on)"); acted = true }
+            Step.FX -> {
+                if (!sheetOpen) { if (now - stepAt > 1500L) go(Step.OPEN_FX); return }
+                if (now - stepAt < 260L || sinceTap < 380L) return // sheet sliding / switch animating
+                // Need a screenshot taken after the last change to read switch colours.
+                val after = maxOf(stepAt + 260L, lastTapAt + 380L)
+                val haveShot = freshShot(after)
+                if (!haveShot && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return
+
+                if (scrollLbl != null && !scrollDone) {
+                    val on = if (haveShot) switchOn(switchRect(scrollLbl)) else switchFor(scrollLbl)?.isChecked
+                    when {
+                        on == true -> { scrollDone = true; AppLogger.log(service, TAG, "Wallpaper scrolling is ON") }
+                        scrollTaps >= 2 -> { scrollDone = true; AppLogger.log(service, TAG, "Scrolling: gave up after 2 taps") }
+                        else -> {
+                            scrollTaps++
+                            val r = switchRect(scrollLbl)
+                            touch(r.exactCenterX(), r.exactCenterY(), "Scrolling switch (turn on)")
+                        }
+                    }
+                    return
                 }
-                find(nodes, emptyList(), enlargeContains)?.let { lbl ->
-                    val sw = toggleFor(lbl)
-                    if (sw != null && sw.isChecked) { tap(sw, "Enlarge switch (turn off)"); acted = true }
+                if (enlargeLbl != null && !enlargeDone) {
+                    val on = if (haveShot) switchOn(switchRect(enlargeLbl)) else switchFor(enlargeLbl)?.isChecked
+                    when {
+                        on == false -> { enlargeDone = true; AppLogger.log(service, TAG, "Enlarge wallpaper is OFF") }
+                        on == null && !haveShot -> enlargeDone = true // unknown state: leave it alone
+                        enlargeTaps >= 2 -> { enlargeDone = true; AppLogger.log(service, TAG, "Enlarge: gave up after 2 taps") }
+                        else -> {
+                            enlargeTaps++
+                            val r = switchRect(enlargeLbl)
+                            touch(r.exactCenterX(), r.exactCenterY(), "Enlarge switch (turn off)")
+                        }
+                    }
+                    return
                 }
-                if (acted) { stepAt = now; return }
-                val sheetOpen = scrollLbl != null || find(nodes, emptyList(), enlargeContains) != null
+                nextAfterPage(nodes)
+            }
+            Step.CLOSE_FX -> {
                 if (!sheetOpen) {
-                    // The Effects tap didn't open the sheet yet: wait, then tap Effects again (max 3 times).
-                    if (now - stepAt > 1400L) {
-                        if (effectsTries < 3) { effectsTapped = false; go(Step.EFFECTS) }
-                        else { AppLogger.log(service, TAG, "Effects sheet never opened"); go(Step.APPLY) }
-                    }
+                    if (sinceTap > 250L) go(Step.SWIPE)
                     return
                 }
-                // Scroll switch may sit lower in the sheet: scroll it once.
-                if (scrollLbl == null && !sheetScrolled) {
-                    sheetScrolled = true
-                    // drag the sheet up (never touches the preview pages above it)
-                    val dm = service.resources.displayMetrics
-                    gesture(dm.widthPixels * 0.5f, dm.heightPixels * 0.93f, dm.widthPixels * 0.5f, dm.heightPixels * 0.60f, 300L)
-                    AppLogger.log(service, TAG, "Dragged the Effects sheet up looking for Scroll")
-                    stepAt = now
-                    return
-                }
-                if (now - stepAt > 900L) {
-                    if (scrollLbl == null && !homePageTried && ENABLE_HOME_PAGE_SWIPE) {
-                        // Lock-screen page has no Scroll switch: go to the Home screen page and open Effects there.
-                        AppLogger.log(service, TAG, "No Scroll switch here; switching to the Home screen page")
-                        homePageTried = true
-                        homePagePhase = 0
-                        go(Step.HOME_PAGE)
-                        return
-                    }
-                    if (scrollLbl == null) AppLogger.log(service, TAG, "No Scroll switch on the Home screen page either")
-                    go(Step.APPLY)
+                if (sinceTap < 380L) return
+                val w = screenW().toFloat()
+                val h = screenH().toFloat()
+                if (closePhase == 0) {
+                    touch(w * 0.5f, h * 0.06f, "title (close Effects)")
+                    closePhase = 1
+                } else {
+                    // drag the sheet down by its top edge
+                    val title = find(nodes, effectsExact)?.let { bounds(it) }
+                    val y = (title?.top ?: (h * 0.58f).toInt()).toFloat() - h * 0.02f
+                    gesture(w * 0.5f, y, w * 0.5f, h * 0.99f, 180L)
+                    AppLogger.log(service, TAG, "Dragged Effects sheet down")
+                    closePhase = 0
                 }
             }
-            Step.HOME_PAGE -> {
-                val dm = service.resources.displayMetrics
-                val w = dm.widthPixels.toFloat()
-                val h = dm.heightPixels.toFloat()
-                when (homePagePhase) {
-                    0 -> {
-                        // close the Effects sheet by tapping the title area above it
-                        gesture(w * 0.5f, h * 0.06f, w * 0.5f, h * 0.06f, 50L)
-                        homePagePhase = 1; stepAt = now
-                    }
-                    1 -> if (now - stepAt > 600L) {
-                        // swipe the previews from the Lock screen page to the Home screen page
-                        gesture(w * 0.85f, h * 0.35f, w * 0.12f, h * 0.35f, 260L)
-                        AppLogger.log(service, TAG, "Swiped to the next preview page")
-                        homePagePhase = 2; stepAt = now
-                    }
-                    else -> if (now - stepAt > 900L) {
-                        effectsTapped = false
-                        sheetScrolled = false
-                        go(Step.EFFECTS)
-                    }
-                }
+            Step.SWIPE -> {
+                if (sinceTap < 250L) return
+                val w = screenW().toFloat()
+                val h = screenH().toFloat()
+                swipes++
+                if (pageForSwipe == "home screen") gesture(w * 0.15f, h * 0.35f, w * 0.88f, h * 0.35f, 220L)
+                else gesture(w * 0.85f, h * 0.35f, w * 0.12f, h * 0.35f, 220L)
+                AppLogger.log(service, TAG, "Swiped from '$pageForSwipe' to the other page")
+                fxTries = 0
+                go(Step.OPEN_FX)
+                lastTapAt = SystemClock.uptimeMillis() + 150L // let the page settle
             }
             Step.APPLY -> {
-                // Choice dialog already up (some builds ask right away)?
                 if (findBoth(nodes) != null) { go(Step.TARGET); return }
+                if (sinceTap < 250L) return
                 val btn = find(nodes, applyExact)
-                if (btn != null && now - stepAt > 300L) {
-                    tap(btn, "'${label(btn)}'")
+                if (btn != null) {
+                    click(btn, "'${label(btn)}'")
                     applyTaps++
                     go(Step.TARGET)
-                } else if (now - stepAt > 5000L) stop("no Apply button")
+                } else if (now - stepAt > 4000L) stop("no Apply button")
             }
             Step.TARGET -> {
                 val both = findBoth(nodes)
                 if (both != null) {
-                    tap(both, "'${label(both)}'")
-                    stop("applied to home + lock")
-                } else if (find(nodes, applyExact) == null && now - stepAt > 1500L) {
-                    // Picker closed without asking: ColorOS applied straight away.
-                    stop("applied (picker closed, no choice asked)")
-                } else if (now - stepAt > 2200L && applyTaps < 3) {
-                    // Apply still on screen: the first tap only closed a sheet. Tap it again.
+                    if (sinceTap > 200L) { click(both, "'${label(both)}'"); stop("applied to home + lock") }
+                } else if (find(nodes, applyExact) == null && now - stepAt > 700L) {
+                    stop("applied")
+                } else if (now - stepAt > 1500L && applyTaps < 3) {
                     go(Step.APPLY)
-                } else if (now - stepAt > 6000L) stop("no home+lock choice shown")
+                } else if (now - stepAt > 5000L) stop("no home+lock choice shown")
             }
             Step.DONE -> Unit
         }
     }
 
+    /** After a page's Effects are handled: visit the other page if something is missing, else Apply. */
+    private fun nextAfterPage(nodes: List<AccessibilityNodeInfo>) {
+        val missing = !scrollDone || !enlargeDone
+        if (missing && swipes < 1) {
+            pageForSwipe = pageTitle(nodes)
+            closePhase = 0
+            go(Step.CLOSE_FX)
+        } else {
+            dropShot()
+            go(Step.APPLY)
+        }
+    }
+
     private companion object {
         const val TAG = "WALLPAPER_AUTO"
-        /** The Home screen page has no Effects button on ColorOS 16, so don't swipe there. */
-        const val ENABLE_HOME_PAGE_SWIPE = false
+        const val POLL_MS = 110L
     }
 }
