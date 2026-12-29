@@ -180,7 +180,7 @@ class EdgeKillController(
         if (SystemClock.uptimeMillis() - cachedHomeShotAt < HOME_SHOT_MIN_INTERVAL_MS) return
         if (rootPkg !in LauncherDockPrefs.getCandidateLauncherPackages(service)) return
         homeShotScheduled = true
-        handler.postDelayed(captureHomeShotRunnable, 900L)
+        handler.postDelayed(captureHomeShotRunnable, 2500L) // well after any launcher animation
     }
 
     fun syncConfig(screenWidth: Int, screenHeight: Int) {
@@ -1117,10 +1117,10 @@ class EdgeKillController(
         /** Time for the launcher's go-home animation to finish before the screenshot. */
         private const val HOME_SETTLE_MS = 300L
         private const val POLL_MS = 24L
-        private const val HOME_ANIM_SETTLE_MS = 550L
-        private const val HOME_WAIT_MAX_MS = 1400L
+        private const val HOME_ANIM_SETTLE_MS = 900L
+        private const val HOME_WAIT_MAX_MS = 2000L
         private const val KILL_TIMEOUT_MS = 3000L
-        private const val HOME_SHOT_MIN_INTERVAL_MS = 15_000L
+        private const val HOME_SHOT_MIN_INTERVAL_MS = 30_000L
         private const val HOME_SHOT_MAX_AGE_MS = 120_000L
         /** Keep the frozen home cover briefly after force stop while the launcher settles. */
         private const val MASK_REVEAL_DELAY_MS = 180L

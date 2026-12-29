@@ -1556,10 +1556,75 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
+     * Compact layout: every two "label + slider" pairs that follow each other share one row.
+     * A column hides itself when both its views are hidden (e.g. rim sliders with the rim off).
+     */
+    private fun compactSliderPairs(group: ViewGroup) {
+        for (i in 0 until group.childCount) {
+            (group.getChildAt(i) as? ViewGroup)?.let { if (it !is SliderPairRow) compactSliderPairs(it) }
+        }
+        if (group !is LinearLayout || group.orientation != LinearLayout.VERTICAL) return
+        fun isLabel(v: View) = v is TextView && v !is android.widget.Button &&
+            v !is android.widget.EditText && v !is android.widget.CompoundButton
+        var i = 0
+        while (i + 3 < group.childCount) {
+            val l1 = group.getChildAt(i); val s1 = group.getChildAt(i + 1)
+            val l2 = group.getChildAt(i + 2); val s2 = group.getChildAt(i + 3)
+            if (isLabel(l1) && s1 is Slider && isLabel(l2) && s2 is Slider) {
+                listOf(l1, s1, l2, s2).forEach { group.removeView(it) }
+                val row = SliderPairRow(this).apply { orientation = LinearLayout.HORIZONTAL }
+                listOf(l1 to s1, l2 to s2).forEachIndexed { idx, (label, slider) ->
+                    val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                    (label as TextView).apply {
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        textSize = 12.5f
+                    }
+                    col.addView(label, LinearLayout.LayoutParams(-1, -2))
+                    col.addView(slider, LinearLayout.LayoutParams(-1, -2))
+                    row.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                        if (idx == 0) marginEnd = dpToPx(10)
+                    })
+                }
+                group.addView(row, i, LinearLayout.LayoutParams(-1, -2))
+                i += 1
+            } else {
+                i += 1
+            }
+        }
+    }
+
+    /** Row of two slider columns; hides a column whose label and slider are both hidden. */
+    private class SliderPairRow(context: android.content.Context) : LinearLayout(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            for (c in 0 until childCount) {
+                val col = getChildAt(c) as? ViewGroup ?: continue
+                val any = (0 until col.childCount).any { col.getChildAt(it).visibility != View.GONE }
+                val want = if (any) View.VISIBLE else View.GONE
+                if (col.visibility != want) col.visibility = want
+            }
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
+
+    /** The custom-font preview card wasn't useful: drop it, keep its ColorOS settings shortcut. */
+    private fun removeFontPreviewCard() {
+        val previewCard = tvFontPreviewName.parent as? ViewGroup ?: return
+        val openBtn = findViewById<View>(R.id.btnOpenColorOsDisplay)
+        val fontCard = findViewById<View>(R.id.btnApplyFontScale)?.parent?.parent as? ViewGroup
+        if (openBtn != null && fontCard != null && openBtn.parent === previewCard) {
+            previewCard.removeView(openBtn)
+            fontCard.addView(openBtn)
+        }
+        (previewCard.parent as? ViewGroup)?.removeView(previewCard)
+    }
+
+    /**
      * Build four real feature pages, pin the active Live Preview stage above the scroll view
      * so previews remain visible while adjusting sliders, and apply the UltraMx Theme Engine.
      */
     private fun setupFeaturePages() {
+        removeFontPreviewCard()
         themedCards.clear()
         themedInnerBoxes.clear()
         quickActionDropdowns.clear()
@@ -1628,6 +1693,7 @@ class MainActivity : AppCompatActivity() {
         setupFeatureOptionSelectors()
         applyShizukuTabVisibility()
         applyIconifyLayoutPolish()
+        listOf(pageStatusBar, pageDock, pageDisplay, pageGestures, pageAbout).forEach { compactSliderPairs(it) }
         normalizeButtonSizes(findViewById(R.id.rootContainer))
 
         bottomNavigation.selectedItemId = R.id.nav_status_bar
@@ -1814,7 +1880,7 @@ class MainActivity : AppCompatActivity() {
         addTuneSlider("Contrast", 50f, 150f, 1f, "%", { it.contrast }) { t, v -> t.copy(contrast = v) }
         addTuneSlider("Brightness", -30f, 30f, 1f, "", { it.brightness }) { t, v -> t.copy(brightness = v) }
         addTuneSlider("Warmth", -100f, 100f, 1f, "", { it.temperature }) { t, v -> t.copy(temperature = v) }
-        addTuneSlider("Tint (green ↔ pink)", -50f, 50f, 1f, "", { it.tint }) { t, v -> t.copy(tint = v) }
+        addTuneSlider("Tint", -50f, 50f, 1f, "", { it.tint }) { t, v -> t.copy(tint = v) }
         addTuneSlider("Hue shift", -180f, 180f, 1f, "°", { it.hue }) { t, v -> t.copy(hue = v) }
 
         card.addView(TextView(this).apply {
@@ -1982,6 +2048,16 @@ class MainActivity : AppCompatActivity() {
             })
             addView(chevron, LinearLayout.LayoutParams((30 * d).toInt(), (30 * d).toInt()))
         }
+        header.foreground = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(
+                androidx.core.graphics.ColorUtils.setAlphaComponent(palette.primary, 40)
+            ),
+            null,
+            android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = 18f * d
+            }
+        )
         card.addView(header)
 
         val body = LinearLayout(this).apply {
@@ -3024,6 +3100,30 @@ class MainActivity : AppCompatActivity() {
             featureNavigationDropdown?.setSelectedIndex(selectedFeaturePage)
         }
         scrollView.smoothScrollTo(0, 0)
+        animatePageIn(listOf(pageStatusBar, pageDock, pageDisplay, pageGestures, pageAbout)[selectedFeaturePage])
+    }
+
+    private var lastAnimatedPage: View? = null
+
+    /** Cards glide up and fade in one after another when a tab opens. */
+    private fun animatePageIn(page: ViewGroup) {
+        if (lastAnimatedPage === page) return
+        lastAnimatedPage = page
+        val shift = dpToPx(18).toFloat()
+        var delay = 0L
+        for (i in 0 until page.childCount) {
+            val child = page.getChildAt(i)
+            if (child.visibility != View.VISIBLE) continue
+            child.animate().cancel()
+            child.alpha = 0f
+            child.translationY = shift
+            child.animate()
+                .alpha(1f).translationY(0f)
+                .setStartDelay(delay).setDuration(260L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
+                .start()
+            delay = (delay + 35L).coerceAtMost(210L)
+        }
     }
 
     private fun applyShizukuTabVisibility() {
@@ -3526,7 +3626,7 @@ class MainActivity : AppCompatActivity() {
             val snappedRimOpacity = ((cfg.borderOpacityPercent / 5f).roundToInt() * 5).coerceIn(0, 100)
             sliderDockBorderOpacity.value = snappedRimOpacity.toFloat()
             tvDockBorderOpacity.text = "Rim opacity · $snappedRimOpacity%"
-            val snappedRimWidth = ((cfg.borderWidthDp * 2f).roundToInt() / 2f).coerceIn(0.5f, 6f)
+            val snappedRimWidth = ((cfg.borderWidthDp * 10f).roundToInt() / 10f).coerceIn(0.1f, 6f)
             sliderDockBorderWidth.value = snappedRimWidth
             tvDockBorderWidth.text = "Rim width · ${"%.1f".format(snappedRimWidth)} dp"
             (if (cfg.glassBorder) View.VISIBLE else View.GONE).let { sliderDockBorderOpacity.visibility = it; tvDockBorderOpacity.visibility = it }
@@ -3600,7 +3700,7 @@ class MainActivity : AppCompatActivity() {
             val sbRimOpacity = ((cfg.borderOpacityPercent / 5f).roundToInt() * 5).coerceIn(0, 100)
             sliderStatusBarRimOpacity.value = sbRimOpacity.toFloat()
             tvStatusBarRimOpacity.text = "Rim opacity · $sbRimOpacity%"
-            val sbRimWidth = ((cfg.borderWidthDp * 2f).roundToInt() / 2f).coerceIn(0.5f, 6f)
+            val sbRimWidth = ((cfg.borderWidthDp * 10f).roundToInt() / 10f).coerceIn(0.1f, 6f)
             sliderStatusBarRimWidth.value = sbRimWidth
             tvStatusBarRimWidth.text = "Rim width · ${"%.1f".format(sbRimWidth)} dp"
             (if (cfg.borderRim) View.VISIBLE else View.GONE).let { sliderStatusBarRimOpacity.visibility = it; tvStatusBarRimOpacity.visibility = it }

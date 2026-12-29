@@ -1,3 +1,15 @@
+## v2.1.0 (2026-12-29)
+- **New Glass app icon:** a frosted white glass tile with a glossy rose glass bubble and display symbol, on the same soft mint, blue and pink background as the app.
+- **Compact layout:** two sliders now share one row (for example Opacity | Blur, Height | Bottom offset), so cards are about half as tall. A hidden slider gives its space to its neighbour.
+- **Smoother UI:** cards glide up and fade in when you switch tabs, and tapping a card row shows a soft ripple.
+- **Rim width goes down to 0.1 dp** (was 0.5) for both the status bar and the dock, in steps of 0.1. Rims thinner than a pixel are drawn fainter, so 0.1 really looks finer.
+- **Removed** the "Custom font preview" card. Its *Open ColorOS Display & Font Settings* button moved into the Font size card.
+- **Less launcher lag after a force close:**
+  - Busy screen-change events are now batched, so the app no longer reads the launcher's screen many times a second while it animates.
+  - The dock re-check runs less often.
+  - The Shizuku force-stop waits longer for the home animation to finish.
+  - The home-screen snapshot is taken well after any animation.
+
 ## v2.0.9 (2026-12-27)
 - **Fixed the frozen, blurred home screen after a force close:** The app was being stopped while ColorOS was still animating it back into its icon. That left the launcher stuck on a blurred half-animation for a couple of seconds. Now the swipe goes home normally, waits for the launcher animation to finish (about half a second), and then stops the app in the background.
 

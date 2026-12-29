@@ -107,7 +107,7 @@ object LauncherDockPrefs {
             cornerRadiusDp = sp.getInt(KEY_CORNER_RADIUS, 28).coerceIn(0, 100),
             glassBorder = sp.getBoolean(KEY_GLASS_BORDER, true),
             borderOpacityPercent = sp.getInt(KEY_BORDER_OPACITY, 55).coerceIn(0, 100),
-            borderWidthDp = sp.getFloat(KEY_BORDER_WIDTH, 1f).coerceIn(0.5f, 6f),
+            borderWidthDp = sp.getFloat(KEY_BORDER_WIDTH, 1f).coerceIn(0.1f, 6f),
             homeScreenOnly = homeScreenOnly,
             iconsForeground = iconsForeground,
             hideInAppDrawer = sp.getBoolean(KEY_HIDE_APP_DRAWER, true),
@@ -134,7 +134,7 @@ object LauncherDockPrefs {
             .putInt(KEY_CORNER_RADIUS, config.cornerRadiusDp.coerceIn(0, 100))
             .putBoolean(KEY_GLASS_BORDER, config.glassBorder)
             .putInt(KEY_BORDER_OPACITY, config.borderOpacityPercent.coerceIn(0, 100))
-            .putFloat(KEY_BORDER_WIDTH, config.borderWidthDp.coerceIn(0.5f, 6f))
+            .putFloat(KEY_BORDER_WIDTH, config.borderWidthDp.coerceIn(0.1f, 6f))
             .putBoolean(KEY_HOME_ONLY, config.homeScreenOnly)
             .putBoolean(KEY_ICONS_FOREGROUND, config.iconsForeground)
             .putBoolean(KEY_HIDE_APP_DRAWER, config.hideInAppDrawer)
@@ -228,13 +228,16 @@ object LauncherDockPrefs {
     /** Rim colour for [cfg]: style hue with the user's rim opacity. */
     fun resolveBorderColor(cfg: LauncherDockConfig): Int {
         val base = resolveBorderColor(cfg.style)
-        val alpha = (cfg.borderOpacityPercent.coerceIn(0, 100) * 255 / 100)
+        var alpha = (cfg.borderOpacityPercent.coerceIn(0, 100) * 255 / 100)
+        // Thinner than one pixel: still drawn 1 px wide, so fade it in proportion instead.
+        val exactPx = cfg.borderWidthDp.coerceIn(0.1f, 6f) * android.content.res.Resources.getSystem().displayMetrics.density
+        if (exactPx < 1f) alpha = (alpha * exactPx.coerceAtLeast(0.15f)).toInt()
         return Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base))
     }
 
     /** Rim stroke width in px for [cfg] (0 when the rim is off). */
     fun borderWidthPx(cfg: LauncherDockConfig, density: Float): Int =
-        if (!cfg.glassBorder) 0 else (cfg.borderWidthDp.coerceIn(0.5f, 6f) * density).toInt().coerceAtLeast(1)
+        if (!cfg.glassBorder) 0 else (cfg.borderWidthDp.coerceIn(0.1f, 6f) * density).toInt().coerceAtLeast(1)
 
     fun resolveBorderColor(style: DockGlassStyle): Int {
         return when (style) {

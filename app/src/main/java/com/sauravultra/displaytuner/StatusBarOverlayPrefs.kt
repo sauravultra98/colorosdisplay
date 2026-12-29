@@ -60,7 +60,7 @@ object StatusBarOverlayPrefs {
             bottomDivider = sp.getBoolean(KEY_BOTTOM_DIVIDER, true),
             borderRim = sp.getBoolean(KEY_BORDER_RIM, false),
             borderOpacityPercent = sp.getInt(KEY_BORDER_OPACITY, 55).coerceIn(0, 100),
-            borderWidthDp = sp.getFloat(KEY_BORDER_WIDTH, 1f).coerceIn(0.5f, 6f),
+            borderWidthDp = sp.getFloat(KEY_BORDER_WIDTH, 1f).coerceIn(0.1f, 6f),
             autoHideFullscreen = sp.getBoolean(KEY_AUTO_HIDE_FULLSCREEN, true),
             autoHideLandscape = sp.getBoolean(KEY_AUTO_HIDE_LANDSCAPE, true)
         )
@@ -78,7 +78,7 @@ object StatusBarOverlayPrefs {
             .putBoolean(KEY_BOTTOM_DIVIDER, config.bottomDivider)
             .putBoolean(KEY_BORDER_RIM, config.borderRim)
             .putInt(KEY_BORDER_OPACITY, config.borderOpacityPercent.coerceIn(0, 100))
-            .putFloat(KEY_BORDER_WIDTH, config.borderWidthDp.coerceIn(0.5f, 6f))
+            .putFloat(KEY_BORDER_WIDTH, config.borderWidthDp.coerceIn(0.1f, 6f))
             .putBoolean(KEY_AUTO_HIDE_FULLSCREEN, config.autoHideFullscreen)
             .putBoolean(KEY_AUTO_HIDE_LANDSCAPE, config.autoHideLandscape)
             .apply()
@@ -121,10 +121,14 @@ object StatusBarOverlayPrefs {
      */
     fun buildRimDrawable(cfg: StatusBarOverlayConfig, bottomRadiusPx: Float, density: Float): android.graphics.drawable.Drawable? {
         if (!cfg.borderRim) return null
-        val w = (cfg.borderWidthDp.coerceIn(0.5f, 6f) * density).toInt().coerceAtLeast(1)
+        val exact = cfg.borderWidthDp.coerceIn(0.1f, 6f) * density
+        val w = exact.toInt().coerceAtLeast(1)
+        // Thinner than one pixel: draw a 1 px line, faded in proportion, so 0.1 dp looks finer than 0.5 dp.
+        val c = resolveBorderColor(cfg)
+        val color = if (exact < 1f) Color.argb((Color.alpha(c) * exact.coerceAtLeast(0.15f)).toInt(), Color.red(c), Color.green(c), Color.blue(c)) else c
         val rim = android.graphics.drawable.GradientDrawable().apply {
             setColor(Color.TRANSPARENT)
-            setStroke(w, resolveBorderColor(cfg))
+            setStroke(w, color)
             cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, bottomRadiusPx, bottomRadiusPx, bottomRadiusPx, bottomRadiusPx)
         }
         return android.graphics.drawable.LayerDrawable(arrayOf(rim)).apply {

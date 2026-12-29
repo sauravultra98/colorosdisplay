@@ -1,60 +1,67 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Frosted white glass tile holding a glossy rose glass bubble with a display glyph. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <!-- Soft ambient drop glow beneath glass tile -->
-    <path android:pathData="M54,56m-32,0a32,32 0,1 1,64 0a32,32 0,1 1,-64 0">
+    <!-- soft shadow under the tile -->
+    <path android:pathData="M54,58m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0">
         <aapt:attr name="android:fillColor">
-            <gradient
-                android:centerX="54"
-                android:centerY="58"
-                android:endColor="#00000000"
-                android:gradientRadius="32"
-                android:startColor="#48041226"
-                android:type="radial" />
+            <gradient android:type="radial" android:centerX="54" android:centerY="60" android:gradientRadius="34"
+                android:startColor="#383A4A5A" android:centerColor="#383A4A5A" android:endColor="#003A4A5A" />
         </aapt:attr>
     </path>
-
-    <!-- Frosted translucent glass squircle tile -->
+    <!-- frosted glass tile -->
     <path
-        android:pathData="M34,26 L74,26 Q82,26 82,34 L82,74 Q82,82 74,82 L34,82 Q26,82 26,74 L26,34 Q26,26 34,26 Z"
-        android:strokeWidth="1.4">
+        android:pathData="M38,26 L70,26 Q82,26 82,38 L82,70 Q82,82 70,82 L38,82 Q26,82 26,70 L26,38 Q26,26 38,26 Z"
+        android:strokeWidth="1.2">
         <aapt:attr name="android:fillColor">
-            <gradient
-                android:endColor="#24FFFFFF"
-                android:endX="82"
-                android:endY="82"
-                android:startColor="#5CFFFFFF"
-                android:startX="26"
-                android:startY="26"
-                android:type="linear" />
+            <gradient android:type="linear" android:startX="26" android:startY="26" android:endX="82" android:endY="82"
+                android:startColor="#C7FFFFFF" android:endColor="#61FFFFFF" />
         </aapt:attr>
         <aapt:attr name="android:strokeColor">
-            <gradient
-                android:endColor="#38FFFFFF"
-                android:endX="82"
-                android:endY="82"
-                android:startColor="#E6FFFFFF"
-                android:startX="26"
-                android:startY="26"
-                android:type="linear" />
+            <gradient android:type="linear" android:startX="0" android:startY="26" android:endX="0" android:endY="82"
+                android:startColor="#FFFFFFFF" android:endColor="#59FFFFFF" />
         </aapt:attr>
     </path>
-
-    <!-- Modern Typography 'T' / Display Scale Bars -->
+    <!-- rose glow under the bubble -->
+    <path android:pathData="M54,55m-17.5,0a17.5,17.5 0,1 1,35 0a17.5,17.5 0,1 1,-35 0"
+        android:fillColor="#40E11D48" />
+    <!-- rose glass bubble -->
+    <path android:pathData="M54,54m-17,0a17,17 0,1 1,34 0a17,17 0,1 1,-34 0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="38" android:startY="38" android:endX="70" android:endY="70"
+                android:startColor="#FFFF7A93" android:endColor="#FFE11D48" />
+        </aapt:attr>
+    </path>
+    <!-- gloss -->
+    <path android:pathData="M43,45.5a11,7 0,1 1,22 0a11,7 0,1 1,-22 0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="38.5" android:endX="0" android:endY="52.5"
+                android:startColor="#99FFFFFF" android:endColor="#00FFFFFF" />
+        </aapt:attr>
+    </path>
+    <!-- white rim -->
+    <path android:pathData="M54,54m-16.4,0a16.4,16.4 0,1 1,32.8 0a16.4,16.4 0,1 1,-32.8 0"
+        android:strokeWidth="1.2">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="0" android:startY="37" android:endX="0" android:endY="71"
+                android:startColor="#F2FFFFFF" android:endColor="#40FFFFFF" />
+        </aapt:attr>
+    </path>
+    <!-- display glyph -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M37,38 L71,38 Q73,38 73,40.2 L73,42.8 Q73,45 71,45 L57.5,45 L57.5,67 Q57.5,69.5 55,69.5 L53,69.5 Q50.5,69.5 50.5,67 L50.5,45 L37,45 Q35,45 35,42.8 L35,40.2 Q35,38 37,38 Z" />
-
-    <!-- Fine-grained DPI/Weight slider track + glowing thumb at bottom -->
+        android:pathData="M46.5,47.5 L61.5,47.5 Q63.5,47.5 63.5,49.5 L63.5,57 Q63.5,59 61.5,59 L46.5,59 Q44.5,59 44.5,57 L44.5,49.5 Q44.5,47.5 46.5,47.5 Z"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineJoin="round" />
     <path
-        android:fillColor="#99FFFFFF"
-        android:pathData="M37,72.5 L71,72.5 A1.5,1.5 0,0 1,71 75.5 L37,75.5 A1.5,1.5 0,0 1,37 72.5 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M61,74m-3.6,0a3.6,3.6 0,1 1,7.2 0a3.6,3.6 0,1 1,-7.2 0" />
+        android:pathData="M54,59 L54,62.5 M49.5,62.5 L58.5,62.5"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path android:pathData="M50,52m-1.6,0a1.6,1.6 0,1 1,3.2 0a1.6,1.6 0,1 1,-3.2 0"
+        android:fillColor="#E6FFFFFF" />
 </vector>

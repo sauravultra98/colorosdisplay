@@ -68,6 +68,15 @@ class StatusBarOverlayService : AccessibilityService() {
     }
 
     private var dockLaunchHideUntilMs = 0L
+    private var noisyUpdatePending = false
+    private val noisyUpdateRunnable = Runnable {
+        noisyUpdatePending = false
+        edgeKillController?.onAccessibilityEvent(
+            runCatching { rootInActiveWindow }.getOrNull(),
+            runCatching { windows }.getOrNull()
+        )
+        updateDynamicVisibility()
+    }
     /** Only rely on "no dock icons" once we've actually seen this launcher expose its dock icons. */
     private var dockIconsSeen = false
     private val dockWatchdogRunnable = Runnable { updateDynamicVisibility() }
@@ -109,7 +118,6 @@ class StatusBarOverlayService : AccessibilityService() {
                 dockLaunchHideUntilMs = SystemClock.elapsedRealtime() + LAUNCH_HIDE_MS
                 dockRootContainer?.visibility = View.GONE
                 mainHandler.removeCallbacks(launchHideEndRunnable)
-        mainHandler.removeCallbacks(dockWatchdogRunnable)
                 mainHandler.postDelayed(launchHideEndRunnable, LAUNCH_HIDE_MS + 30L)
             }
             return
@@ -146,6 +154,19 @@ class StatusBarOverlayService : AccessibilityService() {
                     return
                 }
             }
+        }
+        val noisy = event?.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+            event?.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
+        val killing = edgeKillController?.isAutoKilling == true
+        if (noisy && !killing) {
+            // Content/scroll events arrive dozens of times a second while the launcher animates.
+            // Every check reads the launcher's UI over IPC (served on its main thread), so batch
+            // them: at most one check per NOISY_EVENT_BATCH_MS. This keeps the launcher smooth.
+            if (!noisyUpdatePending) {
+                noisyUpdatePending = true
+                mainHandler.postDelayed(noisyUpdateRunnable, NOISY_EVENT_BATCH_MS)
+            }
+            return
         }
         edgeKillController?.onAccessibilityEvent(
             runCatching { rootInActiveWindow }.getOrNull(),
@@ -191,6 +212,9 @@ class StatusBarOverlayService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(launchHideEndRunnable)
+        mainHandler.removeCallbacks(dockWatchdogRunnable)
+        mainHandler.removeCallbacks(noisyUpdateRunnable)
         mainHandler.removeCallbacks(endPreviewRunnable)
         mainHandler.removeCallbacks(launchHideEndRunnable)
         cancelTransientDockHide()
@@ -1100,7 +1124,8 @@ class StatusBarOverlayService : AccessibilityService() {
         private const val PKG_SYSTEMUI = "com.android.systemui"
         private const val TRANSIENT_DOCK_HIDE_DELAY_MS = 180L
         private const val LAUNCH_HIDE_MS = 650L
-        private const val DOCK_WATCHDOG_MS = 400L
+        private const val DOCK_WATCHDOG_MS = 900L
+        private const val NOISY_EVENT_BATCH_MS = 220L
 
         @Volatile
         private var instance: StatusBarOverlayService? = null

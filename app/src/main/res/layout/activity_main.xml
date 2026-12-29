@@ -608,9 +608,9 @@
                             android:id="@+id/sliderDockBorderWidth"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:stepSize="0.5"
+                            android:stepSize="0.1"
                             android:value="1"
-                            android:valueFrom="0.5"
+                            android:valueFrom="0.1"
                             android:valueTo="6" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
@@ -849,9 +849,9 @@
                             android:id="@+id/sliderStatusBarRimWidth"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:stepSize="0.5"
+                            android:stepSize="0.1"
                             android:value="1"
-                            android:valueFrom="0.5"
+                            android:valueFrom="0.1"
                             android:valueTo="6" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
