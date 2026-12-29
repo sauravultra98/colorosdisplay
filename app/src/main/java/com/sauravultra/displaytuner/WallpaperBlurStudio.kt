@@ -125,13 +125,64 @@ object WallpaperBlurStudio {
         return out
     }
 
-    /** Renders at full screen size and sets it as the wallpaper for [target]. */
-    fun apply(context: Context, blur: Int, dim: Int, target: WallpaperTarget): Result<Unit> = runCatching {
-        val src = loadSource(context) ?: error("Pick a wallpaper first.")
+    /** Android 13+ lets apps read the applied wallpaper only with "All files access". */
+    fun hasAllFilesAccess(): Boolean =
+        android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R ||
+            android.os.Environment.isExternalStorageManager()
+
+    fun allFilesAccessIntent(context: Context): android.content.Intent =
+        android.content.Intent(
+            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+            Uri.parse("package:${context.packageName}")
+        )
+
+    /**
+     * Renders the blurred picture at full size and saves it to Pictures/ColorOS Tuner, so it can
+     * be set through the ColorOS wallpaper picker (which keeps lock-screen clock and widgets).
+     */
+    fun saveToGallery(context: Context, blur: Int, dim: Int): Result<Uri> = runCatching {
+        val src = loadSource(context) ?: error("Load a wallpaper first.")
         val result = render(src, blur, dim, src.width, src.height)
-        WallpaperManager.getInstance(context).setBitmap(result, null, true, target.flags)
-        result.recycle()
         src.recycle()
-        saveSettings(context, blur, dim, target)
+        val name = "blurred_wallpaper_${System.currentTimeMillis()}.jpg"
+        val uri: Uri = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/ColorOS Tuner")
+                put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val u = resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: error("Couldn't save to the gallery.")
+            resolver.openOutputStream(u)?.use { result.compress(Bitmap.CompressFormat.JPEG, 96, it) }
+            values.clear()
+            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(u, values, null, null)
+            u
+        } else {
+            val f = File(context.cacheDir, name)
+            f.outputStream().use { result.compress(Bitmap.CompressFormat.JPEG, 96, it) }
+            androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
+        }
+        result.recycle()
+        saveSettings(context, blur, dim, loadTarget(context))
+        uri
+    }
+
+    /** Opens the phone's own wallpaper setter (ColorOS picker) for [uri]. */
+    fun setWithSystemPicker(context: Context, uri: Uri): Result<Unit> = runCatching {
+        val wm = WallpaperManager.getInstance(context)
+        val crop = runCatching { wm.getCropAndSetWallpaperIntent(uri) }.getOrNull()
+        val intent = crop ?: android.content.Intent.createChooser(
+            android.content.Intent(android.content.Intent.ACTION_ATTACH_DATA).apply {
+                setDataAndType(uri, "image/jpeg")
+                putExtra("mimeType", "image/jpeg")
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            },
+            "Set as wallpaper with"
+        )
+        intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
     }
 }

@@ -1,3 +1,7 @@
+## v2.1.2 (2026-12-29)
+- **Wallpaper blur keeps your lock screen:** The app no longer sets the wallpaper itself, because that wiped ColorOS lock-screen clocks and widgets. **Save & set with ColorOS** saves the blurred picture to *Pictures/ColorOS Tuner* and opens ColorOS's own wallpaper picker to set it. You choose Home or Lock screen there.
+- **Use current reads the applied wallpaper:** if Android blocks it, the app asks you to turn on *All files access* (a normal switch in Settings, no root or ADB). After that, Use current reads your applied wallpaper directly.
+
 ## v2.1.1 (2026-12-29)
 - **New: Dock › Wallpaper blur** (no root, ADB or Shizuku):
   - **Use current** loads the wallpaper you have now. If Android won't share it, the app opens your gallery so you can pick the same photo. **Pick photo** uses any picture.

@@ -1929,13 +1929,12 @@ class MainActivity : AppCompatActivity() {
 
         var blur = WallpaperBlurStudio.loadBlur(this)
         var dim = WallpaperBlurStudio.loadDim(this)
-        var target = WallpaperBlurStudio.loadTarget(this)
         var previewSrc: android.graphics.Bitmap? = null
         var renderGen = 0
         val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
 
         fun updateSummary() {
-            summary.text = if (WallpaperBlurStudio.hasSource(this)) "Blur $blur · Dim $dim% · ${target.label}"
+            summary.text = if (WallpaperBlurStudio.hasSource(this)) "Blur $blur · Dim $dim%"
             else "Blur and dim your wallpaper, no root needed"
         }
 
@@ -2013,8 +2012,20 @@ class MainActivity : AppCompatActivity() {
                     runOnUiThread {
                         res.onSuccess { toast("Loaded your current wallpaper"); reloadSource() }
                         res.onFailure {
-                            toast("${it.message} Pick the same photo from your gallery.")
-                            blurWallpaperPicker.launch(arrayOf("image/*"))
+                            if (!WallpaperBlurStudio.hasAllFilesAccess()) {
+                                MaterialAlertDialogBuilder(this@MainActivity)
+                                    .setTitle("Allow reading your wallpaper")
+                                    .setMessage("Android only lets apps read the wallpaper that's applied when \"All files access\" is on. Turn it on for ColorOS Tuner, come back, then tap Use current again.\n\nIt's used only to read the wallpaper.")
+                                    .setPositiveButton("Open settings") { _, _ ->
+                                        runCatching { startActivity(WallpaperBlurStudio.allFilesAccessIntent(this@MainActivity)) }
+                                    }
+                                    .setNeutralButton("Pick photo instead") { _, _ -> blurWallpaperPicker.launch(arrayOf("image/*")) }
+                                    .setNegativeButton("Cancel", null)
+                                    .show()
+                            } else {
+                                toast("${it.message} Pick the same photo from your gallery.")
+                                blurWallpaperPicker.launch(arrayOf("image/*"))
+                            }
                         }
                     }
                 }
@@ -2044,66 +2055,30 @@ class MainActivity : AppCompatActivity() {
         addSlider("Blur", 100f, "", { blur }) { blur = it }
         addSlider("Dim", 70f, "%", { dim }) { dim = it }
 
-        card.addView(TextView(this).apply {
-            text = "Apply to"
-            textSize = 13f
-            setPadding(0, dpToPx(10), 0, dpToPx(6))
-        })
-        val targetSegs = mutableListOf<Pair<WallpaperTarget, TextView>>()
-        fun styleTargets() {
-            val pal = ThemeEngine.resolvePalette(this)
-            targetSegs.forEach { (t, v) ->
-                val sel = t == target
-                ThemeEngine.applyPillSurface(v, if (sel) pal.primary else pal.surfaceElevated,
-                    if (sel) pal.primary else pal.strokeColor, cornerDp = 14f, rippleTint = pal.primary)
-                v.setTextColor(if (sel) pal.onPrimary else pal.textPrimary)
-            }
-        }
-        val targetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        WallpaperTarget.entries.forEachIndexed { i, t ->
-            val seg = TextView(this).apply {
-                text = t.label
-                textSize = 12.5f
-                setTypeface(null, Typeface.BOLD)
-                gravity = android.view.Gravity.CENTER
-                tag = "keep_text_color"
-                setPadding(dpToPx(4), dpToPx(10), dpToPx(4), dpToPx(10))
-                setOnClickListener { target = t; styleTargets(); updateSummary() }
-            }
-            targetSegs += t to seg
-            targetRow.addView(seg, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                if (i < WallpaperTarget.entries.size - 1) marginEnd = dpToPx(6)
-            })
-        }
-        card.addView(targetRow)
-        card.post { styleTargets() }
-
-        fun applyWallpaper(b: Int, d: Int, msg: String) {
-            if (!WallpaperBlurStudio.hasSource(this)) {
-                toast("Load a wallpaper first: Use current or Pick photo.")
-                return
-            }
-            toast("Applying…")
-            val t = target
-            worker.execute {
-                val res = WallpaperBlurStudio.apply(this, b, d, t)
-                runOnUiThread {
-                    res.onSuccess { toast(msg) }
-                    res.onFailure { toast(it.message ?: "Couldn't set the wallpaper") }
-                    updateSummary()
+        card.addView(MaterialButton(this).apply {
+            text = "Save & set with ColorOS"
+            setOnClickListener {
+                if (!WallpaperBlurStudio.hasSource(this@MainActivity)) {
+                    toast("Load a wallpaper first: Use current or Pick photo.")
+                    return@setOnClickListener
+                }
+                toast("Saving…")
+                val b = blur; val d = dim
+                worker.execute {
+                    val res = WallpaperBlurStudio.saveToGallery(this@MainActivity, b, d)
+                    runOnUiThread {
+                        res.onSuccess { uri ->
+                            WallpaperBlurStudio.setWithSystemPicker(this@MainActivity, uri)
+                                .onFailure { toast("Saved to Pictures/ColorOS Tuner. Set it from Gallery or Wallpapers.") }
+                        }
+                        res.onFailure { toast(it.message ?: "Couldn't save the picture") }
+                        updateSummary()
+                    }
                 }
             }
-        }
-        card.addView(MaterialButton(this).apply {
-            text = "Apply wallpaper"
-            setOnClickListener { applyWallpaper(blur, dim, "Blurred wallpaper applied") }
         }, LinearLayout.LayoutParams(-1, dpToPx(46)).apply { topMargin = dpToPx(12) })
-        card.addView(MaterialButton(this).apply {
-            text = "Restore original"
-            setOnClickListener { applyWallpaper(0, 0, "Original wallpaper restored") }
-        }, LinearLayout.LayoutParams(-1, dpToPx(44)).apply { topMargin = dpToPx(6) })
         card.addView(TextView(this).apply {
-            text = "Setting a picture replaces a live wallpaper, including the dock's behind-icons mode."
+            text = "The blurred picture is saved to Pictures/ColorOS Tuner and set through ColorOS's own wallpaper picker, so your lock-screen clock and widgets stay. Choose Home or Lock screen there."
             textSize = 11.5f
             alpha = 0.75f
             setPadding(0, dpToPx(8), 0, 0)
