@@ -223,18 +223,55 @@ object WallpaperBlurStudio {
     }.getOrDefault(0)
 
     /** Opens the phone's own wallpaper setter (ColorOS picker) for [uri]. */
+    private val SYSTEM_WALLPAPER_PKGS = listOf("com.oplus.wallpapers", "com.coloros.wallpapers", "com.heytap.wallpapers")
+
+    /** The ColorOS wallpaper app's own "set as wallpaper" screen for [uri], or null if not found. */
+    private fun colorOsPickerIntent(context: Context, uri: Uri): android.content.Intent? {
+        val pm = context.packageManager
+        val actions = listOf(
+            android.content.Intent.ACTION_ATTACH_DATA,
+            WallpaperManager.ACTION_CROP_AND_SET_WALLPAPER
+        )
+        val seen = ArrayList<String>()
+        for (action in actions) {
+            val probe = android.content.Intent(action).apply { setDataAndType(uri, "image/jpeg") }
+            val list = runCatching { pm.queryIntentActivities(probe, 0) }.getOrNull().orEmpty()
+            list.forEach { seen += "${it.activityInfo.packageName}/${it.activityInfo.name}" }
+            val hit = list.firstOrNull { it.activityInfo.packageName in SYSTEM_WALLPAPER_PKGS }
+                ?: list.firstOrNull {
+                    val p = it.activityInfo.packageName
+                    (p.startsWith("com.oplus") || p.startsWith("com.coloros") || p.startsWith("com.heytap")) &&
+                        (p.contains("wallpaper") || it.activityInfo.name.contains("wallpaper", ignoreCase = true))
+                }
+            if (hit != null) {
+                AppLogger.log(context, "WALLPAPER_AUTO", "Opening ${hit.activityInfo.packageName}/${hit.activityInfo.name} ($action)")
+                return probe.apply {
+                    component = android.content.ComponentName(hit.activityInfo.packageName, hit.activityInfo.name)
+                    putExtra("mimeType", "image/jpeg")
+                }
+            }
+        }
+        AppLogger.log(context, "WALLPAPER_AUTO", "No ColorOS wallpaper app found. Handlers: ${seen.distinct().joinToString()}")
+        return null
+    }
+
+    /** Opens the phone's own wallpaper setter (ColorOS picker) for [uri]. */
     fun setWithSystemPicker(context: Context, uri: Uri): Result<Unit> = runCatching {
         val wm = WallpaperManager.getInstance(context)
-        val crop = runCatching { wm.getCropAndSetWallpaperIntent(uri) }.getOrNull()
-        val intent = crop ?: android.content.Intent.createChooser(
-            android.content.Intent(android.content.Intent.ACTION_ATTACH_DATA).apply {
-                setDataAndType(uri, "image/jpeg")
-                putExtra("mimeType", "image/jpeg")
-                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            },
-            "Set as wallpaper with"
-        )
+        val intent = colorOsPickerIntent(context, uri)
+            ?: runCatching { wm.getCropAndSetWallpaperIntent(uri) }.getOrNull()
+            ?: android.content.Intent.createChooser(
+                android.content.Intent(android.content.Intent.ACTION_ATTACH_DATA).apply {
+                    setDataAndType(uri, "image/jpeg")
+                    putExtra("mimeType", "image/jpeg")
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                },
+                "Set as wallpaper with"
+            )
         intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        SYSTEM_WALLPAPER_PKGS.forEach { p ->
+            runCatching { context.grantUriPermission(p, uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
         runCatching {
             context.packageManager.queryIntentActivities(intent, 0).forEach {
                 context.grantUriPermission(it.activityInfo.packageName, uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)

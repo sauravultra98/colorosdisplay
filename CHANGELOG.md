@@ -1,3 +1,6 @@
+## v2.1.8 (2026-12-29)
+- **Fix: always opens the ColorOS wallpaper picker,** never Google Photos or an app list. The app now opens ColorOS's own wallpaper app directly. If a "choose an app" sheet still appears, the automation taps the ColorOS wallpaper entry. The handlers found are written to App logs (WALLPAPER_AUTO).
+
 ## v2.1.7 (2026-12-29)
 - **Fix: ColorOS wallpaper picker opens again** instead of a "choose an app" sheet. ColorOS only accepts pictures from the gallery, so the app adds a short-lived copy, and deletes it about 10 seconds after the wallpaper is applied. Nothing is kept in your gallery.
 

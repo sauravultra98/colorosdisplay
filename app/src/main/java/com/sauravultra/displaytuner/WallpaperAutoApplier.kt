@@ -33,6 +33,7 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
     private var effectsTapped = false
     private var sheetScrolled = false
     private var applyTaps = 0
+    private var chooserTapped = false
     private var lastLoggedSig = ""
     private var savedFlags: Int? = null
 
@@ -53,6 +54,7 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
         effectsTapped = false
         sheetScrolled = false
         applyTaps = 0
+        chooserTapped = false
         lastLoggedSig = ""
         includeHiddenViews(true)
         AppLogger.log(service, TAG, "Auto-apply started")
@@ -217,6 +219,22 @@ class WallpaperAutoApplier(private val service: AccessibilityService) {
         }
         val nodes = rs.flatMap { allNodes(it) }
         logScreen(rs, nodes)
+
+        // An app chooser came up instead of the picker: pick the ColorOS wallpaper app, never Photos.
+        val pkgs = rs.mapNotNull { it.packageName?.toString() }
+        if (pkgs.any { it == "android" || it.contains("resolver") || it.contains("chooser") }) {
+            val entry = nodes.firstOrNull { n ->
+                val t = label(n)
+                n.isVisibleToUser && t.contains("wallpaper") &&
+                    listOf("photos", "whatsapp", "contact", "gallery").none { t.contains(it) }
+            }
+            if (entry != null && !chooserTapped) {
+                chooserTapped = true
+                tap(entry, "chooser entry '${label(entry)}'")
+                startedAt = now; stepAt = now
+                return
+            }
+        }
 
         when (step) {
             Step.EFFECTS -> {

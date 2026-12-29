@@ -20,6 +20,18 @@
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <!-- ColorOS / OxygenOS wallpaper app, opened directly so other apps can't take over -->
+        <package android:name="com.oplus.wallpapers" />
+        <package android:name="com.coloros.wallpapers" />
+        <package android:name="com.heytap.wallpapers" />
+        <intent>
+            <action android:name="android.intent.action.ATTACH_DATA" />
+            <data android:mimeType="image/*" />
+        </intent>
+        <intent>
+            <action android:name="android.service.wallpaper.CROP_AND_SET_WALLPAPER" />
+            <data android:mimeType="image/*" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
